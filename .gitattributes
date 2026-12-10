@@ -1,0 +1,7 @@
+# Các file này chạy trong Linux/bash nên phải giữ xuống dòng kiểu LF,
+# kể cả khi git trên Windows bật autocrlf.
+*.sh       text eol=lf
+*.conf     text eol=lf
+*.yml      text eol=lf
+.env.example text eol=lf
+Makefile   text eol=lf

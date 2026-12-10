@@ -1,0 +1,139 @@
+# Hạ tầng Kallo: Asterisk (tổng đài) + Coturn (xuyên NAT) + PostgreSQL + Redis.
+# Mật khẩu đọc từ file .env, KHÔNG ghi trực tiếp ở đây.
+name: kallo
+
+services:
+  # ---------------------------------------------------------------- Tổng đài
+  asterisk:
+    image: andrius/asterisk:22.10.1_debian-trixie
+    container_name: kallo-asterisk
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    # Asterisk không đọc biến TZ mà đọc file /etc/localtime (trong image là giờ UTC).
+    # Ta trỏ file đó về đúng múi giờ rồi chạy tiếp entrypoint gốc của image, nếu không
+    # giờ trong log, CDR và lịch làm việc của IVR sẽ lệch 7 tiếng.
+    entrypoint:
+      - "sh"
+      - "-c"
+      - 'ln -sf "/usr/share/zoneinfo/$$TZ" /etc/localtime && exec /usr/local/bin/entrypoint.sh "$$@"'
+      - "kallo-entrypoint"
+    # Đã đổi entrypoint thì phải ghi lại CMD gốc của image (giữ nguyên, không sửa).
+    # -f: chạy ở tiền cảnh (container cần vậy), -vvv/-ddd: mức log, -U asterisk: hạ quyền từ root xuống user này.
+    command: ["/usr/sbin/asterisk", "-vvvdddf", "-T", "-W", "-U", "asterisk", "-p"]
+    volumes:
+      # Image có sẵn hơn 100 file cấu hình mặc định, nên chỉ đè TỪNG FILE. Nếu mount cả
+      # thư mục /etc/asterisk thì các file mặc định sẽ biến mất.
+      # ":ro" = chỉ đọc: container không sửa được file trên máy thật.
+      - ./infra/asterisk/conf/modules.conf:/etc/asterisk/modules.conf:ro
+      - ./infra/asterisk/conf/pjsip.conf:/etc/asterisk/pjsip.conf:ro
+      - ./infra/asterisk/conf/http.conf:/etc/asterisk/http.conf:ro
+      - ./infra/asterisk/conf/rtp.conf:/etc/asterisk/rtp.conf:ro
+      - ./infra/asterisk/conf/manager.conf:/etc/asterisk/manager.conf:ro
+      - ./infra/asterisk/conf/extensions.conf:/etc/asterisk/extensions.conf:ro
+      # File âm thanh tự thu. Trong dialplan gọi bằng tên "custom/<tên-file>".
+      - ./infra/asterisk/sounds:/var/lib/asterisk/sounds/custom:ro
+      # Nơi lưu ghi âm cuộc gọi. Entrypoint của image tự chown cho user asterisk.
+      - recordings:/var/spool/asterisk/recordings
+    ports:
+      # "127.0.0.1:" = chỉ máy này truy cập được, mạng LAN không vào được.
+      - "127.0.0.1:5038:5038"           # AMI: backend Go điều khiển Asterisk
+      - "127.0.0.1:8088:8088"           # HTTP/WebSocket cho trình duyệt
+      - "10000-10100:10000-10100/udp"   # RTP (âm thanh), phải khớp rtp.conf
+      # Ngày 2: thêm cổng 8089 (wss)
+    healthcheck:
+      # Lệnh này chỉ trả về khi Asterisk đã nạp xong toàn bộ module.
+      test: ["CMD", "asterisk", "-rx", "core waitfullybooted"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks:
+      - kallo-net
+
+  # ------------------------------------------------------------- STUN / TURN
+  coturn:
+    image: coturn/coturn:4.19.2-r0
+    container_name: kallo-coturn
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    volumes:
+      - ./infra/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    # Entrypoint tự thêm "turnserver" phía trước khi tham số đầu bắt đầu bằng "-".
+    # Khai báo command cũng thay thế CMD mặc định (có external-ip, để dành Ngày 5).
+    command:
+      - "-c"
+      - "/etc/coturn/turnserver.conf"
+      - "--user=${TURN_USER:?thiếu TURN_USER trong .env}:${TURN_PASSWORD:?thiếu TURN_PASSWORD trong .env}"
+    ports:
+      - "3478:3478/tcp"
+      - "3478:3478/udp"
+      - "49160-49200:49160-49200/udp"   # dải relay, phải khớp turnserver.conf
+    healthcheck:
+      # Công cụ có sẵn trong image: gửi một yêu cầu STUN thật tới chính máy chủ.
+      test: ["CMD", "turnutils_stunclient", "-p", "3478", "127.0.0.1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - kallo-net
+
+  # ------------------------------------------------------------ Cơ sở dữ liệu
+  postgres:
+    image: postgres:16-alpine
+    container_name: kallo-postgres
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      # Chỉ có tác dụng ở lần khởi tạo đầu tiên. Đổi trong .env sau đó không làm đổi
+      # mật khẩu của database đã tồn tại.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?thiếu POSTGRES_PASSWORD trong .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      # "$$" = dấu $ thật, để biến được đọc bên trong container.
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - kallo-net
+
+  # ---------------------------------------------------------- Cache / hàng đợi
+  redis:
+    image: redis:7-alpine
+    container_name: kallo-redis
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+    # appendonly: ghi mọi thay đổi xuống đĩa để khởi động lại không mất dữ liệu.
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - kallo-net
+
+  # Các ngày sau: thêm service backend (Go) và frontend (Vue) ở đây.
+
+volumes:
+  pgdata:
+  redisdata:
+  recordings:
+
+networks:
+  kallo-net:
+    name: kallo-net

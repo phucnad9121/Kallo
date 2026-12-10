@@ -1,0 +1,10 @@
+# Bí mật: không bao giờ commit
+.env
+
+# File ghi âm
+*.wav
+*.mp3
+
+# Frontend / build
+node_modules/
+dist/
