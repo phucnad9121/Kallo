@@ -1,0 +1,103 @@
+Event: Newchannel
+Privilege: call,all
+Channel: PJSIP/103-00000007
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: 103
+CallerIDName: Khach 103
+Exten: 1900
+Context: from-internal
+Uniqueid: 1733900004.1
+Linkedid: 1733900004.1
+
+Event: Newstate
+Privilege: call,all
+Channel: PJSIP/103-00000007
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 103
+Context: ivr-main
+Exten: s
+Uniqueid: 1733900004.1
+Linkedid: 1733900004.1
+
+Event: DTMFEnd
+Privilege: dtmf,all
+Channel: PJSIP/103-00000007
+Digit: 1
+DurationMs: 120
+Direction: Received
+Uniqueid: 1733900004.1
+Linkedid: 1733900004.1
+
+Event: QueueCallerJoin
+Privilege: agent,all
+Channel: PJSIP/103-00000007
+CallerIDNum: 103
+Queue: sales
+Position: 1
+Count: 1
+Uniqueid: 1733900004.1
+Linkedid: 1733900004.1
+
+Event: AgentCalled
+Privilege: agent,all
+Queue: sales
+Interface: PJSIP/101
+MemberName: PJSIP/101
+Channel: PJSIP/103-00000007
+DestChannel: PJSIP/101-00000008
+Uniqueid: 1733900004.1
+DestUniqueid: 1733900004.2
+Linkedid: 1733900004.1
+
+Event: AgentConnect
+Privilege: agent,all
+Queue: sales
+Interface: PJSIP/101
+MemberName: PJSIP/101
+HoldTime: 4
+RingTime: 3
+Channel: PJSIP/103-00000007
+DestChannel: PJSIP/101-00000008
+Uniqueid: 1733900004.1
+DestUniqueid: 1733900004.2
+Linkedid: 1733900004.1
+
+Event: BridgeEnter
+Privilege: call,all
+BridgeUniqueid: br-0004
+Channel: PJSIP/103-00000007
+Uniqueid: 1733900004.1
+Linkedid: 1733900004.1
+
+Event: BridgeEnter
+Privilege: call,all
+BridgeUniqueid: br-0004
+Channel: PJSIP/101-00000008
+Uniqueid: 1733900004.2
+Linkedid: 1733900004.1
+
+Event: QueueCallerLeave
+Privilege: agent,all
+Channel: PJSIP/103-00000007
+Queue: sales
+Count: 0
+Uniqueid: 1733900004.1
+Linkedid: 1733900004.1
+
+Event: Hangup
+Privilege: call,all
+Channel: PJSIP/101-00000008
+Uniqueid: 1733900004.2
+Linkedid: 1733900004.1
+Cause: 16
+Cause-txt: Normal Clearing
+
+Event: Hangup
+Privilege: call,all
+Channel: PJSIP/103-00000007
+Uniqueid: 1733900004.1
+Linkedid: 1733900004.1
+Cause: 16
+Cause-txt: Normal Clearing

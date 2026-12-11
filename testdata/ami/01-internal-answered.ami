@@ -1,0 +1,111 @@
+Event: Newchannel
+Privilege: call,all
+Channel: PJSIP/101-00000001
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: 101
+CallerIDName: Ext 101
+Exten: 102
+Context: from-internal
+Uniqueid: 1733900001.1
+Linkedid: 1733900001.1
+
+Event: Newchannel
+Privilege: call,all
+Channel: PJSIP/102-00000002
+ChannelState: 0
+ChannelStateDesc: Down
+CallerIDNum: 102
+CallerIDName: Ext 102
+Exten: s
+Context: from-internal
+Uniqueid: 1733900001.2
+Linkedid: 1733900001.1
+
+Event: DialBegin
+Privilege: call,all
+Channel: PJSIP/101-00000001
+DestChannel: PJSIP/102-00000002
+CallerIDNum: 101
+DestCallerIDNum: 102
+DialString: 102
+Uniqueid: 1733900001.1
+DestUniqueid: 1733900001.2
+Linkedid: 1733900001.1
+
+Event: Newstate
+Privilege: call,all
+Channel: PJSIP/102-00000002
+ChannelState: 5
+ChannelStateDesc: Ringing
+CallerIDNum: 102
+Uniqueid: 1733900001.2
+Linkedid: 1733900001.1
+
+Event: Newstate
+Privilege: call,all
+Channel: PJSIP/102-00000002
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 102
+Uniqueid: 1733900001.2
+Linkedid: 1733900001.1
+
+Event: DialEnd
+Privilege: call,all
+Channel: PJSIP/101-00000001
+DestChannel: PJSIP/102-00000002
+DialStatus: ANSWER
+Uniqueid: 1733900001.1
+Linkedid: 1733900001.1
+
+Event: BridgeEnter
+Privilege: call,all
+BridgeUniqueid: br-0001
+BridgeType: basic
+Channel: PJSIP/101-00000001
+Uniqueid: 1733900001.1
+Linkedid: 1733900001.1
+
+Event: BridgeEnter
+Privilege: call,all
+BridgeUniqueid: br-0001
+BridgeType: basic
+Channel: PJSIP/102-00000002
+Uniqueid: 1733900001.2
+Linkedid: 1733900001.1
+
+Event: MixMonitorStart
+Privilege: call,all
+Channel: PJSIP/101-00000001
+Uniqueid: 1733900001.1
+Linkedid: 1733900001.1
+
+Event: BridgeLeave
+Privilege: call,all
+BridgeUniqueid: br-0001
+Channel: PJSIP/102-00000002
+Uniqueid: 1733900001.2
+Linkedid: 1733900001.1
+
+Event: Hangup
+Privilege: call,all
+Channel: PJSIP/102-00000002
+Uniqueid: 1733900001.2
+Linkedid: 1733900001.1
+Cause: 16
+Cause-txt: Normal Clearing
+
+Event: MixMonitorStop
+Privilege: call,all
+Channel: PJSIP/101-00000001
+Uniqueid: 1733900001.1
+Linkedid: 1733900001.1
+
+Event: Hangup
+Privilege: call,all
+Channel: PJSIP/101-00000001
+Uniqueid: 1733900001.1
+Linkedid: 1733900001.1
+Cause: 16
+Cause-txt: Normal Clearing
