@@ -1,0 +1,28 @@
+# Cấu hình Dependabot: tự động tạo Pull Request cập nhật phiên bản & vá bảo mật.
+# Lưu ý: GitHub chỉ kích hoạt Dependabot sau khi file này được merge vào nhánh mặc định (main).
+version: 2
+updates:
+  # Cập nhật Docker images trong docker-compose.yml (Asterisk, Coturn, Postgres, Redis)
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+
+  # Cập nhật phiên bản các action trong .github/workflows/
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(ci)"
+
+  # Sau này khi khởi tạo backend/ và packages/, thêm các block gomod (/backend)
+  # và npm (/packages/sdk, /packages/dashboard) vào đây.
