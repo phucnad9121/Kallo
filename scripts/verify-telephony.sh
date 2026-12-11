@@ -67,17 +67,31 @@ o=$(ast "pjsip show auths")
 grep -Eq 'Auth: +101/101' <<<"$o" && grep -Eq 'Auth: +102/102' <<<"$o"
 rc=$?; check B6 "$(grep -Eo 'Auth: +1[0-9]{2}/[0-9]+' <<<"$o" | tr -s ' \n' ' ')" $rc
 
-# B7: dialplan (nội bộ _1XX, echo 600, và hàm ghi âm MixMonitor)
+# B7: dialplan (nội bộ _1XX, echo 600, IVR 1900, và hàm ghi âm MixMonitor)
 o=$(ast "dialplan show from-internal")
 r=$(ast "dialplan show sub-record")
-grep -q "'_1XX'" <<<"$o" && grep -qF 'Dial(PJSIP/${EXTEN},30)' <<<"$o" && grep -q "'600'" <<<"$o" && grep -q 'Echo()' <<<"$o" && grep -q 'MixMonitor(' <<<"$r"
-rc=$?; check B7 "from-internal có: $(grep -Eo "'(_1XX|600)' =>" <<<"$o" | tr '\n' ' '); sub-record có MixMonitor" $rc
+ivr=$(ast "dialplan show ivr-main")
+grep -q "'_1XX'" <<<"$o" && grep -qF 'Dial(PJSIP/${EXTEN},30)' <<<"$o" && grep -q "'600'" <<<"$o" && grep -q 'Echo()' <<<"$o" \
+  && grep -q "'1900'" <<<"$o" && grep -q 'MixMonitor(' <<<"$r" \
+  && grep -q 'Background(custom/ivr-greeting)' <<<"$ivr" && grep -q 'Queue(sales)' <<<"$ivr" && grep -q "'i'" <<<"$ivr"
+rc=$?; check B7 "from-internal có _1XX/600/1900; sub-record có MixMonitor; ivr-main có Background/Queue(sales)/i" $rc
 
 # B8: bắt tay WebSocket như trình duyệt (curl hết giờ là bình thường vì kết nối giữ mở)
 l=$(curl -s -i --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
   -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
   -H 'Sec-WebSocket-Protocol: sip' http://127.0.0.1:8088/ws 2>/dev/null | tr -d '\0\r' | head -1)
 [[ "$l" == "HTTP/1.1 101 "* ]]; check B8 "${l:-không phản hồi}" $?
+
+# B9: hàng đợi (sales, support) và thêm/xóa thành viên động
+qs=$(ast "queue show sales")
+qp=$(ast "queue show support")
+ast "queue add member PJSIP/101 to sales" >/dev/null
+q_added=$(ast "queue show sales")
+ast "queue remove member PJSIP/101 from sales" >/dev/null
+grep -q 'sales has' <<<"$qs" && grep -q 'leastrecent' <<<"$qs" \
+  && grep -q 'support has' <<<"$qp" \
+  && grep -q 'PJSIP/101' <<<"$q_added" && grep -q '(dynamic)' <<<"$q_added"
+rc=$?; check B9 "queue sales & support (leastrecent); thêm/xóa thành viên động PJSIP/101 OK" $rc
 
 # B11: mật khẩu máy nhánh không nằm trong file nào mà git có thể commit
 ok=0; ev=""
