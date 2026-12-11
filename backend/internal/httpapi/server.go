@@ -1,29 +1,52 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
+	"time"
+
+	"github.com/phucnad9121/kallo/backend/internal/auth"
+	"github.com/phucnad9121/kallo/backend/internal/repository"
 )
+
+type ctxKey string
+
+const claimsKey ctxKey = "claims"
 
 // Server đóng gói HTTP router và các dependency của Core API.
 type Server struct {
 	mux    *http.ServeMux
 	logger *slog.Logger
+	store  repository.Store
+	tokens *auth.TokenManager
 }
 
-func NewServer(logger *slog.Logger) *Server {
+func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	s := &Server{
 		mux:    http.NewServeMux(),
 		logger: logger,
+		store:  repository.NewMemoryStore(),
+		tokens: auth.NewTokenManager("dev-only-jwt-secret"),
+	}
+	for _, opt := range opts {
+		opt(s)
 	}
 	s.mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	s.mux.HandleFunc("GET /health", s.handleHealth)
+	s.mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	return s
 }
+
+type Option func(*Server)
+
+func WithStore(st repository.Store) Option       { return func(s *Server) { s.store = st } }
+func WithTokenManager(tm *auth.TokenManager) Option { return func(s *Server) { s.tokens = tm } }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)
@@ -31,6 +54,54 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	u, err := s.store.FindUserByEmail(req.Email)
+	if err != nil || u.PasswordHash != req.Password {
+		writeError(w, http.StatusUnauthorized, "invalid credentials")
+		return
+	}
+	tok, err := s.tokens.Sign(auth.Claims{Sub: u.ID, TenantID: u.TenantID, Role: u.Role}, 24*time.Hour)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "sign token failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"access_token": tok, "role": u.Role})
+}
+
+func (s *Server) requireAuth(allowedRoles []string, next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		hdr := r.Header.Get("Authorization")
+		if !strings.HasPrefix(hdr, "Bearer ") {
+			writeError(w, http.StatusUnauthorized, "missing bearer token")
+			return
+		}
+		claims, err := s.tokens.Verify(strings.TrimPrefix(hdr, "Bearer "))
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, err.Error())
+			return
+		}
+		if len(allowedRoles) > 0 && !auth.HasRole(claims.Role, allowedRoles...) {
+			writeError(w, http.StatusForbidden, "forbidden")
+			return
+		}
+		ctx := context.WithValue(r.Context(), claimsKey, claims)
+		next(w, r.WithContext(ctx))
+	}
+}
+
+func claimsFrom(r *http.Request) auth.Claims {
+	c, _ := r.Context().Value(claimsKey).(auth.Claims)
+	return c
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
