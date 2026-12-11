@@ -3,8 +3,9 @@
 # Máy nhánh kèm mật khẩu, do scripts/gen-dev-extensions.sh sinh ra
 infra/asterisk/conf/pjsip_dev_extensions.conf
 
-# File ghi âm
+# File ghi âm (giữ lại file lời chào IVR trong infra/asterisk/sounds)
 *.wav
+!infra/asterisk/sounds/*.wav
 *.mp3
 
 # Frontend / build

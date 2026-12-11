@@ -67,11 +67,14 @@ o=$(ast "pjsip show auths")
 grep -Eq 'Auth: +101/101' <<<"$o" && grep -Eq 'Auth: +102/102' <<<"$o"
 rc=$?; check B6 "$(grep -Eo 'Auth: +1[0-9]{2}/[0-9]+' <<<"$o" | tr -s ' \n' ' ')" $rc
 
-# B7: dialplan (nội bộ _1XX, echo 600, và hàm ghi âm MixMonitor)
+# B7: dialplan (nội bộ _1XX, echo 600, IVR 1900, và hàm ghi âm MixMonitor)
 o=$(ast "dialplan show from-internal")
 r=$(ast "dialplan show sub-record")
-grep -q "'_1XX'" <<<"$o" && grep -qF 'Dial(PJSIP/${EXTEN},30)' <<<"$o" && grep -q "'600'" <<<"$o" && grep -q 'Echo()' <<<"$o" && grep -q 'MixMonitor(' <<<"$r"
-rc=$?; check B7 "from-internal có: $(grep -Eo "'(_1XX|600)' =>" <<<"$o" | tr '\n' ' '); sub-record có MixMonitor" $rc
+ivr=$(ast "dialplan show ivr-main")
+grep -q "'_1XX'" <<<"$o" && grep -qF 'Dial(PJSIP/${EXTEN},30)' <<<"$o" && grep -q "'600'" <<<"$o" && grep -q 'Echo()' <<<"$o" \
+  && grep -q "'1900'" <<<"$o" && grep -q 'MixMonitor(' <<<"$r" \
+  && grep -q 'Background(custom/ivr-greeting)' <<<"$ivr" && grep -q 'Queue(sales)' <<<"$ivr" && grep -q "'i'" <<<"$ivr"
+rc=$?; check B7 "from-internal có _1XX/600/1900; sub-record có MixMonitor; ivr-main có Background/Queue(sales)/i" $rc
 
 # B8: bắt tay WebSocket như trình duyệt (curl hết giờ là bình thường vì kết nối giữ mở)
 l=$(curl -s -i --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
