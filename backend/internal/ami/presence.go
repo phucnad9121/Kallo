@@ -1,0 +1,62 @@
+package ami
+
+import (
+	"strings"
+
+	"github.com/phucnad9121/kallo/backend/internal/contracts"
+)
+
+// ParseAgentPresence chuyển sự kiện DeviceStateChange hoặc ExtensionStatus của Asterisk thành AgentPresence.
+func ParseAgentPresence(msg Message) (contracts.AgentPresence, bool) {
+	switch msg["Event"] {
+	case "DeviceStateChange":
+		dev := msg["Device"]
+		if !strings.HasPrefix(dev, "PJSIP/") {
+			return contracts.AgentPresence{}, false
+		}
+		ext := strings.TrimPrefix(dev, "PJSIP/")
+		return contracts.AgentPresence{
+			AgentId:   ext,
+			Extension: ext,
+			Status:    mapDeviceState(msg["State"]),
+		}, true
+
+	case "ExtensionStatus":
+		ext := msg["Exten"]
+		if ext == "" {
+			return contracts.AgentPresence{}, false
+		}
+		return contracts.AgentPresence{
+			AgentId:   ext,
+			Extension: ext,
+			Status:    mapExtensionStatus(msg["StatusText"]),
+		}, true
+	}
+	return contracts.AgentPresence{}, false
+}
+
+func mapDeviceState(state string) string {
+	switch strings.ToUpper(state) {
+	case "NOT_INUSE":
+		return "available"
+	case "RINGING", "RINGINUSE":
+		return "ringing"
+	case "INUSE", "BUSY", "ONHOLD":
+		return "busy"
+	default:
+		return "offline"
+	}
+}
+
+func mapExtensionStatus(statusText string) string {
+	switch strings.ToLower(statusText) {
+	case "idle":
+		return "available"
+	case "ringing", "inuse&ringing":
+		return "ringing"
+	case "inuse", "busy", "hold":
+		return "busy"
+	default:
+		return "offline"
+	}
+}
