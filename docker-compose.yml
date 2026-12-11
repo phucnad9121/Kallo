@@ -11,12 +11,13 @@ services:
     environment:
       TZ: ${TZ}
     # Asterisk không đọc biến TZ mà đọc file /etc/localtime (trong image là giờ UTC).
-    # Ta trỏ file đó về đúng múi giờ rồi chạy tiếp entrypoint gốc của image, nếu không
-    # giờ trong log, CDR và lịch làm việc của IVR sẽ lệch 7 tiếng.
+    # Ta trỏ file đó về đúng múi giờ, đặt umask 0022 và quyền 755 cho thư mục recordings
+    # để container khác (backend Go chạy UID khác) đọc được file ghi âm, rồi chạy tiếp
+    # entrypoint gốc của image.
     entrypoint:
       - "sh"
       - "-c"
-      - 'ln -sf "/usr/share/zoneinfo/$$TZ" /etc/localtime && exec /usr/local/bin/entrypoint.sh "$$@"'
+      - 'umask 0022 && chmod 755 /var/spool/asterisk/recordings && ln -sf "/usr/share/zoneinfo/$$TZ" /etc/localtime && exec /usr/local/bin/entrypoint.sh "$$@"'
       - "kallo-entrypoint"
     # Đã đổi entrypoint thì phải ghi lại CMD gốc của image (giữ nguyên, không sửa).
     # -f: chạy ở tiền cảnh (container cần vậy), -vvv/-ddd: mức log, -U asterisk: hạ quyền từ root xuống user này.
@@ -27,6 +28,10 @@ services:
       # ":ro" = chỉ đọc: container không sửa được file trên máy thật.
       - ./infra/asterisk/conf/modules.conf:/etc/asterisk/modules.conf:ro
       - ./infra/asterisk/conf/pjsip.conf:/etc/asterisk/pjsip.conf:ro
+      # Máy nhánh + mật khẩu, được pjsip.conf #include. File này do "make ext-gen" sinh ra và
+      # PHẢI có trước khi bật: nếu thiếu, Docker tạo một thư mục trùng tên và Asterisk không
+      # khởi động được ("not a directory"). "make up" tự lo việc này.
+      - ./infra/asterisk/conf/pjsip_dev_extensions.conf:/etc/asterisk/pjsip_dev_extensions.conf:ro
       - ./infra/asterisk/conf/http.conf:/etc/asterisk/http.conf:ro
       - ./infra/asterisk/conf/rtp.conf:/etc/asterisk/rtp.conf:ro
       - ./infra/asterisk/conf/manager.conf:/etc/asterisk/manager.conf:ro
@@ -40,7 +45,7 @@ services:
       - "127.0.0.1:5038:5038"           # AMI: backend Go điều khiển Asterisk
       - "127.0.0.1:8088:8088"           # HTTP/WebSocket cho trình duyệt
       - "10000-10100:10000-10100/udp"   # RTP (âm thanh), phải khớp rtp.conf
-      # Ngày 2: thêm cổng 8089 (wss)
+      # Khi cần wss (truy cập từ máy khác): thêm cổng 8089
     healthcheck:
       # Lệnh này chỉ trả về khi Asterisk đã nạp xong toàn bộ module.
       test: ["CMD", "asterisk", "-rx", "core waitfullybooted"]
@@ -61,7 +66,7 @@ services:
     volumes:
       - ./infra/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
     # Entrypoint tự thêm "turnserver" phía trước khi tham số đầu bắt đầu bằng "-".
-    # Khai báo command cũng thay thế CMD mặc định (có external-ip, để dành Ngày 5).
+    # Khai báo command cũng thay thế CMD mặc định (thêm external-ip khi triển khai ra internet).
     command:
       - "-c"
       - "/etc/coturn/turnserver.conf"
@@ -127,7 +132,9 @@ services:
     networks:
       - kallo-net
 
-  # Các ngày sau: thêm service backend (Go) và frontend (Vue) ở đây.
+  # Sau này thêm service backend (Go) và frontend (Vue) ở đây.
+  # Backend sẽ mount chung volume ghi âm ở chế độ chỉ đọc:
+  #   - recordings:/var/spool/asterisk/recordings:ro
 
 volumes:
   pgdata:

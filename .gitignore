@@ -1,5 +1,7 @@
 # Bí mật: không bao giờ commit
 .env
+# Máy nhánh kèm mật khẩu, do scripts/gen-dev-extensions.sh sinh ra
+infra/asterisk/conf/pjsip_dev_extensions.conf
 
 # File ghi âm
 *.wav

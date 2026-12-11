@@ -1,0 +1,27 @@
+; MẪU một máy nhánh WebRTC. Không sửa tay: chạy "make ext-gen" để sinh file thật
+; (pjsip_dev_extensions.conf) với mật khẩu ngẫu nhiên.
+; Khi có backend Go, file thật sẽ được sinh tự động từ database.
+
+; endpoint: kế thừa toàn bộ thiết lập từ template trong pjsip.conf.
+[101](webrtc-endpoint-template)
+type=endpoint
+; aors/auth: trỏ tới khối aor và auth bên dưới.
+aors=101
+auth=101
+; callerid: tên và số hiện trên máy người nhận.
+callerid="Ext 101" <101>
+
+[101]
+type=aor
+; max_contacts: tối đa 5 trình duyệt/tab cùng đăng ký một số.
+max_contacts=5
+; remove_existing: khi đã đủ 5 mà có đăng ký mới, bỏ phiên sắp hết hạn nhất thay vì từ chối
+; phiên mới. Nhờ vậy các phiên "ma" của tab đã đóng không chặn người dùng.
+remove_existing=yes
+
+[101]
+type=auth
+; digest: mật khẩu không gửi thẳng qua mạng mà chỉ gửi chuỗi băm.
+auth_type=digest
+username=101
+password=DOI_MAT_KHAU
