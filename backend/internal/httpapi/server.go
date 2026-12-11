@@ -24,6 +24,7 @@ type Server struct {
 	store       repository.Store
 	tokens      *auth.TokenManager
 	provisioner *provisioning.PJSIPProvisioner
+	queueSyncer QueueSyncer
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -43,6 +44,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.mux.HandleFunc("GET /health", s.handleHealth)
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	s.registerExtensionRoutes()
+	s.registerQueueRoutes()
 	return s
 }
 
@@ -51,6 +53,7 @@ type Option func(*Server)
 func WithStore(st repository.Store) Option                 { return func(s *Server) { s.store = st } }
 func WithTokenManager(tm *auth.TokenManager) Option        { return func(s *Server) { s.tokens = tm } }
 func WithProvisioner(p *provisioning.PJSIPProvisioner) Option { return func(s *Server) { s.provisioner = p } }
+func WithQueueSyncer(q QueueSyncer) Option                    { return func(s *Server) { s.queueSyncer = q } }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)

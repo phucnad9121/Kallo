@@ -1,0 +1,111 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+
+	"github.com/phucnad9121/kallo/backend/internal/domain"
+	"github.com/phucnad9121/kallo/backend/internal/repository"
+)
+
+// QueueSyncer đồng bộ thành viên hàng đợi sang Asterisk (AMI QueueAdd / QueueRemove).
+type QueueSyncer interface {
+	QueueAdd(ctx context.Context, queueName, extension string) error
+	QueueRemove(ctx context.Context, queueName, extension string) error
+}
+
+func (s *Server) registerQueueRoutes() {
+	s.mux.HandleFunc("GET /api/v1/queues", s.requireAuth([]string{"admin", "supervisor", "agent"}, s.handleListQueues))
+	s.mux.HandleFunc("POST /api/v1/queues", s.requireAuth([]string{"admin", "supervisor"}, s.handleCreateQueue))
+	s.mux.HandleFunc("POST /api/v1/queues/{id}/members", s.requireAuth([]string{"admin", "supervisor"}, s.handleAddQueueMember))
+	s.mux.HandleFunc("DELETE /api/v1/queues/{id}/members", s.requireAuth([]string{"admin", "supervisor"}, s.handleRemoveQueueMember))
+}
+
+func (s *Server) handleListQueues(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r)
+	writeJSON(w, http.StatusOK, s.store.ListQueues(c.TenantID))
+}
+
+func (s *Server) handleCreateQueue(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r)
+	var req struct {
+		Name     string `json:"name"`
+		Strategy string `json:"strategy"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
+		writeError(w, http.StatusBadRequest, "name is required")
+		return
+	}
+	if req.Strategy == "" {
+		req.Strategy = "leastrecent"
+	}
+	q := domain.Queue{
+		ID:       "q-" + req.Name,
+		TenantID: c.TenantID,
+		Name:     req.Name,
+		Strategy: req.Strategy,
+	}
+	if err := s.store.CreateQueue(q); err != nil {
+		if err == repository.ErrConflict {
+			writeError(w, http.StatusConflict, "queue already exists")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusCreated, q)
+}
+
+func (s *Server) handleAddQueueMember(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r)
+	qID := r.PathValue("id")
+	var req struct {
+		Extension string `json:"extension"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Extension == "" {
+		writeError(w, http.StatusBadRequest, "extension is required")
+		return
+	}
+	q, err := s.store.GetQueue(c.TenantID, qID)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "queue not found")
+		return
+	}
+	if err := s.store.AddQueueMember(c.TenantID, qID, req.Extension); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if s.queueSyncer != nil {
+		if err := s.queueSyncer.QueueAdd(r.Context(), q.Name, req.Extension); err != nil {
+			writeError(w, http.StatusInternalServerError, "sync queue add failed: "+err.Error())
+			return
+		}
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleRemoveQueueMember(w http.ResponseWriter, r *http.Request) {
+	c := claimsFrom(r)
+	qID := r.PathValue("id")
+	var req struct {
+		Extension string `json:"extension"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Extension == "" {
+		writeError(w, http.StatusBadRequest, "extension is required")
+		return
+	}
+	q, err := s.store.GetQueue(c.TenantID, qID)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "queue not found")
+		return
+	}
+	if err := s.store.RemoveQueueMember(c.TenantID, qID, req.Extension); err != nil {
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if s.queueSyncer != nil {
+		_ = s.queueSyncer.QueueRemove(r.Context(), q.Name, req.Extension)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
