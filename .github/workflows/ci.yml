@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+  push:
+    branches: [dev, main]
+
+jobs:
+  verify-static:
+    name: Kiểm tra tài liệu, script và Docker Compose
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Kiểm tra ngân sách dòng tài liệu (docs-lint)
+        run: bash scripts/docs-lint.sh
+
+      - name: Kiểm tra cú pháp bash scripts
+        run: bash -n scripts/*.sh
+
+      - name: Kiểm tra cú pháp docker-compose.yml
+        run: |
+          cp .env.example .env
+          docker compose config -q
