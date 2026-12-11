@@ -36,6 +36,7 @@ services:
       - ./infra/asterisk/conf/rtp.conf:/etc/asterisk/rtp.conf:ro
       - ./infra/asterisk/conf/manager.conf:/etc/asterisk/manager.conf:ro
       - ./infra/asterisk/conf/extensions.conf:/etc/asterisk/extensions.conf:ro
+      - ./infra/asterisk/conf/queues.conf:/etc/asterisk/queues.conf:ro
       # File âm thanh tự thu. Trong dialplan gọi bằng tên "custom/<tên-file>".
       - ./infra/asterisk/sounds:/var/lib/asterisk/sounds/custom:ro
       # Nơi lưu ghi âm cuộc gọi. Entrypoint của image tự chown cho user asterisk.
