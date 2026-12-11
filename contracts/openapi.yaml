@@ -1,0 +1,361 @@
+openapi: 3.1.0
+info:
+  title: Kallo Core API
+  version: 0.1.0
+  description: Hợp đồng REST API cho đăng nhập, quản lý extension, queue và lịch sử cuộc gọi.
+
+servers:
+  - url: http://localhost:8080/api/v1
+
+security:
+  - BearerAuth: []
+
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      security: []
+      summary: Kiểm tra trạng thái dịch vụ
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /auth/login:
+    post:
+      operationId: login
+      security: []
+      summary: Đăng nhập lấy JWT token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Đăng nhập thành công
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          description: Sai thông tin đăng nhập
+
+  /extensions:
+    get:
+      operationId: listExtensions
+      summary: Danh sách máy nhánh
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Extension"
+    post:
+      operationId: createExtension
+      summary: Tạo máy nhánh mới và nạp lại PJSIP
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateExtensionRequest"
+      responses:
+        "201":
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Extension"
+
+  /extensions/{id}:
+    delete:
+      operationId: deleteExtension
+      summary: Xóa máy nhánh
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Đã xóa
+
+  /queues:
+    get:
+      operationId: listQueues
+      summary: Danh sách hàng đợi
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Queue"
+    post:
+      operationId: createQueue
+      summary: Tạo hàng đợi mới
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateQueueRequest"
+      responses:
+        "201":
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Queue"
+
+  /queues/{id}/members:
+    post:
+      operationId: addQueueMember
+      summary: Thêm thành viên vào hàng đợi
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QueueMemberRequest"
+      responses:
+        "204":
+          description: Đã thêm
+    delete:
+      operationId: removeQueueMember
+      summary: Xóa thành viên khỏi hàng đợi
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QueueMemberRequest"
+      responses:
+        "204":
+          description: Đã xóa
+
+  /calls:
+    get:
+      operationId: listCalls
+      summary: Danh sách lịch sử cuộc gọi (CDR) có lọc và phân trang
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: page_size
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: caller
+          in: query
+          schema:
+            type: string
+        - name: disposition
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallListResponse"
+
+  /calls/originate:
+    post:
+      operationId: originateCall
+      summary: Khởi tạo cuộc gọi (Click-to-call)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OriginateRequest"
+      responses:
+        "202":
+          description: Đã gửi lệnh gọi
+
+  /calls/{id}/recording:
+    get:
+      operationId: getCallRecording
+      summary: Stream file ghi âm cuộc gọi (hỗ trợ HTTP Range)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Audio WAV
+        "206":
+          description: Partial Content
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+
+    LoginResponse:
+      type: object
+      required: [access_token, role]
+      properties:
+        access_token:
+          type: string
+        role:
+          type: string
+          enum: [admin, supervisor, agent]
+
+    Extension:
+      type: object
+      required: [id, tenant_id, number, display_name]
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        number:
+          type: string
+        display_name:
+          type: string
+        active:
+          type: boolean
+
+    CreateExtensionRequest:
+      type: object
+      required: [number, display_name]
+      properties:
+        number:
+          type: string
+        display_name:
+          type: string
+
+    Queue:
+      type: object
+      required: [id, tenant_id, name, strategy]
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        name:
+          type: string
+        strategy:
+          type: string
+          enum: [leastrecent, ringall, rrmemory]
+
+    CreateQueueRequest:
+      type: object
+      required: [name, strategy]
+      properties:
+        name:
+          type: string
+        strategy:
+          type: string
+          enum: [leastrecent, ringall, rrmemory]
+
+    QueueMemberRequest:
+      type: object
+      required: [extension]
+      properties:
+        extension:
+          type: string
+
+    CallLog:
+      type: object
+      required: [id, tenant_id, linked_id, caller, callee, disposition, duration, billsec]
+      properties:
+        id:
+          type: string
+        tenant_id:
+          type: string
+        linked_id:
+          type: string
+        direction:
+          type: string
+        caller:
+          type: string
+        callee:
+          type: string
+        agent_id:
+          type: string
+        queue_id:
+          type: string
+        disposition:
+          type: string
+        duration:
+          type: integer
+        billsec:
+          type: integer
+        recording_path:
+          type: string
+
+    CallListResponse:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CallLog"
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+
+    OriginateRequest:
+      type: object
+      required: [agent_ext, number]
+      properties:
+        agent_ext:
+          type: string
+        number:
+          type: string
