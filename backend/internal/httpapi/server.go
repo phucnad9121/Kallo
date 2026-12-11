@@ -46,6 +46,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerExtensionRoutes()
 	s.registerQueueRoutes()
 	s.registerCallRoutes()
+	s.registerStatsRoutes()
 	return s
 }
 
