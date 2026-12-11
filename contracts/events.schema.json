@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kallo.local/contracts/events.schema.json",
+  "title": "Kallo Domain & WebSocket Events",
+  "type": "object",
+  "required": ["type", "tenant_id", "timestamp", "payload"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "enum": [
+        "call.ringing",
+        "call.answered",
+        "call.ended",
+        "agent.status",
+        "call.ai_done"
+      ]
+    },
+    "tenant_id": { "type": "string" },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "payload": {
+      "oneOf": [
+        { "$ref": "#/$defs/CallRinging" },
+        { "$ref": "#/$defs/CallAnswered" },
+        { "$ref": "#/$defs/CallEnded" },
+        { "$ref": "#/$defs/AgentPresence" },
+        { "$ref": "#/$defs/CallAIDone" }
+      ]
+    }
+  },
+  "$defs": {
+    "CallRinging": {
+      "type": "object",
+      "required": ["linked_id", "direction", "caller", "callee"],
+      "properties": {
+        "linked_id": { "type": "string" },
+        "direction": { "type": "string", "enum": ["inbound", "outbound", "internal"] },
+        "caller": { "type": "string" },
+        "callee": { "type": "string" },
+        "queue": { "type": "string" }
+      }
+    },
+    "CallAnswered": {
+      "type": "object",
+      "required": ["linked_id", "agent_ext", "answered_at"],
+      "properties": {
+        "linked_id": { "type": "string" },
+        "agent_ext": { "type": "string" },
+        "queue": { "type": "string" },
+        "answered_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "CallEnded": {
+      "type": "object",
+      "required": ["linked_id", "caller", "callee", "disposition", "duration", "billsec", "ended_at"],
+      "properties": {
+        "linked_id": { "type": "string" },
+        "direction": { "type": "string", "enum": ["inbound", "outbound", "internal"] },
+        "caller": { "type": "string" },
+        "callee": { "type": "string" },
+        "agent_ext": { "type": "string" },
+        "queue": { "type": "string" },
+        "disposition": { "type": "string", "enum": ["ANSWERED", "NO_ANSWER", "BUSY", "FAILED", "ABANDONED"] },
+        "duration": { "type": "integer", "minimum": 0 },
+        "billsec": { "type": "integer", "minimum": 0 },
+        "recording_path": { "type": "string" },
+        "ended_at": { "type": "string", "format": "date-time" }
+      }
+    },
+    "AgentPresence": {
+      "type": "object",
+      "required": ["agent_id", "extension", "status"],
+      "properties": {
+        "agent_id": { "type": "string" },
+        "extension": { "type": "string" },
+        "status": { "type": "string", "enum": ["offline", "available", "ringing", "busy", "break"] },
+        "paused": { "type": "boolean" }
+      }
+    },
+    "CallAIDone": {
+      "type": "object",
+      "required": ["call_id", "status"],
+      "properties": {
+        "call_id": { "type": "string" },
+        "status": { "type": "string", "enum": ["done", "failed"] },
+        "sentiment": { "type": "string", "enum": ["positive", "neutral", "negative"] },
+        "agent_score": { "type": "number", "minimum": 0, "maximum": 10 }
+      }
+    }
+  }
+}
