@@ -52,7 +52,8 @@ make smoke             # kiểm tra, mong đợi "TẤT CẢ PASS"
 | `infra/asterisk/conf/http.conf` | Máy chủ HTTP/WebSocket để trình duyệt kết nối |
 | `infra/asterisk/conf/rtp.conf` | Dải cổng truyền âm thanh |
 | `infra/asterisk/conf/manager.conf` | Cổng AMI để backend điều khiển và nghe sự kiện |
-| `infra/asterisk/conf/extensions.conf` | Kịch bản xử lý cuộc gọi (dialplan) |
+| `infra/asterisk/conf/extensions.conf` | Kịch bản xử lý cuộc gọi (dialplan, IVR, ghi âm) |
+| `infra/asterisk/conf/queues.conf` | Hàng đợi cuộc gọi (`sales`, `support`) và chiến lược đổ chuông |
 | `infra/coturn/turnserver.conf` | Coturn: giúp âm thanh đi xuyên NAT/4G |
 
 ### Máy nhánh WebRTC

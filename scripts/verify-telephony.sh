@@ -82,6 +82,17 @@ l=$(curl -s -i --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
   -H 'Sec-WebSocket-Protocol: sip' http://127.0.0.1:8088/ws 2>/dev/null | tr -d '\0\r' | head -1)
 [[ "$l" == "HTTP/1.1 101 "* ]]; check B8 "${l:-không phản hồi}" $?
 
+# B9: hàng đợi (sales, support) và thêm/xóa thành viên động
+qs=$(ast "queue show sales")
+qp=$(ast "queue show support")
+ast "queue add member PJSIP/101 to sales" >/dev/null
+q_added=$(ast "queue show sales")
+ast "queue remove member PJSIP/101 from sales" >/dev/null
+grep -q 'sales has' <<<"$qs" && grep -q 'leastrecent' <<<"$qs" \
+  && grep -q 'support has' <<<"$qp" \
+  && grep -q 'PJSIP/101' <<<"$q_added" && grep -q '(dynamic)' <<<"$q_added"
+rc=$?; check B9 "queue sales & support (leastrecent); thêm/xóa thành viên động PJSIP/101 OK" $rc
+
 # B11: mật khẩu máy nhánh không nằm trong file nào mà git có thể commit
 ok=0; ev=""
 git check-ignore -q "$DEV" && [ -z "$(git ls-files "$DEV")" ] && ev+="file sinh ra bị git ignore; " || { ok=1; ev+="file sinh ra KHÔNG bị ignore; "; }

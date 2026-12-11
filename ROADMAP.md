@@ -17,7 +17,7 @@ Danh sách các hạng mục cần hoàn thành theo từng khối chức năng 
 - [x] **TEL-5:** Ghi âm bằng `MixMonitor`, đặt tên theo quy ước, ghi riêng từng chiều → gọi xong có file hợp lệ trong volume.
 - [ ] **TEL-6:** Coturn thật: `turnserver.conf`, thông tin đăng nhập, `external-ip`, khai báo trong `rtp.conf` → ép `relay` vẫn nghe được tiếng *(rủi ro cao)*.
 - [x] **TEL-7:** IVR một lời chào với DTMF → bấm `1` rẽ vào queue, bấm số khác phát lại.
-- [ ] **TEL-8:** Queue: `queues.conf`, thành viên động, chiến lược đổ chuông → khách vào queue thì agent rảnh đổ chuông.
+- [x] **TEL-8:** Queue: `queues.conf`, thành viên động, chiến lược đổ chuông → khách vào queue thì agent rảnh đổ chuông.
 - [ ] **TEL-9:** Ghi lại bộ sự kiện AMI mẫu cho 6 kịch bản (nội bộ thành công, nhỡ máy, từ chối, IVR → queue → nghe, hold/transfer, cúp giữa chừng) → 6 file trong `testdata`, không chứa mật khẩu.
 
 ## CON — Hợp đồng nối các khối
