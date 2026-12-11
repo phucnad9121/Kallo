@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/phucnad9121/kallo/backend/internal/auth"
+	"github.com/phucnad9121/kallo/backend/internal/provisioning"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
 )
 
@@ -18,10 +19,11 @@ const claimsKey ctxKey = "claims"
 
 // Server đóng gói HTTP router và các dependency của Core API.
 type Server struct {
-	mux    *http.ServeMux
-	logger *slog.Logger
-	store  repository.Store
-	tokens *auth.TokenManager
+	mux         *http.ServeMux
+	logger      *slog.Logger
+	store       repository.Store
+	tokens      *auth.TokenManager
+	provisioner *provisioning.PJSIPProvisioner
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -40,13 +42,15 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	s.mux.HandleFunc("GET /health", s.handleHealth)
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
+	s.registerExtensionRoutes()
 	return s
 }
 
 type Option func(*Server)
 
-func WithStore(st repository.Store) Option       { return func(s *Server) { s.store = st } }
-func WithTokenManager(tm *auth.TokenManager) Option { return func(s *Server) { s.tokens = tm } }
+func WithStore(st repository.Store) Option                 { return func(s *Server) { s.store = st } }
+func WithTokenManager(tm *auth.TokenManager) Option        { return func(s *Server) { s.tokens = tm } }
+func WithProvisioner(p *provisioning.PJSIPProvisioner) Option { return func(s *Server) { s.provisioner = p } }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)
