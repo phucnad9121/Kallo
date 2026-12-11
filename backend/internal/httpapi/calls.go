@@ -9,6 +9,7 @@ import (
 
 func (s *Server) registerCallRoutes() {
 	s.mux.HandleFunc("GET /api/v1/calls", s.requireAuth([]string{"admin", "supervisor", "agent"}, s.handleListCalls))
+	s.mux.HandleFunc("GET /api/v1/calls/{id}/recording", s.requireAuth([]string{"admin", "supervisor", "agent"}, s.handleGetRecording))
 }
 
 func (s *Server) handleListCalls(w http.ResponseWriter, r *http.Request) {
