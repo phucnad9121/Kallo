@@ -1,7 +1,7 @@
 # Kallo
 
 Tổng đài ảo tích hợp AI: Asterisk (PJSIP, WebRTC) + backend Go + Vue 3 + SDK bọc SIP.js.
-Hiện tại (Ngày 1) repo chỉ có phần hạ tầng.
+Hiện tại repo có hạ tầng (Asterisk, Coturn, Postgres, Redis) và hai máy nhánh WebRTC 101, 102.
 
 ## Chạy hạ tầng
 
@@ -15,7 +15,7 @@ Hiện tại (Ngày 1) repo chỉ có phần hạ tầng.
 
 ```bash
 cp .env.example .env   # rồi đổi các mật khẩu trong .env (nên dùng: openssl rand -hex 12)
-make up                # bật 4 service
+make up                # sinh máy nhánh nếu chưa có, rồi bật 4 service
 make smoke             # kiểm tra, mong đợi "TẤT CẢ PASS"
 ```
 
@@ -24,7 +24,10 @@ make smoke             # kiểm tra, mong đợi "TẤT CẢ PASS"
 | `make ps` / `make logs` | Xem trạng thái / xem log |
 | `make cli` | Vào dòng lệnh Asterisk, gõ `exit` để thoát |
 | `make restart` | Khởi động lại, cần làm sau khi sửa file cấu hình |
-| `make smoke-restart` | Như `make smoke`, kèm tắt/bật lại để kiểm tra dữ liệu còn nguyên |
+| `make reload` | Chỉ khởi động lại Asterisk để nạp cấu hình, đợi tới khi sẵn sàng |
+| `make smoke-restart` | Kiểm tra hạ tầng kèm tắt/bật lại để xác nhận dữ liệu còn nguyên |
+| `make verify` | Kiểm tra theo từng tầng (`docs`, `infra`, `telephony`, `backend`, `frontend`); lọc bằng `LAYER=...` |
+| `make docs-lint` | Kiểm tra ngân sách dòng các file tài liệu (không cần Docker) |
 | `make down` | Tắt, giữ nguyên dữ liệu |
 
 ### Bảng cổng
@@ -45,15 +48,43 @@ make smoke             # kiểm tra, mong đợi "TẤT CẢ PASS"
 |---|---|
 | `infra/asterisk/conf/modules.conf` | Chọn tính năng (module) Asterisk nạp khi khởi động |
 | `infra/asterisk/conf/pjsip.conf` | Khai báo đường nghe SIP (transport) và máy nhánh |
+| `infra/asterisk/conf/pjsip_dev_extensions.conf` | Máy nhánh và mật khẩu, do `make ext-gen` sinh ra, không commit |
 | `infra/asterisk/conf/http.conf` | Máy chủ HTTP/WebSocket để trình duyệt kết nối |
 | `infra/asterisk/conf/rtp.conf` | Dải cổng truyền âm thanh |
 | `infra/asterisk/conf/manager.conf` | Cổng AMI để backend điều khiển và nghe sự kiện |
 | `infra/asterisk/conf/extensions.conf` | Kịch bản xử lý cuộc gọi (dialplan) |
 | `infra/coturn/turnserver.conf` | Coturn: giúp âm thanh đi xuyên NAT/4G |
 
+### Máy nhánh WebRTC
+
+```bash
+make ext-gen   # sinh 101 và 102 với mật khẩu ngẫu nhiên; đã có thì bỏ qua
+make reload    # nạp vào Asterisk
+make creds     # xem mật khẩu
+```
+
+Thông số để softphone trên trình duyệt đăng nhập (ví dụ cho 101):
+
+| Thông số | Giá trị |
+|---|---|
+| WebSocket | `ws://localhost:8088/ws` |
+| SIP URI | `sip:101@localhost` |
+| Username | `101` |
+| Mật khẩu | lấy từ `make creds` |
+
+Số gọi được: `101`, `102` (gọi nhau) và `600` (nghe lại giọng của chính mình để thử micro/loa).
+
+Thêm máy nhánh: `bash scripts/gen-dev-extensions.sh --force 101 102 103` rồi `make reload`.
+Lưu ý `--force` đổi mật khẩu của **tất cả** máy nhánh. Số phải nằm trong khoảng 100-199.
+
+### Công cụ kiểm tra hồi quy
+
+`make smoke` chạy cả hai script: `scripts/verify-infra.sh` (hạ tầng) và `scripts/verify-telephony.sh`
+(WebSocket, máy nhánh, dialplan). Dùng `make verify` để chạy đầy đủ theo từng tầng.
+
 ### Lưu ý
 
-- **Sửa cấu hình Asterisk xong phải `docker compose restart asterisk`.** Các file được mount
+- **Sửa cấu hình Asterisk xong phải `make reload`.** Các file được mount
   riêng lẻ, mà nhiều trình soạn thảo lưu bằng cách "ghi file mới rồi đổi tên", nên container
   có thể vẫn giữ bản cũ.
 - **Đừng chạy `docker compose down -v`, `docker volume prune -a` hay
