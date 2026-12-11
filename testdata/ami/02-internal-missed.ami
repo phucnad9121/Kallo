@@ -1,0 +1,66 @@
+Event: Newchannel
+Privilege: call,all
+Channel: PJSIP/101-00000003
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: 101
+CallerIDName: Ext 101
+Exten: 102
+Context: from-internal
+Uniqueid: 1733900002.1
+Linkedid: 1733900002.1
+
+Event: Newchannel
+Privilege: call,all
+Channel: PJSIP/102-00000004
+ChannelState: 0
+ChannelStateDesc: Down
+CallerIDNum: 102
+Exten: s
+Context: from-internal
+Uniqueid: 1733900002.2
+Linkedid: 1733900002.1
+
+Event: DialBegin
+Privilege: call,all
+Channel: PJSIP/101-00000003
+DestChannel: PJSIP/102-00000004
+CallerIDNum: 101
+DestCallerIDNum: 102
+DialString: 102
+Uniqueid: 1733900002.1
+DestUniqueid: 1733900002.2
+Linkedid: 1733900002.1
+
+Event: Newstate
+Privilege: call,all
+Channel: PJSIP/102-00000004
+ChannelState: 5
+ChannelStateDesc: Ringing
+CallerIDNum: 102
+Uniqueid: 1733900002.2
+Linkedid: 1733900002.1
+
+Event: Hangup
+Privilege: call,all
+Channel: PJSIP/102-00000004
+Uniqueid: 1733900002.2
+Linkedid: 1733900002.1
+Cause: 19
+Cause-txt: User alerting, no answer
+
+Event: DialEnd
+Privilege: call,all
+Channel: PJSIP/101-00000003
+DestChannel: PJSIP/102-00000004
+DialStatus: NOANSWER
+Uniqueid: 1733900002.1
+Linkedid: 1733900002.1
+
+Event: Hangup
+Privilege: call,all
+Channel: PJSIP/101-00000003
+Uniqueid: 1733900002.1
+Linkedid: 1733900002.1
+Cause: 19
+Cause-txt: User alerting, no answer

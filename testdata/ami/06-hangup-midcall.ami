@@ -1,0 +1,58 @@
+Event: Newchannel
+Privilege: call,all
+Channel: PJSIP/103-0000000c
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: 103
+CallerIDName: Khach 103
+Exten: 1900
+Context: from-internal
+Uniqueid: 1733900006.1
+Linkedid: 1733900006.1
+
+Event: Newstate
+Privilege: call,all
+Channel: PJSIP/103-0000000c
+ChannelState: 6
+ChannelStateDesc: Up
+CallerIDNum: 103
+Context: ivr-main
+Exten: s
+Uniqueid: 1733900006.1
+Linkedid: 1733900006.1
+
+Event: QueueCallerJoin
+Privilege: agent,all
+Channel: PJSIP/103-0000000c
+CallerIDNum: 103
+Queue: sales
+Position: 1
+Count: 1
+Uniqueid: 1733900006.1
+Linkedid: 1733900006.1
+
+Event: QueueCallerAbandon
+Privilege: agent,all
+Channel: PJSIP/103-0000000c
+Queue: sales
+Position: 1
+OriginalPosition: 1
+HoldTime: 7
+Uniqueid: 1733900006.1
+Linkedid: 1733900006.1
+
+Event: QueueCallerLeave
+Privilege: agent,all
+Channel: PJSIP/103-0000000c
+Queue: sales
+Count: 0
+Uniqueid: 1733900006.1
+Linkedid: 1733900006.1
+
+Event: Hangup
+Privilege: call,all
+Channel: PJSIP/103-0000000c
+Uniqueid: 1733900006.1
+Linkedid: 1733900006.1
+Cause: 16
+Cause-txt: Normal Clearing
