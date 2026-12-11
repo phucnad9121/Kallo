@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout mã nguồn
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Kiểm tra ngân sách dòng tài liệu (docs-lint)
         run: bash scripts/docs-lint.sh

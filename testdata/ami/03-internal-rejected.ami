@@ -1,0 +1,57 @@
+Event: Newchannel
+Privilege: call,all
+Channel: PJSIP/101-00000005
+ChannelState: 4
+ChannelStateDesc: Ring
+CallerIDNum: 101
+CallerIDName: Ext 101
+Exten: 102
+Context: from-internal
+Uniqueid: 1733900003.1
+Linkedid: 1733900003.1
+
+Event: Newchannel
+Privilege: call,all
+Channel: PJSIP/102-00000006
+ChannelState: 0
+ChannelStateDesc: Down
+CallerIDNum: 102
+Exten: s
+Context: from-internal
+Uniqueid: 1733900003.2
+Linkedid: 1733900003.1
+
+Event: DialBegin
+Privilege: call,all
+Channel: PJSIP/101-00000005
+DestChannel: PJSIP/102-00000006
+CallerIDNum: 101
+DestCallerIDNum: 102
+DialString: 102
+Uniqueid: 1733900003.1
+DestUniqueid: 1733900003.2
+Linkedid: 1733900003.1
+
+Event: Hangup
+Privilege: call,all
+Channel: PJSIP/102-00000006
+Uniqueid: 1733900003.2
+Linkedid: 1733900003.1
+Cause: 17
+Cause-txt: User busy
+
+Event: DialEnd
+Privilege: call,all
+Channel: PJSIP/101-00000005
+DestChannel: PJSIP/102-00000006
+DialStatus: BUSY
+Uniqueid: 1733900003.1
+Linkedid: 1733900003.1
+
+Event: Hangup
+Privilege: call,all
+Channel: PJSIP/101-00000005
+Uniqueid: 1733900003.1
+Linkedid: 1733900003.1
+Cause: 17
+Cause-txt: User busy

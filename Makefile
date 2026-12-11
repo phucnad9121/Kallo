@@ -8,7 +8,7 @@ else
 BASH_BIN := bash
 endif
 
-.PHONY: up down restart logs ps cli smoke smoke-restart ext-gen creds reload verify docs-lint
+.PHONY: up down restart logs ps cli smoke smoke-restart ext-gen creds reload verify docs-lint gen
 
 up: ext-gen     ## Bật toàn bộ hạ tầng (tự sinh máy nhánh nếu chưa có)
 	docker compose up -d
@@ -50,3 +50,6 @@ docs-lint:      ## Kiểm tra ngân sách dòng tài liệu (không cần Docker
 
 verify:         ## Kiểm tra theo tầng (dùng LAYER="docs infra" để chọn tầng)
 	$(BASH_BIN) scripts/verify.sh $(LAYER)
+
+gen:            ## Sinh kiểu dữ liệu Go và client TypeScript từ contracts/
+	node scripts/gen-contracts.mjs
