@@ -27,13 +27,13 @@ Danh sách các hạng mục cần hoàn thành theo từng khối chức năng 
 - [x] **CON-4:** `make gen` sinh kiểu dữ liệu Go và client TypeScript từ hợp đồng → sinh lại không có thay đổi lạ.
 
 ## ADP — Telephony adapter (Go)
-- [ ] **ADP-1:** Parser tin AMI (`Key: Value`, tách theo dòng trống) → test pass với file mẫu của `TEL-9`.
-- [ ] **ADP-2:** Client AMI: đăng nhập, tự nối lại có backoff, gửi Action kèm `ActionID` → test với server AMI giả.
-- [ ] **ADP-3:** Call tracker cho cuộc gọi nội bộ (gom theo `Linkedid`) → phát `CallRinging`, `CallAnswered`, `CallEnded` đúng với kịch bản mẫu.
-- [ ] **ADP-4:** Mở rộng tracker cho IVR, queue, transfer, cuộc gọi nhỡ → 6 kịch bản mẫu đều ra đúng chuỗi sự kiện.
-- [ ] **ADP-5:** Nhận biết ghi âm xong, gắn đường dẫn file và thời lượng vào `CallEnded` → test với file thật.
-- [ ] **ADP-6:** Lệnh điều khiển: gọi ra (`Originate`), cúp máy, nạp lại PJSIP → thử trên Asterisk thật, agent đổ chuông.
-- [ ] **ADP-7:** Trạng thái thiết bị → phát `AgentPresence` → test với sự kiện mẫu.
+- [x] **ADP-1:** Parser tin AMI (`Key: Value`, tách theo dòng trống) → test pass với file mẫu của `TEL-9`.
+- [x] **ADP-2:** Client AMI: đăng nhập, tự nối lại có backoff, gửi Action kèm `ActionID` → test với server AMI giả.
+- [x] **ADP-3:** Call tracker cho cuộc gọi nội bộ (gom theo `Linkedid`) → phát `CallRinging`, `CallAnswered`, `CallEnded` đúng với kịch bản mẫu.
+- [x] **ADP-4:** Mở rộng tracker cho IVR, queue, transfer, cuộc gọi nhỡ → 6 kịch bản mẫu đều ra đúng chuỗi sự kiện.
+- [x] **ADP-5:** Nhận biết ghi âm xong, gắn đường dẫn file và thời lượng vào `CallEnded` → test với file thật.
+- [x] **ADP-6:** Lệnh điều khiển: gọi ra (`Originate`), cúp máy, nạp lại PJSIP → thử trên Asterisk thật, agent đổ chuông.
+- [x] **ADP-7:** Trạng thái thiết bị → phát `AgentPresence` → test với sự kiện mẫu.
 
 ## API — Core API (Go)
 - [ ] **API-1:** Khung: cấu hình, log, kết nối Postgres, công cụ migration, `/health` → chạy được.
