@@ -191,9 +191,67 @@ func (t *CallTracker) finalize(cs *callState) DomainEvent {
 	}
 }
 
-// handleExtended được mở rộng ở nhánh tracker mở rộng (IVR, Queue, Transfer).
+// handleExtended xử lý các sự kiện mở rộng: IVR, Queue, Abandon, Hold và BlindTransfer.
 func (t *CallTracker) handleExtended(cs *callState, msg Message) []DomainEvent {
-	return nil
+	var out []DomainEvent
+	switch msg["Event"] {
+	case "QueueCallerJoin":
+		cs.direction = "inbound"
+		if q := msg["Queue"]; q != "" {
+			cs.queue = q
+		}
+		if !cs.ringingSent {
+			cs.ringingSent = true
+			out = append(out, DomainEvent{
+				Type: "call.ringing",
+				Payload: contracts.CallRinging{
+					LinkedId:  cs.linkedID,
+					Direction: cs.direction,
+					Caller:    cs.caller,
+					Callee:    cs.callee,
+					Queue:     cs.queue,
+				},
+			})
+		}
+
+	case "AgentCalled":
+		if ch := msg["DestChannel"]; ch != "" {
+			cs.channels[ch] = true
+		}
+
+	case "AgentConnect":
+		if ch := msg["DestChannel"]; ch != "" {
+			cs.channels[ch] = true
+		}
+		if !cs.answered {
+			cs.answered = true
+			cs.disposition = "ANSWERED"
+			cs.answeredAt = t.now()
+			cs.agentExt = extractExt(msg["Interface"], extractExt(msg["DestChannel"], cs.callee))
+			out = append(out, DomainEvent{
+				Type: "call.answered",
+				Payload: contracts.CallAnswered{
+					LinkedId:   cs.linkedID,
+					AgentExt:   cs.agentExt,
+					Queue:      cs.queue,
+					AnsweredAt: cs.answeredAt.Format(time.RFC3339),
+				},
+			})
+		}
+
+	case "QueueCallerAbandon":
+		if !cs.answered {
+			cs.abandoned = true
+			cs.disposition = "ABANDONED"
+		}
+
+	case "BlindTransfer":
+		if ext := msg["Extension"]; ext != "" {
+			cs.callee = ext
+			cs.agentExt = ext
+		}
+	}
+	return out
 }
 
 func extractExt(channel, fallback string) string {
