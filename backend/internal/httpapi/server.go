@@ -45,6 +45,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	s.registerExtensionRoutes()
 	s.registerQueueRoutes()
+	s.registerCallRoutes()
 	return s
 }
 
