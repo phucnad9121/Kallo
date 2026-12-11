@@ -8,9 +8,9 @@ else
 BASH_BIN := bash
 endif
 
-.PHONY: up down restart logs ps cli smoke smoke-restart
+.PHONY: up down restart logs ps cli smoke smoke-restart ext-gen creds reload verify docs-lint
 
-up:             ## Bật toàn bộ hạ tầng
+up: ext-gen     ## Bật toàn bộ hạ tầng (tự sinh máy nhánh nếu chưa có)
 	docker compose up -d
 
 down:           ## Tắt, vẫn giữ dữ liệu trong volume
@@ -28,8 +28,25 @@ ps:             ## Trạng thái các service
 cli:            ## Vào dòng lệnh Asterisk, gõ "exit" để thoát
 	docker compose exec asterisk asterisk -rvvv
 
-smoke:          ## Kiểm tra nhanh hạ tầng
-	$(BASH_BIN) scripts/smoke-day1.sh
+ext-gen:        ## Sinh máy nhánh 101, 102 với mật khẩu ngẫu nhiên (đã có thì bỏ qua)
+	$(BASH_BIN) scripts/gen-dev-extensions.sh
 
-smoke-restart:  ## Như smoke, kèm down/up để kiểm tra dữ liệu còn nguyên (A11)
-	$(BASH_BIN) scripts/smoke-day1.sh --restart
+creds:          ## In mật khẩu các máy nhánh để đăng nhập softphone
+	@$(BASH_BIN) scripts/gen-dev-extensions.sh --show
+
+reload:         ## Khởi động lại Asterisk để nạp cấu hình, đợi tới khi healthy
+	docker compose restart asterisk
+	docker compose up -d --wait --wait-timeout 90 asterisk
+
+smoke:          ## Kiểm tra nhanh hạ tầng + viễn thông
+	$(BASH_BIN) scripts/verify-infra.sh
+	$(BASH_BIN) scripts/verify-telephony.sh
+
+smoke-restart:  ## Kiểm tra hạ tầng kèm down/up để xác nhận dữ liệu còn nguyên (A11)
+	$(BASH_BIN) scripts/verify-infra.sh --restart
+
+docs-lint:      ## Kiểm tra ngân sách dòng tài liệu (không cần Docker)
+	$(BASH_BIN) scripts/docs-lint.sh
+
+verify:         ## Kiểm tra theo tầng (dùng LAYER="docs infra" để chọn tầng)
+	$(BASH_BIN) scripts/verify.sh $(LAYER)
