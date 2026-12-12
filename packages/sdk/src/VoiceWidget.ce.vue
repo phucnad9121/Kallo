@@ -1,50 +1,224 @@
 <template>
-  <div class="kallo-wrap">
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+  />
+
+  <!-- Nút thu gọn nổi góc phải dưới -->
+  <button
+    v-if="collapsed"
+    type="button"
+    class="kallo-fab"
+    :class="{ 'is-ringing': Boolean(incomingCall) }"
+    @click="collapsed = false"
+    title="Mở Kallo Webphone"
+  >
+    <span class="kallo-fab-icon">
+      <i :class="incomingCall ? 'fa-solid fa-phone-volume' : 'fa-solid fa-headset'"></i>
+    </span>
+    <span class="kallo-fab-text">
+      <span class="kallo-fab-title">{{ incomingCall ? 'Cuộc gọi đến!' : 'Kallo Phone' }}</span>
+      <span class="kallo-fab-sub">{{ statusLabel }}</span>
+    </span>
+    <span class="kallo-dot" :class="'dot-' + regStatus"></span>
+  </button>
+
+  <!-- Khung Webphone chính -->
+  <div v-else class="kallo-wrap">
     <div class="kallo-header">
-      <span class="kallo-title">Kallo Webphone</span>
-      <span class="kallo-badge" :class="'st-' + regStatus">{{ statusLabel }}</span>
+      <div class="kallo-brand">
+        <span class="kallo-logo"><i class="fa-solid fa-headset"></i></span>
+        <div>
+          <div class="kallo-title">Kallo Webphone</div>
+          <div class="kallo-sub">WebRTC Softphone</div>
+        </div>
+      </div>
+
+      <div class="kallo-header-right">
+        <span class="kallo-badge" :class="'st-' + regStatus">
+          <i class="fa-solid fa-circle kallo-badge-dot"></i>
+          {{ statusLabel }}
+        </span>
+        <button type="button" class="kallo-icon-btn" @click="collapsed = true" title="Thu gọn">
+          <i class="fa-solid fa-minus"></i>
+        </button>
+      </div>
     </div>
 
+    <!-- Popup cuộc gọi đến -->
     <div v-if="incomingCall" class="kallo-popup">
-      <div class="kallo-popup-title">Cuộc gọi đến: {{ incomingCall.remoteName || incomingCall.remoteNumber }}</div>
+      <div class="kallo-popup-top">
+        <span class="kallo-ring-circle">
+          <i class="fa-solid fa-phone-volume"></i>
+        </span>
+        <div>
+          <div class="kallo-popup-label">Cuộc gọi đến</div>
+          <div class="kallo-popup-title">
+            {{ incomingCall.remoteName || incomingCall.remoteNumber }}
+          </div>
+        </div>
+      </div>
       <div class="kallo-row">
-        <button class="kallo-btn success" @click="doAnswer">Nghe máy</button>
-        <button class="kallo-btn danger" @click="doHangup">Từ chối</button>
+        <button type="button" class="kallo-btn primary" @click="doAnswer">
+          <i class="fa-solid fa-phone"></i> Nghe máy
+        </button>
+        <button type="button" class="kallo-btn danger" @click="doHangup">
+          <i class="fa-solid fa-phone-slash"></i> Từ chối
+        </button>
       </div>
     </div>
 
+    <!-- Form đăng nhập máy nhánh -->
     <div v-if="regStatus !== 'registered'" class="kallo-section">
-      <input v-model="formServer" class="kallo-input" placeholder="ws://localhost:8088/ws" />
+      <label class="kallo-field">
+        <span class="kallo-label">Máy chủ WebSocket</span>
+        <div class="kallo-input-wrap">
+          <i class="fa-solid fa-server kallo-input-ico"></i>
+          <input v-model="formServer" class="kallo-input has-ico" placeholder="ws://localhost:8088/ws" />
+        </div>
+      </label>
+
       <div class="kallo-row">
-        <input v-model="formExt" class="kallo-input" placeholder="Máy nhánh (101)" />
-        <input v-model="formPass" type="password" class="kallo-input" placeholder="Mật khẩu" />
+        <label class="kallo-field">
+          <span class="kallo-label">Máy nhánh</span>
+          <div class="kallo-input-wrap">
+            <i class="fa-solid fa-phone kallo-input-ico"></i>
+            <input v-model="formExt" class="kallo-input has-ico" placeholder="101" />
+          </div>
+        </label>
+        <label class="kallo-field">
+          <span class="kallo-label">Mật khẩu</span>
+          <div class="kallo-input-wrap">
+            <i class="fa-solid fa-lock kallo-input-ico"></i>
+            <input
+              v-model="formPass"
+              type="password"
+              class="kallo-input has-ico"
+              placeholder="••••••"
+              @keyup.enter="doRegister"
+            />
+          </div>
+        </label>
       </div>
-      <button class="kallo-btn primary" @click="doRegister">Kết nối</button>
+
+      <button type="button" class="kallo-btn primary kallo-btn-lg" :disabled="connecting" @click="doRegister">
+        <i :class="connecting ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-plug'"></i>
+        <span>{{ connecting ? 'Đang kết nối...' : 'Kết nối máy nhánh' }}</span>
+      </button>
     </div>
 
+    <!-- Bàn phím & Điều khiển cuộc gọi -->
     <div v-else class="kallo-section">
-      <input v-model="dialNumber" class="kallo-input dial-display" placeholder="Nhập số cần gọi..." />
-      <div class="kallo-keypad">
-        <button v-for="k in keys" :key="k" class="kallo-key" @click="pressKey(k)">{{ k }}</button>
+      <!-- Thẻ thông tin cuộc gọi đang diễn ra -->
+      <div v-if="activeCall" class="kallo-active-card">
+        <div class="kallo-active-top">
+          <span class="kallo-active-avatar"><i class="fa-solid fa-user"></i></span>
+          <div class="kallo-active-meta">
+            <div class="kallo-active-num">{{ activeCall.remoteNumber }}</div>
+            <div class="kallo-active-state">
+              <span>{{ callStateLabel }}</span>
+              <span v-if="activeCall.state === 'active'" class="kallo-timer"> · {{ formattedTimer }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="kallo-controls">
+          <button
+            type="button"
+            class="kallo-ctrl"
+            :class="{ active: activeCall.muted }"
+            @click="toggleMute"
+          >
+            <i :class="activeCall.muted ? 'fa-solid fa-microphone-slash' : 'fa-solid fa-microphone'"></i>
+            <span>{{ activeCall.muted ? 'Bật mic' : 'Tắt mic' }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="kallo-ctrl"
+            :class="{ active: activeCall.held }"
+            @click="toggleHold"
+          >
+            <i :class="activeCall.held ? 'fa-solid fa-play' : 'fa-solid fa-pause'"></i>
+            <span>{{ activeCall.held ? 'Tiếp tục' : 'Giữ máy' }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="kallo-ctrl"
+            :class="{ active: showTransfer }"
+            @click="showTransfer = !showTransfer"
+          >
+            <i class="fa-solid fa-share"></i>
+            <span>Chuyển</span>
+          </button>
+        </div>
+
+        <div v-if="showTransfer" class="kallo-transfer-box">
+          <input
+            v-model="transferTarget"
+            class="kallo-input"
+            placeholder="Số máy nhận chuyển (vd: 102)"
+            @keyup.enter="doTransfer"
+          />
+          <button type="button" class="kallo-btn primary" @click="doTransfer">
+            <i class="fa-solid fa-paper-plane"></i>
+          </button>
+        </div>
+
+        <button type="button" class="kallo-btn danger kallo-btn-lg" @click="doHangup">
+          <i class="fa-solid fa-phone-slash"></i>
+          <span>Kết thúc cuộc gọi</span>
+        </button>
       </div>
 
-      <div v-if="activeCall" class="kallo-call-bar">
-        <div class="kallo-call-info">
-          {{ activeCall.remoteNumber }} — {{ activeCall.state }}
-        </div>
-        <div class="kallo-row">
-          <button class="kallo-btn" @click="toggleMute">{{ activeCall.muted ? 'Bật mic' : 'Tắt mic' }}</button>
-          <button class="kallo-btn" @click="toggleHold">{{ activeCall.held ? 'Tiếp tục' : 'Giữ máy' }}</button>
-          <button class="kallo-btn danger" @click="doHangup">Cúp</button>
-        </div>
+      <!-- Ô nhập số & Bàn phím số -->
+      <div class="kallo-dial-wrap">
+        <input
+          v-model="dialNumber"
+          class="kallo-input dial-display"
+          placeholder="Nhập số cần gọi..."
+          @keyup.enter="doCall"
+        />
+        <button
+          v-if="dialNumber"
+          type="button"
+          class="kallo-clear-btn"
+          @click="dialNumber = dialNumber.slice(0, -1)"
+          title="Xóa 1 ký tự"
+        >
+          <i class="fa-solid fa-delete-left"></i>
+        </button>
       </div>
-      <div v-else class="kallo-row">
-        <button class="kallo-btn primary" @click="doCall">Gọi</button>
-        <button class="kallo-btn" @click="doUnregister">Ngắt</button>
+
+      <div class="kallo-keypad">
+        <button
+          v-for="k in keypad"
+          :key="k.digit"
+          type="button"
+          class="kallo-key"
+          @click="pressKey(k.digit)"
+        >
+          <span class="kallo-key-digit">{{ k.digit }}</span>
+          <span v-if="k.sub" class="kallo-key-sub">{{ k.sub }}</span>
+        </button>
+      </div>
+
+      <div v-if="!activeCall" class="kallo-row">
+        <button type="button" class="kallo-btn primary kallo-btn-lg" @click="doCall">
+          <i class="fa-solid fa-phone"></i>
+          <span>Gọi ngay</span>
+        </button>
+        <button type="button" class="kallo-btn ghost-danger" @click="doUnregister" title="Ngắt kết nối máy nhánh">
+          <i class="fa-solid fa-right-from-bracket"></i>
+        </button>
       </div>
     </div>
 
-    <div v-if="errorMsg" class="kallo-error">{{ errorMsg }}</div>
+    <div v-if="errorMsg" class="kallo-error">
+      <i class="fa-solid fa-circle-exclamation"></i>
+      <span>{{ errorMsg }}</span>
+    </div>
   </div>
 </template>
 
@@ -70,8 +244,23 @@ const emit = defineEmits<{
 }>();
 
 const sdk = new VoiceSDK();
-const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
+const keypad = [
+  { digit: '1', sub: '' },
+  { digit: '2', sub: 'ABC' },
+  { digit: '3', sub: 'DEF' },
+  { digit: '4', sub: 'GHI' },
+  { digit: '5', sub: 'JKL' },
+  { digit: '6', sub: 'MNO' },
+  { digit: '7', sub: 'PQRS' },
+  { digit: '8', sub: 'TUV' },
+  { digit: '9', sub: 'WXYZ' },
+  { digit: '*', sub: '' },
+  { digit: '0', sub: '+' },
+  { digit: '#', sub: '' },
+];
 
+const collapsed = ref(false);
+const connecting = ref(false);
 const formServer = ref(props.server || 'ws://localhost:8088/ws');
 const formExt = ref(props.extension || '');
 const formPass = ref(props.password || '');
@@ -79,7 +268,34 @@ const dialNumber = ref('');
 const regStatus = ref<'idle' | 'registered' | 'error'>('idle');
 const incomingCall = ref<CallInfo | null>(null);
 const activeCall = ref<CallInfo | null>(null);
+const showTransfer = ref(false);
+const transferTarget = ref('');
 const errorMsg = ref('');
+
+const elapsedSec = ref(0);
+let timerId: ReturnType<typeof setInterval> | null = null;
+
+function startTimer() {
+  stopTimer();
+  elapsedSec.value = 0;
+  timerId = setInterval(() => {
+    elapsedSec.value += 1;
+  }, 1000);
+}
+
+function stopTimer() {
+  if (timerId) {
+    clearInterval(timerId);
+    timerId = null;
+  }
+  elapsedSec.value = 0;
+}
+
+const formattedTimer = computed(() => {
+  const m = Math.floor(elapsedSec.value / 60);
+  const s = elapsedSec.value % 60;
+  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+});
 
 const statusLabel = computed(() => {
   if (regStatus.value === 'registered') return `Online (${formExt.value})`;
@@ -87,41 +303,59 @@ const statusLabel = computed(() => {
   return 'Offline';
 });
 
+const callStateLabel = computed(() => {
+  if (!activeCall.value) return '';
+  if (activeCall.value.held) return 'Đang giữ máy';
+  if (activeCall.value.state === 'active') return 'Đang nói chuyện';
+  if (activeCall.value.state === 'ringing') return 'Đang đổ chuông';
+  return 'Đang kết nối...';
+});
+
 sdk.on('registered', (p) => {
   regStatus.value = 'registered';
+  connecting.value = false;
   errorMsg.value = '';
   emit('registered', p);
 });
 sdk.on('unregistered', (p) => {
   regStatus.value = 'idle';
+  connecting.value = false;
   emit('unregistered', p);
 });
 sdk.on('incomingCall', (info) => {
   incomingCall.value = info;
+  collapsed.value = false;
   emit('incomingCall', info);
 });
 sdk.on('callStarted', (info) => {
   incomingCall.value = null;
   activeCall.value = info;
+  startTimer();
   emit('callStarted', info);
 });
 sdk.on('callEnded', (info) => {
   incomingCall.value = null;
   activeCall.value = null;
+  showTransfer.value = false;
+  transferTarget.value = '';
+  stopTimer();
   emit('callEnded', info);
 });
 sdk.on('error', (err) => {
   regStatus.value = 'error';
+  connecting.value = false;
   errorMsg.value = err.message;
   emit('error', err);
 });
 
 async function doRegister() {
   errorMsg.value = '';
+  connecting.value = true;
   try {
     sdk.init({ server: formServer.value, extension: formExt.value, password: formPass.value });
     await sdk.register();
   } catch (e) {
+    connecting.value = false;
     errorMsg.value = e instanceof Error ? e.message : String(e);
   }
 }
@@ -132,6 +366,7 @@ async function doUnregister() {
 
 async function doCall() {
   if (!dialNumber.value.trim()) return;
+  errorMsg.value = '';
   try {
     await sdk.call(dialNumber.value.trim());
     activeCall.value = sdk.getState();
@@ -141,6 +376,7 @@ async function doCall() {
 }
 
 async function doAnswer() {
+  errorMsg.value = '';
   try {
     await sdk.answer();
   } catch (e) {
@@ -166,6 +402,19 @@ async function toggleHold() {
   activeCall.value = sdk.getState();
 }
 
+async function doTransfer() {
+  const target = transferTarget.value.trim();
+  if (!target) return;
+  errorMsg.value = '';
+  try {
+    await sdk.transfer(target);
+    showTransfer.value = false;
+    transferTarget.value = '';
+  } catch (e) {
+    errorMsg.value = e instanceof Error ? e.message : String(e);
+  }
+}
+
 function pressKey(k: string) {
   if (activeCall.value && activeCall.value.state === 'active') {
     sdk.sendDTMF(k);
@@ -181,6 +430,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  stopTimer();
   void sdk.destroy();
 });
 
@@ -194,14 +444,73 @@ defineExpose({ sdk });
   right: 20px;
   bottom: 20px;
   z-index: 9999;
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
-.kallo-wrap {
-  width: 288px;
+* { box-sizing: border-box; }
+
+/* Nút thu gọn nổi */
+.kallo-fab {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 10px 10px;
+  border-radius: 999px;
+  border: 1px solid #bbf7d0;
   background: #ffffff;
   color: #0f172a;
-  border-radius: 18px;
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.kallo-fab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px rgba(22, 163, 74, 0.18);
+}
+.kallo-fab.is-ringing {
+  border-color: #16a34a;
+  background: #f0fdf4;
+  animation: kallo-pulse 1.2s infinite;
+}
+.kallo-fab-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+.kallo-fab-text {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.2;
+}
+.kallo-fab-title { font-size: 13px; font-weight: 700; color: #0f172a; }
+.kallo-fab-sub { font-size: 11px; color: #64748b; }
+.kallo-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: #cbd5e1;
+}
+.dot-registered { background: #16a34a; box-shadow: 0 0 0 3px #dcfce7; }
+.dot-error { background: #dc2626; }
+
+@keyframes kallo-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.35); }
+  50% { box-shadow: 0 0 0 10px rgba(22, 163, 74, 0); }
+}
+
+/* Khung chính */
+.kallo-wrap {
+  width: 312px;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 24px;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.15);
   overflow: hidden;
   border: 1px solid #e2e8f0;
 }
@@ -209,115 +518,285 @@ defineExpose({ sdk });
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 14px;
-  background: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
-  font-size: 13px;
-  font-weight: 700;
-  color: #0f172a;
+  padding: 14px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #f1f5f9;
 }
+.kallo-brand { display: flex; align-items: center; gap: 10px; }
+.kallo-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+}
+.kallo-title { font-size: 13px; font-weight: 800; color: #0f172a; line-height: 1.2; }
+.kallo-sub { font-size: 11px; color: #64748b; }
+.kallo-header-right { display: flex; align-items: center; gap: 6px; }
 .kallo-badge {
-  padding: 3px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
   border-radius: 999px;
   font-size: 11px;
-  font-weight: 600;
-  background: #e2e8f0;
+  font-weight: 700;
+  background: #f1f5f9;
   color: #475569;
 }
-.st-registered { background: #dcfce7; color: #16a34a; }
-.st-error { background: #fee2e2; color: #dc2626; }
+.kallo-badge-dot { font-size: 6px; }
+.st-registered { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+.st-error { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+.kallo-icon-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #64748b;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  transition: all 0.15s;
+}
+.kallo-icon-btn:hover { background: #f0fdf4; border-color: #bbf7d0; color: #16a34a; }
+
 .kallo-section {
-  padding: 14px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
-.kallo-row {
-  display: flex;
-  gap: 6px;
+.kallo-row { display: flex; gap: 8px; }
+.kallo-field { flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.kallo-label { font-size: 11px; font-weight: 600; color: #475569; }
+.kallo-input-wrap { position: relative; }
+.kallo-input-ico {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  color: #94a3b8;
 }
 .kallo-input {
   width: 100%;
-  box-sizing: border-box;
-  padding: 8px 10px;
-  border-radius: 10px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
   color: #0f172a;
   font-size: 13px;
+  transition: border-color 0.15s, background 0.15s;
 }
+.kallo-input.has-ico { padding-left: 32px; }
 .kallo-input:focus {
   outline: none;
+  background: #ffffff;
   border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
 }
+
+/* Ô nhập số gọi */
+.kallo-dial-wrap { position: relative; }
 .dial-display {
   text-align: center;
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: 1px;
+  font-size: 18px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  letter-spacing: 1.5px;
+  padding: 11px 36px 11px 14px;
+  border-radius: 14px;
 }
+.kallo-clear-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.kallo-clear-btn:hover { color: #16a34a; background: #f0fdf4; }
+
+/* Bàn phím số */
 .kallo-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.kallo-key {
+  padding: 9px 4px;
+  border: 1px solid #f1f5f9;
+  border-radius: 14px;
+  background: #f8fafc;
+  color: #0f172a;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  transition: all 0.12s;
+}
+.kallo-key:hover {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+.kallo-key:active { transform: scale(0.96); }
+.kallo-key-digit { font-size: 16px; font-weight: 700; line-height: 1.1; }
+.kallo-key-sub { font-size: 9px; font-weight: 600; color: #94a3b8; letter-spacing: 0.6px; margin-top: 1px; }
+
+/* Nút bấm dạng pill */
+.kallo-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.kallo-btn:active { transform: scale(0.98); }
+.kallo-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.kallo-btn-lg { padding: 11px 16px; }
+.kallo-btn.primary {
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  border-color: #16a34a;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(22, 163, 74, 0.25);
+}
+.kallo-btn.primary:hover { filter: brightness(1.05); }
+.kallo-btn.danger {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+.kallo-btn.danger:hover { background: #b91c1c; }
+.kallo-btn.ghost-danger {
+  flex: 0 0 42px;
+  padding: 0;
+  background: #ffffff;
+  border-color: #e2e8f0;
+  color: #64748b;
+}
+.kallo-btn.ghost-danger:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+
+/* Popup cuộc gọi đến */
+.kallo-popup {
+  padding: 14px 16px;
+  background: linear-gradient(180deg, #f0fdf4, #ffffff);
+  border-bottom: 1px solid #bbf7d0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.kallo-popup-top { display: flex; align-items: center; gap: 12px; }
+.kallo-ring-circle {
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: #16a34a;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  animation: kallo-pulse 1.2s infinite;
+  flex-shrink: 0;
+}
+.kallo-popup-label { font-size: 11px; font-weight: 600; color: #16a34a; text-transform: uppercase; }
+.kallo-popup-title { font-size: 15px; font-weight: 800; color: #0f172a; }
+
+/* Thẻ cuộc gọi đang diễn ra */
+.kallo-active-card {
+  padding: 12px;
+  border-radius: 18px;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.kallo-active-top { display: flex; align-items: center; gap: 10px; }
+.kallo-active-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #16a34a;
+  border: 1px solid #bbf7d0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+.kallo-active-num { font-size: 15px; font-weight: 800; font-family: ui-monospace, monospace; color: #0f172a; }
+.kallo-active-state { font-size: 11px; font-weight: 600; color: #15803d; }
+.kallo-timer { font-family: ui-monospace, monospace; }
+
+.kallo-controls {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
-.kallo-key {
-  padding: 10px 0;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  background: #f8fafc;
-  color: #0f172a;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.kallo-key:hover { background: #f0fdf4; border-color: #86efac; color: #16a34a; }
-.kallo-btn {
-  flex: 1;
-  padding: 9px 10px;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  background: #f8fafc;
+.kallo-ctrl {
+  padding: 8px 4px;
+  border-radius: 12px;
+  border: 1px solid #dcfce7;
+  background: #ffffff;
   color: #334155;
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-}
-.kallo-btn.primary { background: #16a34a; border-color: #16a34a; color: #ffffff; }
-.kallo-btn.primary:hover { background: #15803d; }
-.kallo-btn.success { background: #16a34a; border-color: #16a34a; color: #ffffff; }
-.kallo-btn.danger { background: #dc2626; border-color: #dc2626; color: #ffffff; }
-.kallo-popup {
-  padding: 12px;
-  background: #f0fdf4;
-  border-bottom: 1px solid #bbf7d0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.15s;
 }
-.kallo-popup-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: #15803d;
-  text-align: center;
+.kallo-ctrl:hover { border-color: #86efac; color: #15803d; }
+.kallo-ctrl.active {
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #ffffff;
 }
-.kallo-call-bar {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 4px;
-}
-.kallo-call-info {
-  font-size: 12px;
-  font-weight: 600;
-  color: #16a34a;
-  text-align: center;
-}
+.kallo-transfer-box { display: flex; gap: 6px; }
+.kallo-transfer-box .kallo-btn { flex: 0 0 42px; padding: 0; }
+
 .kallo-error {
-  padding: 8px 12px;
+  padding: 10px 14px;
   background: #fef2f2;
   color: #b91c1c;
   border-top: 1px solid #fecaca;
   font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
 }
 </style>
