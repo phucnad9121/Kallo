@@ -241,6 +241,16 @@ export class VoiceSDK {
     }
   }
 
+  async blindTransfer(targetNumber: string): Promise<void> {
+    if (!this.session || this.session.state !== SessionState.Established || !this.config) {
+      throw new Error('Không có cuộc gọi đang kết nối để chuyển máy');
+    }
+    const domain = new URL(this.config.server).hostname;
+    const target = UserAgent.makeURI(`sip:${targetNumber}@${domain}`);
+    if (!target) throw new Error(`Số đích chuyển máy không hợp lệ: ${targetNumber}`);
+    await this.session.refer(target);
+  }
+
   protected handleIncomingInvite(invitation: Invitation): void {
     if (this.session) {
       void invitation.reject({ statusCode: 486, reasonPhrase: 'Busy Here' });
