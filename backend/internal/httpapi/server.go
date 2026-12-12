@@ -10,6 +10,7 @@ import (
 
 	"github.com/phucnad9121/kallo/backend/internal/auth"
 	"github.com/phucnad9121/kallo/backend/internal/provisioning"
+	"github.com/phucnad9121/kallo/backend/internal/realtime"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
 )
 
@@ -25,6 +26,9 @@ type Server struct {
 	tokens      *auth.TokenManager
 	provisioner *provisioning.PJSIPProvisioner
 	queueSyncer QueueSyncer
+	queuePauser QueuePauser
+	hub         *realtime.Hub
+	presence    *realtime.PresenceService
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -36,6 +40,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		logger: logger,
 		store:  repository.NewMemoryStore(),
 		tokens: auth.NewTokenManager("dev-only-jwt-secret"),
+		hub:    realtime.NewHub(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -43,10 +48,12 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	s.mux.HandleFunc("GET /health", s.handleHealth)
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
+	s.mux.HandleFunc("GET /ws", s.hub.ServeWS(s.tokens))
 	s.registerExtensionRoutes()
 	s.registerQueueRoutes()
 	s.registerCallRoutes()
 	s.registerStatsRoutes()
+	s.registerAgentStatusRoutes()
 	return s
 }
 
@@ -56,6 +63,9 @@ func WithStore(st repository.Store) Option                 { return func(s *Serv
 func WithTokenManager(tm *auth.TokenManager) Option        { return func(s *Server) { s.tokens = tm } }
 func WithProvisioner(p *provisioning.PJSIPProvisioner) Option { return func(s *Server) { s.provisioner = p } }
 func WithQueueSyncer(q QueueSyncer) Option                    { return func(s *Server) { s.queueSyncer = q } }
+func WithHub(h *realtime.Hub) Option                          { return func(s *Server) { s.hub = h } }
+func WithPresence(p *realtime.PresenceService) Option         { return func(s *Server) { s.presence = p } }
+func WithQueuePauser(qp QueuePauser) Option                   { return func(s *Server) { s.queuePauser = qp } }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)
