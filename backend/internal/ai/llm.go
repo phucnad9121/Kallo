@@ -11,17 +11,18 @@ import (
 	"strings"
 )
 
-const analysisSystemPrompt = `Bạn là chuyên gia QA tổng đài. Hãy phân tích nội dung cuộc gọi và CHỈ trả về JSON hợp lệ theo đúng cấu trúc:
+const analysisSystemPrompt = `Bạn là chuyên gia QA tổng đài. Phân tích hội thoại và CHỈ trả về JSON hợp lệ bằng tiếng Việt (không markdown).
+Chấm điểm agent_score theo thang 0-10 (8-10: lịch sự, giải quyết tốt; 5-7: đạt cơ bản; 0-4: thái độ kém hoặc không hỗ trợ).
+Schema bắt buộc:
 {
   "summary": "tóm tắt ngắn gọn 1-2 câu bằng tiếng Việt",
   "customer_intent": "mục đích chính của khách hàng",
   "sentiment": "positive | neutral | negative",
   "topics": ["chủ đề 1"],
   "action_items": ["việc cần làm tiếp theo"],
-  "agent_score": 0..10,
-  "agent_feedback": "nhận xét ngắn cho tổng đài viên"
-}
-Không thêm markdown hay giải thích ngoài JSON.`
+  "agent_score": 8.5,
+  "agent_feedback": "nhận xét ngắn bằng tiếng Việt cho tổng đài viên"
+}`
 
 type AnalysisResult struct {
 	Summary        string   `json:"summary"`
@@ -62,7 +63,7 @@ func NewLLMClient(baseURL, apiKey, model string) *LLMClient {
 		baseURL = "https://api.groq.com/openai/v1"
 	}
 	if model == "" {
-		model = "llama-3.3-70b-versatile"
+		model = "openai/gpt-oss-20b"
 	}
 	return &LLMClient{
 		BaseURL:    baseURL,
@@ -98,8 +99,9 @@ func (c *LLMClient) AnalyzeTranscript(ctx context.Context, transcript string) (A
 
 func (c *LLMClient) callChat(ctx context.Context, transcript string) (string, error) {
 	payload := map[string]any{
-		"model":       c.Model,
-		"temperature": 0.1,
+		"model":           c.Model,
+		"temperature":     0.1,
+		"response_format": map[string]string{"type": "json_object"},
 		"messages": []map[string]string{
 			{"role": "system", "content": analysisSystemPrompt},
 			{"role": "user", "content": transcript},

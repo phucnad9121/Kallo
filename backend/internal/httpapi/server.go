@@ -32,6 +32,8 @@ type Server struct {
 	presence    *realtime.PresenceService
 	aiWorker    *ai.Worker
 	insights    ai.InsightStore
+	corsOrigin  string
+	loginLimit  *loginLimiter
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -39,11 +41,13 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		logger = slog.Default()
 	}
 	s := &Server{
-		mux:    http.NewServeMux(),
-		logger: logger,
-		store:  repository.NewMemoryStore(),
-		tokens: auth.NewTokenManager("dev-only-jwt-secret"),
-		hub:    realtime.NewHub(),
+		mux:        http.NewServeMux(),
+		logger:     logger,
+		store:      repository.NewMemoryStore(),
+		tokens:     auth.NewTokenManager("dev-only-jwt-secret"),
+		hub:        realtime.NewHub(),
+		corsOrigin: "*",
+		loginLimit: newLoginLimiter(10, time.Minute),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -73,6 +77,9 @@ func WithQueuePauser(qp QueuePauser) Option                   { return func(s *S
 func WithAI(w *ai.Worker, st ai.InsightStore) Option          { return func(s *Server) { s.aiWorker = w; s.insights = st } }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if applyCORS(w, r, s.corsOrigin) {
+		return
+	}
 	s.mux.ServeHTTP(w, r)
 }
 
@@ -81,6 +88,10 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
+	if s.loginLimit != nil && !s.loginLimit.allow(r.RemoteAddr) {
+		writeError(w, http.StatusTooManyRequests, "too many login attempts")
+		return
+	}
 	var req struct {
 		Email    string `json:"email"`
 		Password string `json:"password"`
@@ -90,7 +101,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, err := s.store.FindUserByEmail(req.Email)
-	if err != nil || u.PasswordHash != req.Password {
+	if err != nil || !auth.CheckPassword(u.PasswordHash, req.Password) {
 		writeError(w, http.StatusUnauthorized, "invalid credentials")
 		return
 	}

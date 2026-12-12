@@ -95,3 +95,35 @@ func (c *Controller) QueuePause(ctx context.Context, extension string, paused bo
 	}
 	return nil
 }
+
+// QueueAdd thêm máy nhánh vào hàng đợi động trên Asterisk (triển khai httpapi.QueueSyncer).
+func (c *Controller) QueueAdd(ctx context.Context, queueName, extension string) error {
+	resp, err := c.sender.SendAction(ctx, map[string]string{
+		"Action":    "QueueAdd",
+		"Queue":     queueName,
+		"Interface": "PJSIP/" + extension,
+	})
+	if err != nil {
+		return err
+	}
+	if resp["Response"] != "Success" {
+		return fmt.Errorf("queue add failed: %s", resp["Message"])
+	}
+	return nil
+}
+
+// QueueRemove xóa máy nhánh khỏi hàng đợi động trên Asterisk (triển khai httpapi.QueueSyncer).
+func (c *Controller) QueueRemove(ctx context.Context, queueName, extension string) error {
+	resp, err := c.sender.SendAction(ctx, map[string]string{
+		"Action":    "QueueRemove",
+		"Queue":     queueName,
+		"Interface": "PJSIP/" + extension,
+	})
+	if err != nil {
+		return err
+	}
+	if resp["Response"] != "Success" {
+		return fmt.Errorf("queue remove failed: %s", resp["Message"])
+	}
+	return nil
+}
