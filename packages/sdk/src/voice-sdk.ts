@@ -1,10 +1,14 @@
 import {
+  Invitation,
+  Inviter,
   Registerer,
   RegistererState,
+  SessionState,
   UserAgent,
   type Session,
-  type Invitation,
+  type SessionDescriptionHandlerOptions,
 } from 'sip.js';
+import type { SessionDescriptionHandler } from 'sip.js/lib/platform/web';
 import { TypedEventEmitter } from './events';
 import type {
   CallInfo,
@@ -31,6 +35,23 @@ export class VoiceSDK {
     this.config = { autoReconnect: true, ...config };
   }
 
+  protected getPeerConfig(): RTCConfiguration {
+    const cfg: RTCConfiguration = {};
+    if (this.config?.iceServers?.length) {
+      cfg.iceServers = this.config.iceServers as RTCIceServer[];
+    }
+    if (this.config?.iceTransportPolicy) {
+      cfg.iceTransportPolicy = this.config.iceTransportPolicy;
+    }
+    return cfg;
+  }
+
+  protected getSDHOptions(): SessionDescriptionHandlerOptions {
+    return {
+      constraints: { audio: true, video: false },
+    };
+  }
+
   async register(): Promise<void> {
     if (!this.config) throw new Error('VoiceSDK chưa được init()');
     const { server, extension, password, displayName } = this.config;
@@ -44,6 +65,9 @@ export class VoiceSDK {
       authorizationUsername: extension,
       authorizationPassword: password,
       transportOptions: { server },
+      sessionDescriptionHandlerFactoryOptions: {
+        peerConnectionConfiguration: this.getPeerConfig(),
+      },
       delegate: {
         onInvite: (invitation: Invitation) => this.handleIncomingInvite(invitation),
       },
@@ -90,6 +114,9 @@ export class VoiceSDK {
   }
 
   async unregister(): Promise<void> {
+    if (this.session) {
+      await this.hangup().catch(() => undefined);
+    }
     if (this.registerer) {
       try {
         await this.registerer.unregister();
@@ -102,8 +129,117 @@ export class VoiceSDK {
     }
   }
 
-  protected handleIncomingInvite(_invitation: Invitation): void {
-    // Sẽ hiện thực ở phần xử lý cuộc gọi
+  async call(targetNumber: string): Promise<void> {
+    if (!this.ua || !this.config) throw new Error('Chưa đăng ký VoiceSDK');
+    if (this.session) throw new Error('Đang có cuộc gọi hoạt động');
+    const domain = new URL(this.config.server).hostname;
+    const target = UserAgent.makeURI(`sip:${targetNumber}@${domain}`);
+    if (!target) throw new Error(`Số đích không hợp lệ: ${targetNumber}`);
+
+    const inviter = new Inviter(this.ua, target, {
+      sessionDescriptionHandlerOptions: this.getSDHOptions(),
+    });
+    this.session = inviter;
+    this.callInfo = {
+      id: inviter.id,
+      remoteNumber: targetNumber,
+      direction: 'outbound',
+      state: 'connecting',
+      muted: false,
+      held: false,
+    };
+    this.bindSession(inviter);
+    await inviter.invite();
+  }
+
+  async answer(): Promise<void> {
+    if (!(this.session instanceof Invitation)) {
+      throw new Error('Không có cuộc gọi đến để trả lời');
+    }
+    await this.session.accept({
+      sessionDescriptionHandlerOptions: this.getSDHOptions(),
+    });
+  }
+
+  async hangup(): Promise<void> {
+    const s = this.session;
+    if (!s) return;
+    switch (s.state) {
+      case SessionState.Initial:
+      case SessionState.Establishing:
+        if (s instanceof Inviter) {
+          await s.cancel();
+        } else if (s instanceof Invitation) {
+          await s.reject();
+        }
+        break;
+      case SessionState.Established:
+        await s.bye();
+        break;
+    }
+  }
+
+  protected handleIncomingInvite(invitation: Invitation): void {
+    if (this.session) {
+      void invitation.reject({ statusCode: 486, reasonPhrase: 'Busy Here' });
+      return;
+    }
+    const remote = invitation.remoteIdentity;
+    this.session = invitation;
+    this.callInfo = {
+      id: invitation.id,
+      remoteNumber: remote.uri.user || 'unknown',
+      remoteName: remote.displayName || undefined,
+      direction: 'inbound',
+      state: 'ringing',
+      muted: false,
+      held: false,
+    };
+    this.bindSession(invitation);
+    this.emitter.emit('incomingCall', { ...this.callInfo });
+  }
+
+  protected bindSession(session: Session): void {
+    session.stateChange.addListener((state) => {
+      if (!this.callInfo) return;
+      if (state === SessionState.Established) {
+        this.callInfo.state = 'active';
+        this.callInfo.startedAt = new Date().toISOString();
+        this.attachRemoteAudio(session);
+        this.emitter.emit('callStarted', { ...this.callInfo });
+      } else if (state === SessionState.Terminated) {
+        const ended: CallInfo = { ...this.callInfo, state: 'ended' };
+        this.cleanupSession();
+        this.emitter.emit('callEnded', ended);
+      }
+    });
+  }
+
+  protected attachRemoteAudio(session: Session): void {
+    const sdh = session.sessionDescriptionHandler as SessionDescriptionHandler | undefined;
+    const pc = sdh?.peerConnection;
+    if (!pc || typeof document === 'undefined') return;
+
+    const remoteStream = new MediaStream();
+    for (const receiver of pc.getReceivers()) {
+      if (receiver.track) remoteStream.addTrack(receiver.track);
+    }
+    if (!this.remoteAudio) {
+      this.remoteAudio = document.createElement('audio');
+      this.remoteAudio.autoplay = true;
+      this.remoteAudio.style.display = 'none';
+      document.body.appendChild(this.remoteAudio);
+    }
+    this.remoteAudio.srcObject = remoteStream;
+    void this.remoteAudio.play().catch(() => undefined);
+  }
+
+  protected cleanupSession(): void {
+    this.session = null;
+    this.callInfo = null;
+    if (this.remoteAudio) {
+      this.remoteAudio.srcObject = null;
+    }
   }
 
   protected attachTransportLifecycle(): void {
