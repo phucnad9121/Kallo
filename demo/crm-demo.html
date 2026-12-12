@@ -73,6 +73,25 @@
       padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
       background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0;
     }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      border: 1px solid #e2e8f0; background: #fff; color: #334155; cursor: pointer;
+    }
+    .btn:hover { background: #f8fafc; }
+    .btn-primary { background: #16a34a; border-color: #16a34a; color: #fff; }
+    .btn-primary:hover { background: #15803d; }
+    .screenpop {
+      position: fixed; left: 24px; bottom: 24px; width: 340px; z-index: 9998;
+      background: #ffffff; border: 2px solid #16a34a; border-radius: 22px;
+      box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16); padding: 18px;
+      display: none;
+    }
+    .screenpop.show { display: block; }
+    .screenpop-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px;
+    }
   </style>
 </head>
 <body>
@@ -84,9 +103,12 @@
         <div class="muted">Minh họa nhúng VoiceSDK bằng 1 thẻ &lt;script&gt;</div>
       </div>
     </div>
-    <div id="sdk-status" class="pill-status">
-      <i class="fa-solid fa-circle-dot"></i>
-      <span>Webphone sẵn sàng</span>
+    <div style="display:flex;align-items:center;gap:10px">
+      <button id="sim-incoming" class="btn"><i class="fa-solid fa-bell"></i> Thử Screen Pop (101)</button>
+      <div id="sdk-status" class="pill-status">
+        <i class="fa-solid fa-circle-dot"></i>
+        <span>Webphone sẵn sàng</span>
+      </div>
     </div>
   </header>
 
@@ -116,6 +138,15 @@
       </table>
     </section>
   </main>
+
+  <!-- Popup thông tin khách hàng khi có cuộc gọi đến (Screen Pop) -->
+  <aside id="screenpop" class="screenpop">
+    <div class="screenpop-head">
+      <span class="badge"><i class="fa-solid fa-phone-volume"></i> Cuộc gọi đến</span>
+      <button id="sp-close" class="btn" style="padding:4px 9px"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="sp-body"></div>
+  </aside>
 
   <!-- Nhúng Webphone Widget chỉ bằng 1 thẻ <voice-widget> và 1 thẻ <script> -->
   <voice-widget id="kallo-phone" server="ws://localhost:8088/ws"></voice-widget>
@@ -159,6 +190,34 @@
       const ext = e.detail?.[0]?.extension || '';
       statusEl.innerHTML = `<i class="fa-solid fa-circle-check"></i><span>Đã kết nối máy nhánh ${ext}</span>`;
     });
+
+    const screenpop = document.getElementById('screenpop');
+    const spBody = document.getElementById('sp-body');
+    document.getElementById('sp-close').addEventListener('click', () => screenpop.classList.remove('show'));
+
+    function showScreenPop(remoteNumber) {
+      const cust = CUSTOMERS.find((c) => c.phone === remoteNumber);
+      if (cust) {
+        spBody.innerHTML = `
+          <div style="font-size:16px;font-weight:700;margin-bottom:2px">${cust.name}</div>
+          <div class="muted" style="margin-bottom:8px">${cust.company} · <span class="mono">${cust.phone}</span></div>
+          <div style="margin-bottom:8px"><span class="badge ${cust.tier === 'VIP' ? 'vip' : ''}"><i class="fa-solid fa-star"></i> ${cust.tier}</span></div>
+          <div style="font-size:13px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px;color:#334155">
+            <i class="fa-solid fa-note-sticky" style="color:#16a34a;margin-right:6px"></i>${cust.lastNote}
+          </div>`;
+      } else {
+        spBody.innerHTML = `
+          <div style="font-size:16px;font-weight:700;margin-bottom:4px">Khách hàng mới</div>
+          <div class="muted">Số gọi đến: <span class="mono">${remoteNumber}</span> (chưa có hồ sơ trong CRM)</div>`;
+      }
+      screenpop.classList.add('show');
+    }
+
+    phone.addEventListener('incomingCall', (e) => {
+      const call = e.detail?.[0];
+      if (call?.remoteNumber) showScreenPop(call.remoteNumber);
+    });
+    document.getElementById('sim-incoming').addEventListener('click', () => showScreenPop('101'));
   </script>
 </body>
 </html>
