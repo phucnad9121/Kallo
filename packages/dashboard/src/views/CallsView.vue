@@ -10,16 +10,13 @@
       <form @submit.prevent="applyFilter" class="flex flex-wrap gap-3 items-end">
         <BaseInput v-model="caller" label="Số gọi (Caller)" placeholder="101" icon="fa-solid fa-phone-arrow-up-right" class="w-40" />
         <BaseInput v-model="callee" label="Số nhận (Callee)" placeholder="102" icon="fa-solid fa-phone-arrow-down-left" class="w-40" />
-        <div class="space-y-1.5">
-          <label class="block text-xs font-medium text-slate-600">Trạng thái</label>
-          <select v-model="disposition" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[#16A34A]">
-            <option value="">Tất cả</option>
-            <option value="ANSWERED">ANSWERED</option>
-            <option value="NO_ANSWER">NO_ANSWER</option>
-            <option value="BUSY">BUSY</option>
-            <option value="ABANDONED">ABANDONED</option>
-          </select>
-        </div>
+        <BaseSelect v-model="disposition" label="Trạng thái" icon="fa-solid fa-signal" class="w-44">
+          <option value="">Tất cả</option>
+          <option value="ANSWERED">ANSWERED</option>
+          <option value="NO_ANSWER">NO_ANSWER</option>
+          <option value="BUSY">BUSY</option>
+          <option value="ABANDONED">ABANDONED</option>
+        </BaseSelect>
         <BaseButton type="submit" icon="fa-solid fa-magnifying-glass">Lọc dữ liệu</BaseButton>
       </form>
     </BaseCard>
@@ -86,6 +83,7 @@ import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
 import BaseInput from '../components/ui/BaseInput.vue';
+import BaseSelect from '../components/ui/BaseSelect.vue';
 
 interface CallLog {
   id: string;
