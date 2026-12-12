@@ -5,6 +5,14 @@
       <span class="kallo-badge" :class="'st-' + regStatus">{{ statusLabel }}</span>
     </div>
 
+    <div v-if="incomingCall" class="kallo-popup">
+      <div class="kallo-popup-title">Cuộc gọi đến: {{ incomingCall.remoteName || incomingCall.remoteNumber }}</div>
+      <div class="kallo-row">
+        <button class="kallo-btn success" @click="doAnswer">Nghe máy</button>
+        <button class="kallo-btn danger" @click="doHangup">Từ chối</button>
+      </div>
+    </div>
+
     <div v-if="regStatus !== 'registered'" class="kallo-section">
       <input v-model="formServer" class="kallo-input" placeholder="ws://localhost:8088/ws" />
       <div class="kallo-row">
@@ -52,6 +60,15 @@ const props = defineProps<{
   token?: string;
 }>();
 
+const emit = defineEmits<{
+  registered: [{ extension: string }];
+  unregistered: [{ extension: string }];
+  incomingCall: [CallInfo];
+  callStarted: [CallInfo];
+  callEnded: [CallInfo];
+  error: [{ code: string; message: string }];
+}>();
+
 const sdk = new VoiceSDK();
 const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'];
 
@@ -60,6 +77,7 @@ const formExt = ref(props.extension || '');
 const formPass = ref(props.password || '');
 const dialNumber = ref('');
 const regStatus = ref<'idle' | 'registered' | 'error'>('idle');
+const incomingCall = ref<CallInfo | null>(null);
 const activeCall = ref<CallInfo | null>(null);
 const errorMsg = ref('');
 
@@ -69,22 +87,33 @@ const statusLabel = computed(() => {
   return 'Offline';
 });
 
-sdk.on('registered', () => {
+sdk.on('registered', (p) => {
   regStatus.value = 'registered';
   errorMsg.value = '';
+  emit('registered', p);
 });
-sdk.on('unregistered', () => {
+sdk.on('unregistered', (p) => {
   regStatus.value = 'idle';
+  emit('unregistered', p);
+});
+sdk.on('incomingCall', (info) => {
+  incomingCall.value = info;
+  emit('incomingCall', info);
 });
 sdk.on('callStarted', (info) => {
+  incomingCall.value = null;
   activeCall.value = info;
+  emit('callStarted', info);
 });
-sdk.on('callEnded', () => {
+sdk.on('callEnded', (info) => {
+  incomingCall.value = null;
   activeCall.value = null;
+  emit('callEnded', info);
 });
 sdk.on('error', (err) => {
   regStatus.value = 'error';
   errorMsg.value = err.message;
+  emit('error', err);
 });
 
 async function doRegister() {
@@ -106,6 +135,14 @@ async function doCall() {
   try {
     await sdk.call(dialNumber.value.trim());
     activeCall.value = sdk.getState();
+  } catch (e) {
+    errorMsg.value = e instanceof Error ? e.message : String(e);
+  }
+}
+
+async function doAnswer() {
+  try {
+    await sdk.answer();
   } catch (e) {
     errorMsg.value = e instanceof Error ? e.message : String(e);
   }
@@ -238,7 +275,22 @@ defineExpose({ sdk });
   cursor: pointer;
 }
 .kallo-btn.primary { background: #2563eb; }
+.kallo-btn.success { background: #16a34a; }
 .kallo-btn.danger { background: #dc2626; }
+.kallo-popup {
+  padding: 12px;
+  background: #172554;
+  border-bottom: 1px solid #1d4ed8;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kallo-popup-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #bfdbfe;
+  text-align: center;
+}
 .kallo-call-bar {
   display: flex;
   flex-direction: column;
