@@ -26,6 +26,9 @@ export class VoiceSDK {
   protected callInfo: CallInfo | null = null;
   protected remoteAudio: HTMLAudioElement | null = null;
   protected destroyed = false;
+  protected reconnectAttempt = 0;
+  protected reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  protected onlineHandler: (() => void) | null = null;
 
   constructor(config?: VoiceSDKConfig) {
     if (config) this.init(config);
@@ -315,7 +318,47 @@ export class VoiceSDK {
   }
 
   protected attachTransportLifecycle(): void {
-    // Sẽ hiện thực ở phần tự nối lại WebSocket
+    if (!this.ua) return;
+    this.ua.transport.onDisconnect = (err?: Error) => {
+      if (this.destroyed || !this.config?.autoReconnect) return;
+      if (err) {
+        this.scheduleReconnect();
+      }
+    };
+    if (typeof window !== 'undefined' && !this.onlineHandler) {
+      this.onlineHandler = () => {
+        if (!this.destroyed && this.config?.autoReconnect && this.reconnectAttempt > 0) {
+          this.scheduleReconnect(100);
+        }
+      };
+      window.addEventListener('online', this.onlineHandler);
+    }
+  }
+
+  protected scheduleReconnect(overrideDelayMs?: number): void {
+    if (this.destroyed || !this.ua || !this.config) return;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.reconnectAttempt += 1;
+    const attempt = this.reconnectAttempt;
+    this.emitter.emit('connectionLost', { attempt });
+
+    const delayMs = overrideDelayMs ?? Math.min(1000 * Math.pow(2, attempt - 1), 30000);
+    this.reconnectTimer = setTimeout(async () => {
+      if (this.destroyed || !this.ua || !this.config) return;
+      try {
+        await this.ua.reconnect();
+        if (this.registerer) {
+          await this.registerer.register();
+        }
+        this.reconnectAttempt = 0;
+        this.emitter.emit('reconnected', { extension: this.config.extension });
+      } catch {
+        this.scheduleReconnect();
+      }
+    }, delayMs);
   }
 
   getState(): CallInfo | null {
@@ -332,6 +375,14 @@ export class VoiceSDK {
 
   async destroy(): Promise<void> {
     this.destroyed = true;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (typeof window !== 'undefined' && this.onlineHandler) {
+      window.removeEventListener('online', this.onlineHandler);
+      this.onlineHandler = null;
+    }
     await this.unregister();
     if (this.remoteAudio) {
       this.remoteAudio.srcObject = null;
