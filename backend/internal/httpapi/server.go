@@ -34,6 +34,7 @@ type Server struct {
 	insights    ai.InsightStore
 	corsOrigin  string
 	loginLimit  *loginLimiter
+	bhStore     *businessHoursStore
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -48,6 +49,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		hub:        realtime.NewHub(),
 		corsOrigin: "*",
 		loginLimit: newLoginLimiter(10, time.Minute),
+		bhStore:    newBusinessHoursStore(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -62,6 +64,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerStatsRoutes()
 	s.registerAgentStatusRoutes()
 	s.registerAIRoutes()
+	s.registerBusinessHoursRoutes()
 	return s
 }
 

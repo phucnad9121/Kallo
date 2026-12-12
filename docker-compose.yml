@@ -38,6 +38,7 @@ services:
       - ./infra/asterisk/conf/manager.conf:/etc/asterisk/manager.conf:ro
       - ./infra/asterisk/conf/extensions.conf:/etc/asterisk/extensions.conf:ro
       - ./infra/asterisk/conf/queues.conf:/etc/asterisk/queues.conf:ro
+      - ./infra/asterisk/conf/voicemail.conf:/etc/asterisk/voicemail.conf:ro
       # Máy nhánh động do backend Go sinh ra (pjsip.conf #tryinclude thư mục này).
       - pjsip_generated:/etc/asterisk/pjsip_generated:ro
       # File âm thanh tự thu. Trong dialplan gọi bằng tên "custom/<tên-file>".
