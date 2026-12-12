@@ -132,6 +132,7 @@
             <th>Công ty</th>
             <th>Hạng</th>
             <th>Lịch sử gần nhất</th>
+            <th style="text-align:right">Thao tác</th>
           </tr>
         </thead>
         <tbody id="customer-rows"></tbody>
@@ -176,6 +177,11 @@
             <td>${c.company}</td>
             <td><span class="badge ${c.tier === 'VIP' ? 'vip' : ''}"><i class="fa-solid fa-star"></i> ${c.tier}</span></td>
             <td class="muted">${c.lastNote}</td>
+            <td style="text-align:right">
+              <button class="btn btn-primary" data-call="${c.phone}">
+                <i class="fa-solid fa-phone"></i> Gọi nhanh
+              </button>
+            </td>
           </tr>`
         )
         .join('');
@@ -218,6 +224,24 @@
       if (call?.remoteNumber) showScreenPop(call.remoteNumber);
     });
     document.getElementById('sim-incoming').addEventListener('click', () => showScreenPop('101'));
+
+    // Click-to-call: bấm nút "Gọi nhanh" cạnh khách hàng để gọi trực tiếp qua VoiceSDK
+    tbody.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-call]');
+      if (!btn) return;
+      const target = btn.getAttribute('data-call');
+      const sdk = phone.sdk || phone._instance?.exposed?.sdk;
+      if (!sdk) {
+        alert('Chưa nạp được VoiceSDK.');
+        return;
+      }
+      try {
+        await sdk.call(target);
+        statusEl.innerHTML = `<i class="fa-solid fa-phone-volume"></i><span>Đang gọi ${target}...</span>`;
+      } catch (err) {
+        alert('Hãy đăng nhập máy nhánh trên widget góc phải dưới trước khi gọi.\nChi tiết: ' + (err?.message || err));
+      }
+    });
   </script>
 </body>
 </html>
