@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/phucnad9121/kallo/backend/internal/ai"
 	"github.com/phucnad9121/kallo/backend/internal/auth"
 	"github.com/phucnad9121/kallo/backend/internal/provisioning"
 	"github.com/phucnad9121/kallo/backend/internal/realtime"
@@ -29,6 +30,8 @@ type Server struct {
 	queuePauser QueuePauser
 	hub         *realtime.Hub
 	presence    *realtime.PresenceService
+	aiWorker    *ai.Worker
+	insights    ai.InsightStore
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -54,6 +57,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerCallRoutes()
 	s.registerStatsRoutes()
 	s.registerAgentStatusRoutes()
+	s.registerAIRoutes()
 	return s
 }
 
@@ -66,6 +70,7 @@ func WithQueueSyncer(q QueueSyncer) Option                    { return func(s *S
 func WithHub(h *realtime.Hub) Option                          { return func(s *Server) { s.hub = h } }
 func WithPresence(p *realtime.PresenceService) Option         { return func(s *Server) { s.presence = p } }
 func WithQueuePauser(qp QueuePauser) Option                   { return func(s *Server) { s.queuePauser = qp } }
+func WithAI(w *ai.Worker, st ai.InsightStore) Option          { return func(s *Server) { s.aiWorker = w; s.insights = st } }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)
