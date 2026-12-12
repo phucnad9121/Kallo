@@ -10,11 +10,27 @@ import (
 )
 
 // Client đại diện một kết nối WebSocket đã xác thực thuộc về một tenant.
+// Mỗi client có hàng đợi gửi riêng (send) để 1 client mạng chậm không làm nghẽn cả phòng.
 type Client struct {
-	TenantID string
-	UserID   string
-	Role     string
-	conn     *WSConn
+	TenantID  string
+	UserID    string
+	Role      string
+	conn      *WSConn
+	send      chan []byte
+	closeOnce sync.Once
+}
+
+func (c *Client) closeSend() {
+	c.closeOnce.Do(func() { close(c.send) })
+}
+
+func (c *Client) writePump() {
+	for msg := range c.send {
+		if err := c.conn.WriteText(msg); err != nil {
+			_ = c.conn.Close()
+			return
+		}
+	}
 }
 
 // Hub quản lý các phòng WebSocket chia theo tenant_id.
@@ -40,13 +56,14 @@ func (h *Hub) Join(c *Client) {
 
 func (h *Hub) Leave(c *Client) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	if room := h.rooms[c.TenantID]; room != nil {
 		delete(room, c)
 		if len(room) == 0 {
 			delete(h.rooms, c.TenantID)
 		}
 	}
+	h.mu.Unlock()
+	c.closeSend()
 }
 
 func (h *Hub) RoomSize(tenantID string) int {
@@ -55,7 +72,8 @@ func (h *Hub) RoomSize(tenantID string) int {
 	return len(h.rooms[tenantID])
 }
 
-// Broadcast gửi bản tin tới toàn bộ client trong đúng phòng của tenantID.
+// Broadcast đẩy bản tin không chặn (non-blocking) tới tất cả client trong phòng tenantID.
+// Client nào bị đầy hàng đợi (mạng quá chậm) sẽ bị ngắt để bảo vệ các client khác.
 func (h *Hub) Broadcast(tenantID string, msg []byte) {
 	h.mu.RLock()
 	clients := make([]*Client, 0, len(h.rooms[tenantID]))
@@ -65,7 +83,9 @@ func (h *Hub) Broadcast(tenantID string, msg []byte) {
 	h.mu.RUnlock()
 
 	for _, c := range clients {
-		if err := c.conn.WriteText(msg); err != nil {
+		select {
+		case c.send <- msg:
+		default:
 			h.Leave(c)
 			_ = c.conn.Close()
 		}
@@ -99,8 +119,10 @@ func (h *Hub) ServeWS(tokens *auth.TokenManager) http.HandlerFunc {
 			UserID:   claims.Sub,
 			Role:     claims.Role,
 			conn:     ws,
+			send:     make(chan []byte, 64),
 		}
 		h.Join(client)
+		go client.writePump()
 		defer func() {
 			h.Leave(client)
 			_ = ws.Close()
@@ -119,12 +141,14 @@ func (h *Hub) ServeWS(tokens *auth.TokenManager) http.HandlerFunc {
 			case opClose:
 				return
 			case opText:
-				// Hỗ trợ cả ping/pong mức ứng dụng bằng JSON {"type":"ping"}
 				var envelope struct {
 					Type string `json:"type"`
 				}
 				if json.Unmarshal(payload, &envelope) == nil && envelope.Type == "ping" {
-					_ = ws.WriteText([]byte(`{"type":"pong"}`))
+					select {
+					case client.send <- []byte(`{"type":"pong"}`):
+					default:
+					}
 				}
 			}
 		}

@@ -11,9 +11,13 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 )
 
-const wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+const (
+	wsGUID       = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+	maxFrameSize = 64 * 1024 // Giới hạn frame 64KB chống tràn bộ nhớ
+)
 
 const (
 	opText  = 0x1
@@ -95,6 +99,9 @@ func (c *WSConn) ReadFrame() (opcode byte, payload []byte, err error) {
 			return 0, nil, err
 		}
 	}
+	if length > maxFrameSize {
+		return 0, nil, errors.New("websocket frame too large")
+	}
 	payload = make([]byte, length)
 	if _, err = io.ReadFull(c.br, payload); err != nil {
 		return 0, nil, err
@@ -110,6 +117,7 @@ func (c *WSConn) ReadFrame() (opcode byte, payload []byte, err error) {
 func (c *WSConn) writeFrame(opcode byte, payload []byte) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	_ = c.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
 
 	var hdr []byte
 	hdr = append(hdr, 0x80|opcode)
