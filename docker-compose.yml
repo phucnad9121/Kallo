@@ -7,6 +7,7 @@ services:
   asterisk:
     image: andrius/asterisk:22.10.1_debian-trixie
     container_name: kallo-asterisk
+    hostname: kallo-asterisk
     restart: unless-stopped
     environment:
       TZ: ${TZ}
