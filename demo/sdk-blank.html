@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Kallo SDK — Nhúng 1 thẻ script</title>
+</head>
+<body>
+  <h3>Trang trống kiểm tra nhúng 1 thẻ &lt;script&gt;</h3>
+  <p id="status">Đang tải SDK...</p>
+  <script src="../packages/sdk/dist/voice-sdk.iife.js"></script>
+  <script>
+    const ok = typeof window.KalloVoiceSDK === 'object';
+    document.getElementById('status').textContent = ok
+      ? 'Đã nạp KalloVoiceSDK thành công!'
+      : 'Lỗi nạp SDK';
+  </script>
+</body>
+</html>

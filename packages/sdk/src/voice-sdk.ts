@@ -1,0 +1,394 @@
+import {
+  Invitation,
+  Inviter,
+  Registerer,
+  RegistererState,
+  SessionState,
+  UserAgent,
+  type Session,
+  type SessionDescriptionHandlerOptions,
+} from 'sip.js';
+import type { SessionDescriptionHandler } from 'sip.js/lib/platform/web';
+import { TypedEventEmitter } from './events';
+import type {
+  CallInfo,
+  VoiceSDKConfig,
+  VoiceSDKEventName,
+  VoiceSDKListener,
+} from './types';
+
+export class VoiceSDK {
+  protected config: VoiceSDKConfig | null = null;
+  protected emitter = new TypedEventEmitter();
+  protected ua: UserAgent | null = null;
+  protected registerer: Registerer | null = null;
+  protected session: Session | null = null;
+  protected callInfo: CallInfo | null = null;
+  protected remoteAudio: HTMLAudioElement | null = null;
+  protected destroyed = false;
+  protected reconnectAttempt = 0;
+  protected reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  protected onlineHandler: (() => void) | null = null;
+
+  constructor(config?: VoiceSDKConfig) {
+    if (config) this.init(config);
+  }
+
+  init(config: VoiceSDKConfig): void {
+    this.config = { autoReconnect: true, ...config };
+  }
+
+  protected getPeerConfig(): RTCConfiguration {
+    const cfg: RTCConfiguration = {};
+    if (this.config?.iceServers?.length) {
+      cfg.iceServers = this.config.iceServers as RTCIceServer[];
+    }
+    if (this.config?.iceTransportPolicy) {
+      cfg.iceTransportPolicy = this.config.iceTransportPolicy;
+    }
+    return cfg;
+  }
+
+  protected getSDHOptions(): SessionDescriptionHandlerOptions {
+    return {
+      constraints: { audio: true, video: false },
+    };
+  }
+
+  async register(): Promise<void> {
+    if (!this.config) throw new Error('VoiceSDK chưa được init()');
+    const { server, extension, password, displayName } = this.config;
+    const domain = new URL(server).hostname;
+    const uri = UserAgent.makeURI(`sip:${extension}@${domain}`);
+    if (!uri) throw new Error(`SIP URI không hợp lệ: sip:${extension}@${domain}`);
+
+    this.ua = new UserAgent({
+      uri,
+      displayName: displayName || `Ext ${extension}`,
+      authorizationUsername: extension,
+      authorizationPassword: password,
+      transportOptions: { server },
+      sessionDescriptionHandlerFactoryOptions: {
+        peerConnectionConfiguration: this.getPeerConfig(),
+      },
+      delegate: {
+        onInvite: (invitation: Invitation) => this.handleIncomingInvite(invitation),
+      },
+      logLevel: 'warn',
+    });
+
+    this.attachTransportLifecycle();
+    await this.ua.start();
+
+    this.registerer = new Registerer(this.ua, { expires: 120 });
+    this.registerer.stateChange.addListener((state) => {
+      if (state === RegistererState.Registered) {
+        this.emitter.emit('registered', { extension });
+      } else if (state === RegistererState.Unregistered) {
+        this.emitter.emit('unregistered', { extension });
+      }
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      this.registerer!
+        .register({
+          requestDelegate: {
+            onAccept: () => resolve(),
+            onReject: (res) => {
+              const code = res.message.statusCode || 401;
+              const reason = res.message.reasonPhrase || 'Authentication failed';
+              this.emitter.emit('error', {
+                code: code === 401 || code === 403 ? 'AUTH_FAILED' : `SIP_${code}`,
+                message: `Đăng ký thất bại (${code}): ${reason}`,
+              });
+              reject(new Error(`Register rejected: ${code} ${reason}`));
+            },
+          },
+        })
+        .catch((err) => {
+          this.emitter.emit('error', {
+            code: 'REGISTER_ERROR',
+            message: err instanceof Error ? err.message : String(err),
+            cause: err,
+          });
+          reject(err);
+        });
+    });
+  }
+
+  async unregister(): Promise<void> {
+    if (this.session) {
+      await this.hangup().catch(() => undefined);
+    }
+    if (this.registerer) {
+      try {
+        await this.registerer.unregister();
+      } catch {
+        // bỏ qua lỗi khi socket đã đóng
+      }
+    }
+    if (this.ua) {
+      await this.ua.stop();
+    }
+  }
+
+  async call(targetNumber: string): Promise<void> {
+    if (!this.ua || !this.config) throw new Error('Chưa đăng ký VoiceSDK');
+    if (this.session) throw new Error('Đang có cuộc gọi hoạt động');
+    const domain = new URL(this.config.server).hostname;
+    const target = UserAgent.makeURI(`sip:${targetNumber}@${domain}`);
+    if (!target) throw new Error(`Số đích không hợp lệ: ${targetNumber}`);
+
+    const inviter = new Inviter(this.ua, target, {
+      sessionDescriptionHandlerOptions: this.getSDHOptions(),
+    });
+    this.session = inviter;
+    this.callInfo = {
+      id: inviter.id,
+      remoteNumber: targetNumber,
+      direction: 'outbound',
+      state: 'connecting',
+      muted: false,
+      held: false,
+    };
+    this.bindSession(inviter);
+    await inviter.invite();
+  }
+
+  async answer(): Promise<void> {
+    if (!(this.session instanceof Invitation)) {
+      throw new Error('Không có cuộc gọi đến để trả lời');
+    }
+    await this.session.accept({
+      sessionDescriptionHandlerOptions: this.getSDHOptions(),
+    });
+  }
+
+  async hangup(): Promise<void> {
+    const s = this.session;
+    if (!s) return;
+    switch (s.state) {
+      case SessionState.Initial:
+      case SessionState.Establishing:
+        if (s instanceof Inviter) {
+          await s.cancel();
+        } else if (s instanceof Invitation) {
+          await s.reject();
+        }
+        break;
+      case SessionState.Established:
+        await s.bye();
+        break;
+    }
+  }
+
+  async hold(): Promise<void> {
+    await this.setHold(true);
+  }
+
+  async unhold(): Promise<void> {
+    await this.setHold(false);
+  }
+
+  protected async setHold(hold: boolean): Promise<void> {
+    if (!this.session || this.session.state !== SessionState.Established || !this.callInfo) {
+      throw new Error('Không có cuộc gọi đang kết nối');
+    }
+    await this.session.invite({
+      sessionDescriptionHandlerOptions: {
+        ...this.getSDHOptions(),
+        hold,
+      } as SessionDescriptionHandlerOptions,
+    });
+    this.setLocalTracksEnabled(!hold && !this.callInfo.muted);
+    this.callInfo.held = hold;
+    this.callInfo.state = hold ? 'held' : 'active';
+  }
+
+  mute(): void {
+    this.setLocalTracksEnabled(false);
+    if (this.callInfo) this.callInfo.muted = true;
+  }
+
+  unmute(): void {
+    this.setLocalTracksEnabled(!(this.callInfo?.held ?? false));
+    if (this.callInfo) this.callInfo.muted = false;
+  }
+
+  sendDTMF(tone: string): void {
+    if (!this.session || this.session.state !== SessionState.Established) return;
+    const sdh = this.session.sessionDescriptionHandler as SessionDescriptionHandler | undefined;
+    if (sdh && typeof sdh.sendDtmf === 'function') {
+      sdh.sendDtmf(tone);
+      return;
+    }
+    void this.session.info({
+      requestOptions: {
+        body: {
+          contentDisposition: 'render',
+          contentType: 'application/dtmf-relay',
+          content: `Signal=${tone}\r\nDuration=160`,
+        },
+      },
+    });
+  }
+
+  protected setLocalTracksEnabled(enabled: boolean): void {
+    const sdh = this.session?.sessionDescriptionHandler as SessionDescriptionHandler | undefined;
+    const pc = sdh?.peerConnection;
+    if (!pc) return;
+    for (const sender of pc.getSenders()) {
+      if (sender.track && sender.track.kind === 'audio') {
+        sender.track.enabled = enabled;
+      }
+    }
+  }
+
+  async blindTransfer(targetNumber: string): Promise<void> {
+    if (!this.session || this.session.state !== SessionState.Established || !this.config) {
+      throw new Error('Không có cuộc gọi đang kết nối để chuyển máy');
+    }
+    const domain = new URL(this.config.server).hostname;
+    const target = UserAgent.makeURI(`sip:${targetNumber}@${domain}`);
+    if (!target) throw new Error(`Số đích chuyển máy không hợp lệ: ${targetNumber}`);
+    await this.session.refer(target);
+  }
+
+  protected handleIncomingInvite(invitation: Invitation): void {
+    if (this.session) {
+      void invitation.reject({ statusCode: 486, reasonPhrase: 'Busy Here' });
+      return;
+    }
+    const remote = invitation.remoteIdentity;
+    this.session = invitation;
+    this.callInfo = {
+      id: invitation.id,
+      remoteNumber: remote.uri.user || 'unknown',
+      remoteName: remote.displayName || undefined,
+      direction: 'inbound',
+      state: 'ringing',
+      muted: false,
+      held: false,
+    };
+    this.bindSession(invitation);
+    this.emitter.emit('incomingCall', { ...this.callInfo });
+  }
+
+  protected bindSession(session: Session): void {
+    session.stateChange.addListener((state) => {
+      if (!this.callInfo) return;
+      if (state === SessionState.Established) {
+        this.callInfo.state = 'active';
+        this.callInfo.startedAt = new Date().toISOString();
+        this.attachRemoteAudio(session);
+        this.emitter.emit('callStarted', { ...this.callInfo });
+      } else if (state === SessionState.Terminated) {
+        const ended: CallInfo = { ...this.callInfo, state: 'ended' };
+        this.cleanupSession();
+        this.emitter.emit('callEnded', ended);
+      }
+    });
+  }
+
+  protected attachRemoteAudio(session: Session): void {
+    const sdh = session.sessionDescriptionHandler as SessionDescriptionHandler | undefined;
+    const pc = sdh?.peerConnection;
+    if (!pc || typeof document === 'undefined') return;
+
+    const remoteStream = new MediaStream();
+    for (const receiver of pc.getReceivers()) {
+      if (receiver.track) remoteStream.addTrack(receiver.track);
+    }
+    if (!this.remoteAudio) {
+      this.remoteAudio = document.createElement('audio');
+      this.remoteAudio.autoplay = true;
+      this.remoteAudio.style.display = 'none';
+      document.body.appendChild(this.remoteAudio);
+    }
+    this.remoteAudio.srcObject = remoteStream;
+    void this.remoteAudio.play().catch(() => undefined);
+  }
+
+  protected cleanupSession(): void {
+    this.session = null;
+    this.callInfo = null;
+    if (this.remoteAudio) {
+      this.remoteAudio.srcObject = null;
+    }
+  }
+
+  protected attachTransportLifecycle(): void {
+    if (!this.ua) return;
+    this.ua.transport.onDisconnect = (err?: Error) => {
+      if (this.destroyed || !this.config?.autoReconnect) return;
+      if (err) {
+        this.scheduleReconnect();
+      }
+    };
+    if (typeof window !== 'undefined' && !this.onlineHandler) {
+      this.onlineHandler = () => {
+        if (!this.destroyed && this.config?.autoReconnect && this.reconnectAttempt > 0) {
+          this.scheduleReconnect(100);
+        }
+      };
+      window.addEventListener('online', this.onlineHandler);
+    }
+  }
+
+  protected scheduleReconnect(overrideDelayMs?: number): void {
+    if (this.destroyed || !this.ua || !this.config) return;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.reconnectAttempt += 1;
+    const attempt = this.reconnectAttempt;
+    this.emitter.emit('connectionLost', { attempt });
+
+    const delayMs = overrideDelayMs ?? Math.min(1000 * Math.pow(2, attempt - 1), 30000);
+    this.reconnectTimer = setTimeout(async () => {
+      if (this.destroyed || !this.ua || !this.config) return;
+      try {
+        await this.ua.reconnect();
+        if (this.registerer) {
+          await this.registerer.register();
+        }
+        this.reconnectAttempt = 0;
+        this.emitter.emit('reconnected', { extension: this.config.extension });
+      } catch {
+        this.scheduleReconnect();
+      }
+    }, delayMs);
+  }
+
+  getState(): CallInfo | null {
+    return this.callInfo ? { ...this.callInfo } : null;
+  }
+
+  on<K extends VoiceSDKEventName>(event: K, listener: VoiceSDKListener<K>): () => void {
+    return this.emitter.on(event, listener);
+  }
+
+  off<K extends VoiceSDKEventName>(event: K, listener: VoiceSDKListener<K>): void {
+    this.emitter.off(event, listener);
+  }
+
+  async destroy(): Promise<void> {
+    this.destroyed = true;
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    if (typeof window !== 'undefined' && this.onlineHandler) {
+      window.removeEventListener('online', this.onlineHandler);
+      this.onlineHandler = null;
+    }
+    await this.unregister();
+    if (this.remoteAudio) {
+      this.remoteAudio.srcObject = null;
+      this.remoteAudio.remove();
+      this.remoteAudio = null;
+    }
+    this.emitter.clear();
+  }
+}
