@@ -68,22 +68,19 @@
       </div>
     </div>
 
-    <!-- Form đăng nhập máy nhánh -->
     <div v-if="regStatus !== 'registered'" class="kallo-section">
-      <label class="kallo-field">
-        <span class="kallo-label">Máy chủ WebSocket</span>
-        <div class="kallo-input-wrap">
-          <i class="fa-solid fa-server kallo-input-ico"></i>
-          <input v-model="formServer" class="kallo-input has-ico" placeholder="ws://localhost:8088/ws" />
-        </div>
-      </label>
-
       <div class="kallo-row">
         <label class="kallo-field">
           <span class="kallo-label">Máy nhánh</span>
           <div class="kallo-input-wrap">
             <i class="fa-solid fa-phone kallo-input-ico"></i>
-            <input v-model="formExt" class="kallo-input has-ico" placeholder="101" />
+            <input
+              v-model="formExt"
+              class="kallo-input has-ico"
+              placeholder="101"
+              autocomplete="off"
+              name="kallo-ext"
+            />
           </div>
         </label>
         <label class="kallo-field">
@@ -95,6 +92,8 @@
               type="password"
               class="kallo-input has-ico"
               placeholder="••••••"
+              autocomplete="new-password"
+              name="kallo-pass"
               @keyup.enter="doRegister"
             />
           </div>

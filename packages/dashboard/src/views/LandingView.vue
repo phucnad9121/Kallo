@@ -467,9 +467,7 @@
                 Nhúng tổng đài vào <strong class="font-semibold">bất kỳ website nào</strong> chỉ với một thẻ script.
               </h2>
               <p class="text-sm text-stone-500 leading-relaxed">
-                Widget bên cạnh là <strong class="text-[#0A0A0A]">SDK thật đang chạy</strong> trên chính trang này — bọc trong Shadow DOM nên
-                CSS của trang chủ không ảnh hưởng. Nhập máy nhánh <span class="font-mono">101</span> /
-                <span class="font-mono">102</span> (xem mật khẩu bằng <span class="font-mono">mingw32-make creds</span>) để gọi thử ngay.
+                Widget bên cạnh là <strong class="text-[#0A0A0A]">SDK thật đang chạy</strong> ngay trên trang này — bọc trong Shadow DOM nên hoàn toàn tách biệt với giao diện website của bạn, xác thực an toàn bằng phiên token thay vì lộ mật khẩu máy nhánh.
               </p>
             </div>
 
@@ -1100,20 +1098,17 @@ const sdkCodeMap: Record<'html' | 'js' | 'events', string> = {
   html: `<script src="https://cdn.kallo.vn/voice-sdk.iife.js"><\/script>
 
 <voice-widget
-  server="wss://pbx.doanhnghiep.vn/ws"
-  extension="101"
-  password="••••••">
+  token="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  theme="light">
 </voice-widget>`,
   js: `const { VoiceSDK } = window.KalloVoiceSDK;
 
 const phone = new VoiceSDK({
-  server: 'wss://pbx.doanhnghiep.vn/ws',
-  extension: '101',
-  password: '••••••',
+  token: await fetchVoiceToken(),
 });
 
 await phone.register();
-await phone.call('102');
+await phone.call('0909123456');
 phone.mute();
 await phone.blindTransfer('103');`,
   events: `const w = document.querySelector('voice-widget');
@@ -1137,9 +1132,9 @@ const sdkSteps = [
 ];
 
 const sdkDemoRows = [
+  { name: 'Nguyễn Minh Quân · TechViet', phone: '101' },
   { name: 'Trần Thu Hà · Nha khoa An Tâm', phone: '102' },
-  { name: 'Echo kiểm tra micro / loa', phone: '600' },
-  { name: 'Tổng đài IVR · Phím 1 Sales', phone: '1900' },
+  { name: 'Tổng đài chăm sóc khách hàng', phone: '1900' },
 ];
 
 async function copySdkCode() {
