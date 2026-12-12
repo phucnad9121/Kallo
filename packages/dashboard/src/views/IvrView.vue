@@ -2,38 +2,132 @@
   <div class="space-y-6">
     <PageHeader
       title="Cấu hình IVR đơn giản"
-      subtitle="Thiết lập lời chào tổng đài và ánh xạ phím bấm DTMF vào hàng đợi"
+      subtitle="Thiết lập số tổng đài đầu vào, file lời chào và ánh xạ phím bấm DTMF sang hàng đợi"
       icon="fa-solid fa-sitemap"
-    />
+    >
+      <template #actions>
+        <BaseButton icon="fa-solid fa-floppy-disk" size="sm" @click="saveLocal">
+          Lưu cấu hình
+        </BaseButton>
+      </template>
+    </PageHeader>
 
-    <div class="grid gap-6 lg:grid-cols-2">
-      <BaseCard title="Thiết lập kịch bản" icon="fa-solid fa-sliders">
-        <div class="space-y-4">
-          <BaseInput v-model="entryExten" label="Số đầu vào IVR" icon="fa-solid fa-hashtag" class="w-48" />
-          <BaseInput v-model="greeting" label="File lời chào (/var/lib/asterisk/sounds/custom/)" icon="fa-solid fa-file-audio" />
+    <!-- Bento KPI Strip -->
+    <div class="grid gap-4 sm:grid-cols-3">
+      <MetricTile
+        hero
+        label="Số đầu vào IVR"
+        :value="entryExten || '1900'"
+        hint="Khách gọi số này để nghe lời chào"
+        icon="fa-solid fa-phone-volume"
+      />
+      <MetricTile
+        label="Nhánh phím DTMF"
+        :value="rules.length"
+        hint="Số nhánh điều hướng vào hàng đợi"
+        icon="fa-solid fa-diagram-project"
+      />
+      <MetricTile
+        label="Âm thanh lời chào"
+        :value="shortGreeting"
+        hint="/var/lib/asterisk/sounds/"
+        icon="fa-solid fa-file-audio"
+      />
+    </div>
 
-          <div class="space-y-2.5 pt-2 border-t border-slate-100">
+    <!-- Bento 12-Col Flow Builder + Dialplan Preview -->
+    <div class="grid gap-6 lg:grid-cols-12 items-start">
+      <BaseCard
+        class="lg:col-span-6"
+        title="Trình thiết lập kịch bản IVR"
+        subtitle="Chỉnh lời chào và các phím chuyển hướng DTMF"
+        icon="fa-solid fa-sliders"
+      >
+        <div class="space-y-5">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <BaseInput
+              v-model="entryExten"
+              label="Số đầu vào IVR"
+              placeholder="1900"
+              icon="fa-solid fa-hashtag"
+            />
+            <BaseInput
+              v-model="greeting"
+              label="Đường dẫn lời chào"
+              placeholder="custom/ivr-greeting"
+              icon="fa-solid fa-file-audio"
+            />
+          </div>
+
+          <div class="space-y-3 pt-4 border-t border-slate-100">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-slate-600 uppercase">Ánh xạ phím DTMF sang Hàng đợi</span>
-              <BaseButton variant="ghost" size="sm" icon="fa-solid fa-plus" @click="addRule">Thêm phím</BaseButton>
+              <span class="text-xs font-bold text-slate-600 uppercase tracking-wide">
+                Ánh xạ phím DTMF sang Hàng đợi
+              </span>
+              <BaseButton variant="secondary" size="sm" icon="fa-solid fa-plus" @click="addRule">
+                Thêm phím
+              </BaseButton>
             </div>
-            <div v-for="(r, idx) in rules" :key="idx" class="flex gap-2 items-center">
-              <BaseInput v-model="r.digit" :maxlength="1" placeholder="1" class="w-16" />
-              <i class="fa-solid fa-arrow-right text-xs text-slate-400"></i>
-              <BaseInput v-model="r.queue" placeholder="sales" icon="fa-solid fa-users-line" class="flex-1" />
-              <BaseButton variant="danger" size="sm" icon="fa-solid fa-xmark" @click="rules.splice(idx, 1)" />
+
+            <div class="space-y-2.5">
+              <div
+                v-for="(r, idx) in rules"
+                :key="idx"
+                class="p-3 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-3"
+              >
+                <span class="w-9 h-9 rounded-xl bg-green-50 text-[#16A34A] font-mono font-bold text-sm flex items-center justify-center shrink-0">
+                  {{ r.digit || '?' }}
+                </span>
+                <BaseInput v-model="r.digit" :maxlength="1" placeholder="1" class="w-20" />
+                <i class="fa-solid fa-arrow-right text-xs text-slate-400 shrink-0"></i>
+                <BaseInput
+                  v-model="r.queue"
+                  placeholder="Tên hàng đợi (vd: sales)"
+                  icon="fa-solid fa-users-line"
+                  class="flex-1"
+                />
+                <BaseButton
+                  variant="danger"
+                  size="sm"
+                  icon="fa-solid fa-trash"
+                  @click="rules.splice(idx, 1)"
+                />
+              </div>
             </div>
           </div>
 
-          <BaseButton icon="fa-solid fa-floppy-disk" @click="saveLocal">Lưu cấu hình IVR</BaseButton>
-          <p v-if="savedMsg" class="text-xs text-[#16A34A] font-medium">
-            <i class="fa-solid fa-circle-check mr-1"></i>{{ savedMsg }}
-          </p>
+          <div class="flex flex-wrap items-center gap-3 pt-2">
+            <BaseButton icon="fa-solid fa-floppy-disk" @click="saveLocal">
+              Lưu cấu hình IVR
+            </BaseButton>
+            <span
+              v-if="savedMsg"
+              class="text-xs text-[#15803D] bg-green-50 border border-green-200 px-3.5 py-2 rounded-full font-medium inline-flex items-center gap-1.5"
+            >
+              <i class="fa-solid fa-circle-check"></i>{{ savedMsg }}
+            </span>
+          </div>
         </div>
       </BaseCard>
 
-      <BaseCard title="Xem trước dialplan Asterisk" icon="fa-solid fa-code">
-        <pre class="text-xs font-mono bg-slate-50 border border-slate-200 p-4 rounded-xl text-slate-800 overflow-auto">{{ dialplanPreview }}</pre>
+      <BaseCard
+        class="lg:col-span-6"
+        title="Xem trước Dialplan Asterisk"
+        subtitle="Sao chép vào infra/asterisk/conf/extensions.conf rồi reload"
+        icon="fa-solid fa-code"
+      >
+        <template #actions>
+          <BaseButton
+            variant="secondary"
+            size="sm"
+            :icon="copied ? 'fa-solid fa-check' : 'fa-regular fa-copy'"
+            @click="copyDialplan"
+          >
+            {{ copied ? 'Đã sao chép' : 'Sao chép' }}
+          </BaseButton>
+        </template>
+
+        <pre class="text-xs font-mono bg-slate-900 text-green-300 p-5 rounded-2xl overflow-auto leading-relaxed">{{ dialplanPreview }}</pre>
       </BaseCard>
     </div>
   </div>
@@ -45,6 +139,7 @@ import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseInput from '../components/ui/BaseInput.vue';
+import MetricTile from '../components/ui/MetricTile.vue';
 
 interface IvrRule {
   digit: string;
@@ -67,6 +162,12 @@ const entryExten = ref<string>(initial.entryExten);
 const greeting = ref<string>(initial.greeting);
 const rules = ref<IvrRule[]>(initial.rules);
 const savedMsg = ref('');
+const copied = ref(false);
+
+const shortGreeting = computed(() => {
+  const parts = (greeting.value || 'ivr-greeting').split('/');
+  return parts[parts.length - 1] || 'ivr-greeting';
+});
 
 function addRule() {
   rules.value.push({ digit: String(rules.value.length + 1), queue: 'support' });
@@ -77,7 +178,13 @@ function saveLocal() {
     'kallo_ivr_config',
     JSON.stringify({ entryExten: entryExten.value, greeting: greeting.value, rules: rules.value })
   );
-  savedMsg.value = 'Đã lưu cấu hình IVR (copy dialplan bên phải vào extensions.conf để áp dụng ngay).';
+  savedMsg.value = 'Đã lưu cấu hình IVR vào trình duyệt.';
+}
+
+async function copyDialplan() {
+  await navigator.clipboard?.writeText(dialplanPreview.value).catch(() => undefined);
+  copied.value = true;
+  setTimeout(() => (copied.value = false), 2000);
 }
 
 const dialplanPreview = computed(() => {

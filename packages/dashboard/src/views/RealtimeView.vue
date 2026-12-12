@@ -2,67 +2,195 @@
   <div class="space-y-6">
     <PageHeader
       title="Giám sát thời gian thực"
-      subtitle="Cập nhật cuộc gọi đang diễn ra và trạng thái agent qua WebSocket"
+      subtitle="Theo dõi cuộc gọi đang diễn ra và trạng thái agent qua WebSocket"
       icon="fa-solid fa-tower-broadcast"
     >
       <template #actions>
-        <BaseBadge :tone="rt.connected ? 'success' : 'danger'" :icon="rt.connected ? 'fa-solid fa-circle-dot' : 'fa-solid fa-plug-circle-xmark'">
-          {{ rt.connected ? 'WebSocket Online' : 'Đang ngắt kết nối' }}
-        </BaseBadge>
+        <div
+          class="inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-semibold"
+          :class="rt.connected ? 'bg-green-50 border-green-200 text-[#15803D]' : 'bg-red-50 border-red-200 text-red-700'"
+        >
+          <i
+            class="fa-solid fa-circle text-[8px]"
+            :class="rt.connected ? 'text-[#16A34A] animate-pulse' : 'text-red-500'"
+          ></i>
+          <span>{{ rt.connected ? 'WebSocket Online' : 'Đang ngắt kết nối' }}</span>
+        </div>
       </template>
     </PageHeader>
 
-    <BaseCard title="Đổi trạng thái Agent (đồng bộ QueuePause)" icon="fa-solid fa-sliders">
-      <div class="flex flex-wrap items-end gap-3">
-        <BaseInput v-model="myExt" label="Máy nhánh của tôi" placeholder="101" icon="fa-solid fa-phone" class="w-44" />
-        <BaseButton icon="fa-solid fa-circle-check" @click="setStatus('available')">Sẵn sàng nhận cuộc gọi</BaseButton>
-        <BaseButton variant="secondary" icon="fa-solid fa-mug-hot" @click="setStatus('break')">Tạm nghỉ (Pause Queue)</BaseButton>
-      </div>
-    </BaseCard>
+    <!-- Bento KPI Strip -->
+    <div class="grid gap-4 sm:grid-cols-3">
+      <MetricTile
+        hero
+        label="Cuộc gọi đang hoạt động"
+        :value="callList.length"
+        hint="Cập nhật tức thì từ Asterisk AMI"
+        icon="fa-solid fa-phone-volume"
+      />
+      <MetricTile
+        label="Agent sẵn sàng"
+        :value="availableCount"
+        hint="Đang trực và nhận phân phối hàng đợi"
+        icon="fa-solid fa-headset"
+      />
+      <MetricTile
+        label="Agent tạm nghỉ / bận"
+        :value="busyOrBreakCount"
+        hint="Tạm dừng nhận cuộc gọi mới"
+        icon="fa-solid fa-mug-hot"
+      />
+    </div>
 
-    <div class="grid gap-6 lg:grid-cols-2">
-      <BaseCard :title="`Cuộc gọi đang diễn ra (${callList.length})`" icon="fa-solid fa-phone-volume">
-        <div class="space-y-2.5">
-          <div
-            v-for="c in callList"
-            :key="c.linked_id"
-            class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-sm"
-          >
-            <div class="flex items-center gap-2">
-              <span class="font-mono font-bold text-[#16A34A]">{{ c.caller }}</span>
-              <i class="fa-solid fa-arrow-right text-xs text-slate-400"></i>
-              <span class="font-mono font-bold text-slate-800">{{ c.agent_ext || c.callee }}</span>
-              <span v-if="c.queue" class="text-xs text-slate-500">({{ c.queue }})</span>
+    <!-- Bento Main Grid -->
+    <div class="grid gap-6 lg:grid-cols-12 items-start">
+      <!-- Left: Agent Status Control -->
+      <div class="lg:col-span-4 space-y-5">
+        <BaseCard
+          title="Điều khiển trạng thái Agent"
+          subtitle="Đồng bộ trực tiếp QueuePause sang Asterisk"
+          icon="fa-solid fa-sliders"
+        >
+          <div class="space-y-4">
+            <BaseInput
+              v-model="myExt"
+              label="Số máy nhánh của bạn"
+              placeholder="101"
+              icon="fa-solid fa-phone"
+            />
+            <div class="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                @click="setStatus('available')"
+                :disabled="updating"
+                class="p-3.5 rounded-2xl border text-left transition flex flex-col gap-2"
+                :class="
+                  lastStatus === 'available'
+                    ? 'bg-green-50 border-[#16A34A] text-[#15803D]'
+                    : 'bg-white border-slate-200 hover:border-green-300 text-slate-700'
+                "
+              >
+                <span class="w-8 h-8 rounded-xl bg-[#16A34A] text-white flex items-center justify-center text-sm">
+                  <i class="fa-solid fa-circle-check"></i>
+                </span>
+                <div>
+                  <div class="text-xs font-bold">Sẵn sàng</div>
+                  <div class="text-[11px] text-slate-500">Nhận cuộc gọi</div>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                @click="setStatus('break')"
+                :disabled="updating"
+                class="p-3.5 rounded-2xl border text-left transition flex flex-col gap-2"
+                :class="
+                  lastStatus === 'break'
+                    ? 'bg-amber-50 border-amber-400 text-amber-800'
+                    : 'bg-white border-slate-200 hover:border-amber-300 text-slate-700'
+                "
+              >
+                <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-sm">
+                  <i class="fa-solid fa-mug-hot"></i>
+                </span>
+                <div>
+                  <div class="text-xs font-bold">Tạm nghỉ</div>
+                  <div class="text-[11px] text-slate-500">Pause Queue</div>
+                </div>
+              </button>
             </div>
-            <BaseBadge :tone="c.state === 'answered' ? 'success' : 'warning'" :icon="c.state === 'answered' ? 'fa-solid fa-headset' : 'fa-solid fa-bell'">
-              {{ c.state === 'answered' ? 'Đang nói chuyện' : 'Đang đổ chuông' }}
-            </BaseBadge>
-          </div>
-          <p v-if="!callList.length" class="text-sm text-slate-400 py-4 text-center">
-            <i class="fa-solid fa-phone-slash mr-1.5"></i>Hiện không có cuộc gọi nào đang hoạt động.
-          </p>
-        </div>
-      </BaseCard>
 
-      <BaseCard :title="`Trạng thái Agent (${agentList.length})`" icon="fa-solid fa-users">
-        <div v-if="agentList.length" class="grid grid-cols-2 gap-3">
-          <div
-            v-for="a in agentList"
-            :key="a.extension"
-            class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-sm"
-          >
-            <span class="font-mono font-semibold text-slate-800">
-              <i class="fa-solid fa-user-headset text-slate-400 mr-1.5"></i>{{ a.extension }}
-            </span>
-            <BaseBadge :tone="agentTone(a.status)">
-              {{ a.status }}{{ a.paused ? ' (paused)' : '' }}
-            </BaseBadge>
+            <div
+              v-if="feedback"
+              class="text-xs text-[#15803D] bg-green-50 border border-green-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2"
+            >
+              <i class="fa-solid fa-circle-check"></i>
+              <span>{{ feedback }}</span>
+            </div>
           </div>
-        </div>
-        <p v-else class="text-sm text-slate-400 py-4 text-center">
-          <i class="fa-solid fa-user-clock mr-1.5"></i>Chưa nhận được sự kiện trạng thái agent.
-        </p>
-      </BaseCard>
+        </BaseCard>
+      </div>
+
+      <!-- Right: Live Calls & Agents -->
+      <div class="lg:col-span-8 space-y-6">
+        <BaseCard
+          title="Cuộc gọi đang diễn ra"
+          :subtitle="`${callList.length} kênh đang kết nối`"
+          icon="fa-solid fa-phone-volume"
+        >
+          <div v-if="callList.length" class="space-y-3">
+            <div
+              v-for="c in callList"
+              :key="c.linked_id"
+              class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 hover:border-green-200 transition flex flex-wrap items-center justify-between gap-3"
+            >
+              <div class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-2xl bg-green-50 text-[#16A34A] flex items-center justify-center">
+                  <i :class="c.state === 'answered' ? 'fa-solid fa-headset' : 'fa-solid fa-bell fa-shake'"></i>
+                </span>
+                <div>
+                  <div class="flex items-center gap-2 text-sm">
+                    <span class="font-mono font-bold text-[#16A34A]">{{ c.caller }}</span>
+                    <i class="fa-solid fa-arrow-right text-[11px] text-slate-400"></i>
+                    <span class="font-mono font-bold text-slate-900">{{ c.agent_ext || c.callee }}</span>
+                  </div>
+                  <div class="text-xs text-slate-500 mt-0.5">
+                    <span v-if="c.queue"><i class="fa-solid fa-layer-group mr-1 text-slate-400"></i>Hàng đợi {{ c.queue }}</span>
+                    <span v-else>Cuộc gọi nội bộ</span>
+                  </div>
+                </div>
+              </div>
+              <BaseBadge
+                :tone="c.state === 'answered' ? 'success' : 'warning'"
+                :icon="c.state === 'answered' ? 'fa-solid fa-wave-square' : 'fa-solid fa-bell'"
+              >
+                {{ c.state === 'answered' ? 'Đang nói chuyện' : 'Đang đổ chuông' }}
+              </BaseBadge>
+            </div>
+          </div>
+          <EmptyState
+            v-else
+            icon="fa-solid fa-phone-slash"
+            title="Chưa có cuộc gọi nào đang hoạt động"
+            description="Khi có cuộc gọi nội bộ hoặc vào hàng đợi, thông tin kênh sẽ hiển thị tức thì tại đây."
+          />
+        </BaseCard>
+
+        <BaseCard
+          title="Danh sách Agent trực tuyến"
+          :subtitle="`${agentList.length} máy nhánh đã ghi nhận trạng thái`"
+          icon="fa-solid fa-users"
+        >
+          <div v-if="agentList.length" class="grid gap-3 sm:grid-cols-2">
+            <div
+              v-for="a in agentList"
+              :key="a.extension"
+              class="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-green-200 transition flex items-center justify-between gap-3"
+            >
+              <div class="flex items-center gap-3">
+                <span class="w-9 h-9 rounded-full bg-green-50 text-[#16A34A] flex items-center justify-center text-sm font-bold">
+                  <i class="fa-solid fa-headset"></i>
+                </span>
+                <div>
+                  <div class="font-mono font-bold text-sm text-slate-900">Ext {{ a.extension }}</div>
+                  <div class="text-[11px] text-slate-500">
+                    {{ a.paused ? 'Đang tạm dừng hàng đợi' : 'Đang nhận điều phối' }}
+                  </div>
+                </div>
+              </div>
+              <BaseBadge :tone="agentTone(a.status)">
+                {{ agentLabel(a.status) }}
+              </BaseBadge>
+            </div>
+          </div>
+          <EmptyState
+            v-else
+            icon="fa-solid fa-user-clock"
+            title="Chưa nhận được sự kiện Agent"
+            description="Hãy đổi trạng thái ở khung bên trái hoặc đăng nhập Webphone để thấy presence cập nhật."
+          />
+        </BaseCard>
+      </div>
     </div>
   </div>
 </template>
@@ -73,21 +201,38 @@ import { apiFetch } from '../api/client';
 import { useRealtimeStore } from '../stores/realtime';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
-import BaseButton from '../components/ui/BaseButton.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
 import BaseInput from '../components/ui/BaseInput.vue';
+import MetricTile from '../components/ui/MetricTile.vue';
+import EmptyState from '../components/ui/EmptyState.vue';
 
 const rt = useRealtimeStore();
 const myExt = ref('101');
+const updating = ref(false);
+const lastStatus = ref<'available' | 'break' | ''>('');
+const feedback = ref('');
 
 const callList = computed(() => Object.values(rt.activeCalls));
 const agentList = computed(() => Object.values(rt.agents));
+const availableCount = computed(() => agentList.value.filter((a) => a.status === 'available').length);
+const busyOrBreakCount = computed(() => agentList.value.filter((a) => a.status !== 'available').length);
 
 async function setStatus(status: 'available' | 'break') {
-  await apiFetch('/agents/status', {
-    method: 'POST',
-    body: JSON.stringify({ extension: myExt.value.trim(), status }),
-  });
+  updating.value = true;
+  feedback.value = '';
+  try {
+    await apiFetch('/agents/status', {
+      method: 'POST',
+      body: JSON.stringify({ extension: myExt.value.trim(), status }),
+    });
+    lastStatus.value = status;
+    feedback.value =
+      status === 'available'
+        ? `Máy nhánh ${myExt.value.trim()} đã chuyển sang Sẵn sàng.`
+        : `Máy nhánh ${myExt.value.trim()} đã Tạm nghỉ (QueuePause).`;
+  } finally {
+    updating.value = false;
+  }
 }
 
 function agentTone(st: string): 'success' | 'info' | 'warning' | 'neutral' {
@@ -95,6 +240,14 @@ function agentTone(st: string): 'success' | 'info' | 'warning' | 'neutral' {
   if (st === 'busy' || st === 'ringing') return 'info';
   if (st === 'break') return 'warning';
   return 'neutral';
+}
+
+function agentLabel(st: string): string {
+  if (st === 'available') return 'Sẵn sàng';
+  if (st === 'break') return 'Tạm nghỉ';
+  if (st === 'busy') return 'Đang bận';
+  if (st === 'ringing') return 'Đổ chuông';
+  return st || 'Offline';
 }
 
 onMounted(() => rt.connect());

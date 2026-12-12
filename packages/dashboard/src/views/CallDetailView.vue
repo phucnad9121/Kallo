@@ -1,95 +1,197 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      :title="`Chi tiết cuộc gọi ${callId}`"
-      subtitle="Nghe lại ghi âm, tra cứu transcript đồng bộ và đánh giá AI"
+      :title="`Chi tiết cuộc gọi #${callId}`"
+      subtitle="Nghe lại bản ghi âm, tra cứu hội thoại đồng bộ và đánh giá chất lượng AI"
       icon="fa-solid fa-microphone-lines"
     >
       <template #actions>
         <RouterLink to="/calls">
           <BaseButton variant="secondary" size="sm" icon="fa-solid fa-arrow-left">Quay lại</BaseButton>
         </RouterLink>
-        <BaseButton :loading="reanalyzing" size="sm" icon="fa-solid fa-wand-magic-sparkles" @click="onReanalyze">
+        <BaseButton
+          :loading="reanalyzing"
+          size="sm"
+          icon="fa-solid fa-wand-magic-sparkles"
+          @click="onReanalyze"
+        >
           {{ reanalyzing ? 'Đang xử lý...' : 'Phân tích AI lại' }}
         </BaseButton>
       </template>
     </PageHeader>
 
-    <BaseCard title="Ghi âm cuộc gọi" icon="fa-solid fa-volume-high">
-      <div v-if="audioUrl">
+    <!-- Audio Player Bento Card -->
+    <div class="rounded-3xl bg-white border border-slate-200/80 shadow-[0_2px_12px_rgba(15,23,42,0.04)] p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <span class="w-10 h-10 rounded-2xl bg-green-50 text-[#16A34A] flex items-center justify-center">
+            <i class="fa-solid fa-volume-high"></i>
+          </span>
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Trình phát ghi âm cuộc gọi</h2>
+            <p class="text-xs text-slate-500">Hỗ trợ tua nhanh bằng HTTP Range và đồng bộ theo từng câu thoại</p>
+          </div>
+        </div>
+
+        <div v-if="audioUrl" class="flex items-center gap-2">
+          <span class="font-mono text-xs font-semibold text-[#15803D] bg-green-50 border border-green-200 px-3 py-1 rounded-full">
+            {{ formatSec(currentTime) }} / {{ formatSec(duration) }}
+          </span>
+          <div class="inline-flex items-center bg-slate-100 rounded-full p-0.5">
+            <button
+              v-for="rate in [1, 1.25, 1.5, 2]"
+              :key="rate"
+              type="button"
+              @click="setPlaybackRate(rate)"
+              class="px-2.5 py-1 rounded-full text-[11px] font-bold transition"
+              :class="playbackRate === rate ? 'bg-[#16A34A] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+            >
+              {{ rate }}x
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="audioUrl" class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3">
         <audio
           ref="audioRef"
           :src="audioUrl"
           controls
           class="w-full"
           @timeupdate="onTimeUpdate"
+          @loadedmetadata="onLoadedMetadata"
         ></audio>
       </div>
-      <p v-else class="text-sm text-slate-500">{{ audioStatus }}</p>
-    </BaseCard>
+      <div v-else class="text-sm text-slate-500 bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-3 flex items-center gap-2">
+        <i class="fa-solid fa-circle-info text-slate-400"></i>
+        <span>{{ audioStatus }}</span>
+      </div>
+    </div>
 
-    <div class="grid gap-6 lg:grid-cols-3">
+    <!-- Bento 12-Col Layout: Transcript + AI Insights -->
+    <div class="grid gap-6 lg:grid-cols-12 items-start">
+      <!-- Left: Chat-bubble Synchronized Transcript -->
       <BaseCard
-        class="lg:col-span-2"
-        title="Transcript đồng bộ"
-        subtitle="Bấm vào từng câu để tua nhanh tới đúng mốc giây"
-        icon="fa-solid fa-align-left"
+        class="lg:col-span-7"
+        title="Hội thoại đồng bộ (Transcript)"
+        subtitle="Bấm vào từng câu thoại để tua audio tới đúng mốc giây"
+        icon="fa-solid fa-comments"
       >
-        <div v-if="segments.length" class="space-y-2 max-h-96 overflow-auto pr-1">
+        <div v-if="segments.length" class="space-y-3 max-h-[500px] overflow-auto pr-1">
           <button
             v-for="(seg, idx) in segments"
             :key="idx"
             type="button"
             @click="seekTo(seg.start)"
-            class="w-full text-left p-3 rounded-xl border transition text-sm"
-            :class="isActiveSeg(seg) ? 'bg-green-50 border-[#16A34A] text-slate-900 shadow-xs' : 'bg-slate-50 border-slate-200 hover:border-green-300 text-slate-700'"
+            class="w-full flex flex-col gap-1 text-left"
+            :class="isAgent(seg.speaker) ? 'items-end' : 'items-start'"
           >
-            <span class="font-mono text-xs text-[#16A34A] font-semibold mr-2">[{{ seg.start.toFixed(1) }}s]</span>
-            <span v-if="seg.speaker" class="font-semibold text-slate-900 mr-1">{{ seg.speaker }}:</span>
-            <span>{{ seg.text }}</span>
+            <div class="flex items-center gap-2 text-[11px] px-1">
+              <span class="font-semibold text-slate-600">
+                <i
+                  :class="isAgent(seg.speaker) ? 'fa-solid fa-headset text-[#16A34A]' : 'fa-solid fa-user text-slate-400'"
+                  class="mr-1"
+                ></i>
+                {{ seg.speaker || 'Người nói' }}
+              </span>
+              <span class="font-mono text-slate-400">{{ formatSec(seg.start) }}</span>
+            </div>
+            <div
+              class="max-w-[88%] px-4 py-3 rounded-2xl border text-sm leading-relaxed transition"
+              :class="[
+                isAgent(seg.speaker)
+                  ? 'bg-green-50/80 border-green-200 text-slate-900 rounded-tr-sm'
+                  : 'bg-slate-50 border-slate-200 text-slate-800 rounded-tl-sm',
+                isActiveSeg(seg) ? 'ring-2 ring-[#16A34A] border-[#16A34A] shadow-xs' : 'hover:border-green-300',
+              ]"
+            >
+              {{ seg.text }}
+            </div>
           </button>
         </div>
-        <p v-else-if="insight?.transcript" class="text-sm text-slate-700 whitespace-pre-line">
+        <div
+          v-else-if="insight?.transcript"
+          class="text-sm text-slate-700 whitespace-pre-line bg-slate-50 border border-slate-200/80 rounded-2xl p-4 leading-relaxed"
+        >
           {{ insight.transcript }}
-        </p>
-        <p v-else class="text-sm text-slate-400">
-          {{ insight?.status === 'pending' || insight?.status === 'processing' ? 'AI đang xử lý cuộc gọi này...' : 'Chưa có transcript.' }}
-        </p>
+        </div>
+        <EmptyState
+          v-else
+          :icon="insight?.status === 'pending' || insight?.status === 'processing' ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-align-left'"
+          :title="insight?.status === 'pending' || insight?.status === 'processing' ? 'AI đang chuyển giọng nói thành văn bản...' : 'Chưa có transcript'"
+          description="Bấm nút Phân tích AI lại ở góc trên phải để chạy Groq Whisper STT và LLM."
+        />
       </BaseCard>
 
-      <BaseCard title="Phân tích AI" icon="fa-solid fa-brain">
-        <template #actions>
-          <BaseBadge v-if="insight" :tone="insight.status === 'done' ? 'success' : insight.status === 'failed' ? 'danger' : 'warning'">
-            {{ insight.status }}
-          </BaseBadge>
-        </template>
+      <!-- Right: AI Insights Stack -->
+      <div class="lg:col-span-5 space-y-5">
+        <BaseCard title="Đánh giá chất lượng AI" icon="fa-solid fa-brain">
+          <template #actions>
+            <BaseBadge
+              v-if="insight"
+              :tone="insight.status === 'done' ? 'success' : insight.status === 'failed' ? 'danger' : 'warning'"
+            >
+              {{ insight.status }}
+            </BaseBadge>
+          </template>
 
-        <div v-if="insight && insight.status === 'done'" class="space-y-4">
-          <div>
-            <div class="text-xs font-medium text-slate-500">Tóm tắt</div>
-            <p class="text-sm text-slate-800 mt-1 leading-relaxed">{{ insight.summary || '-' }}</p>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-              <div class="text-xs text-slate-500">Cảm xúc</div>
-              <div class="mt-1">
-                <BaseBadge :tone="sentimentTone(insight.sentiment)">{{ insight.sentiment || '-' }}</BaseBadge>
+          <div v-if="insight && insight.status === 'done'" class="space-y-5">
+            <!-- Score & Sentiment Tiles -->
+            <div class="grid grid-cols-2 gap-3">
+              <div class="p-4 rounded-2xl bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white">
+                <div class="text-xs text-green-100">Điểm Agent</div>
+                <div class="text-3xl font-extrabold mt-1">
+                  {{ insight.agent_score ?? 0 }}<span class="text-sm font-medium text-green-100"> / 10</span>
+                </div>
+                <div class="h-1.5 bg-white/25 rounded-full overflow-hidden mt-3">
+                  <div
+                    class="h-full bg-white rounded-full transition-all"
+                    :style="{ width: `${Math.min(100, Math.max(0, ((insight.agent_score ?? 0) / 10) * 100))}%` }"
+                  ></div>
+                </div>
+              </div>
+
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col justify-between">
+                <div class="text-xs text-slate-500">Cảm xúc khách</div>
+                <div class="mt-2">
+                  <BaseBadge :tone="sentimentTone(insight.sentiment)" :icon="sentimentIcon(insight.sentiment)">
+                    {{ sentimentLabel(insight.sentiment) }}
+                  </BaseBadge>
+                </div>
+                <div class="text-[11px] text-slate-400 mt-2">Phân loại tự động bởi LLM</div>
               </div>
             </div>
-            <div class="p-3.5 rounded-xl bg-green-50 border border-green-200">
-              <div class="text-xs text-slate-600">Điểm Agent</div>
-              <div class="text-xl font-bold text-[#16A34A] mt-0.5">{{ insight.agent_score }} / 10</div>
+
+            <!-- Summary -->
+            <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-1.5">
+              <div class="text-xs font-bold text-slate-600 uppercase flex items-center gap-1.5">
+                <i class="fa-solid fa-file-lines text-[#16A34A]"></i>
+                <span>Tóm tắt nội dung</span>
+              </div>
+              <p class="text-sm text-slate-800 leading-relaxed">{{ insight.summary || '-' }}</p>
+            </div>
+
+            <!-- Agent Feedback -->
+            <div
+              v-if="insight.agent_feedback"
+              class="p-4 rounded-2xl bg-green-50/60 border border-green-200/80 space-y-1.5"
+            >
+              <div class="text-xs font-bold text-[#15803D] uppercase flex items-center gap-1.5">
+                <i class="fa-solid fa-lightbulb text-[#16A34A]"></i>
+                <span>Góp ý cải thiện Agent</span>
+              </div>
+              <p class="text-sm text-slate-700 leading-relaxed">{{ insight.agent_feedback }}</p>
             </div>
           </div>
-          <div v-if="insight.agent_feedback">
-            <div class="text-xs font-medium text-slate-500">Nhận xét Agent</div>
-            <p class="text-sm mt-1 text-slate-700">{{ insight.agent_feedback }}</p>
-          </div>
-        </div>
-        <p v-else class="text-sm text-slate-400">
-          {{ insight?.status === 'failed' ? 'Phân tích AI gặp lỗi — hãy bấm Phân tích AI lại.' : 'Chưa có dữ liệu AI.' }}
-        </p>
-      </BaseCard>
+
+          <EmptyState
+            v-else
+            icon="fa-solid fa-wand-magic-sparkles"
+            :title="insight?.status === 'failed' ? 'Phân tích AI gặp lỗi' : 'Chưa có dữ liệu phân tích'"
+            :description="insight?.status === 'failed' ? 'Bấm Phân tích AI lại để hệ thống chạy lại pipeline.' : 'Kết quả tóm tắt, cảm xúc và điểm chấm sẽ xuất hiện tại đây sau khi phân tích xong.'"
+          />
+        </BaseCard>
+      </div>
     </div>
   </div>
 </template>
@@ -103,6 +205,7 @@ import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
+import EmptyState from '../components/ui/EmptyState.vue';
 
 interface Segment {
   start: number;
@@ -129,6 +232,8 @@ const audioRef = ref<HTMLAudioElement | null>(null);
 const audioUrl = ref<string | null>(null);
 const audioStatus = ref('Đang tải file ghi âm...');
 const currentTime = ref(0);
+const duration = ref(0);
+const playbackRate = ref(1);
 const insight = ref<Insight | null>(null);
 const reanalyzing = ref(false);
 
@@ -149,6 +254,15 @@ function onTimeUpdate() {
   if (audioRef.value) currentTime.value = audioRef.value.currentTime;
 }
 
+function onLoadedMetadata() {
+  if (audioRef.value) duration.value = audioRef.value.duration || 0;
+}
+
+function setPlaybackRate(rate: number) {
+  playbackRate.value = rate;
+  if (audioRef.value) audioRef.value.playbackRate = rate;
+}
+
 function seekTo(sec: number) {
   if (!audioRef.value) return;
   audioRef.value.currentTime = sec;
@@ -159,10 +273,34 @@ function isActiveSeg(seg: Segment) {
   return currentTime.value >= seg.start && currentTime.value <= seg.end;
 }
 
+function isAgent(speaker?: string) {
+  return (speaker || '').toLowerCase().includes('agent');
+}
+
+function formatSec(sec: number) {
+  const s = Math.max(0, Math.floor(sec || 0));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
 function sentimentTone(s?: string): 'success' | 'danger' | 'warning' {
   if (s === 'positive') return 'success';
   if (s === 'negative') return 'danger';
   return 'warning';
+}
+
+function sentimentIcon(s?: string): string {
+  if (s === 'positive') return 'fa-solid fa-face-smile';
+  if (s === 'negative') return 'fa-solid fa-face-frown';
+  return 'fa-solid fa-face-meh';
+}
+
+function sentimentLabel(s?: string): string {
+  if (s === 'positive') return 'Tích cực';
+  if (s === 'negative') return 'Tiêu cực';
+  if (s === 'neutral') return 'Trung tính';
+  return s || '-';
 }
 
 async function loadRecording() {
