@@ -1,78 +1,78 @@
 <template>
   <div class="space-y-6">
-    <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold">Lịch sử cuộc gọi (CDR)</h1>
-      <span class="text-xs text-slate-400">Tổng: {{ total }} cuộc gọi</span>
-    </div>
+    <PageHeader
+      title="Lịch sử cuộc gọi (CDR)"
+      :subtitle="`Tổng cộng ${total} cuộc gọi đã ghi nhận`"
+      icon="fa-solid fa-clock-rotate-left"
+    />
 
-    <form @submit.prevent="applyFilter" class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap gap-3 items-end">
-      <div>
-        <label class="block text-xs text-slate-400 mb-1">Số gọi (Caller)</label>
-        <input v-model="caller" placeholder="101" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-sm w-32" />
-      </div>
-      <div>
-        <label class="block text-xs text-slate-400 mb-1">Số nhận (Callee)</label>
-        <input v-model="callee" placeholder="102" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-sm w-32" />
-      </div>
-      <div>
-        <label class="block text-xs text-slate-400 mb-1">Trạng thái</label>
-        <select v-model="disposition" class="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-sm">
-          <option value="">Tất cả</option>
-          <option value="ANSWERED">ANSWERED</option>
-          <option value="NO_ANSWER">NO_ANSWER</option>
-          <option value="BUSY">BUSY</option>
-          <option value="ABANDONED">ABANDONED</option>
-        </select>
-      </div>
-      <button type="submit" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-semibold">
-        Lọc
-      </button>
-    </form>
+    <BaseCard title="Bộ lọc tìm kiếm" icon="fa-solid fa-filter">
+      <form @submit.prevent="applyFilter" class="flex flex-wrap gap-3 items-end">
+        <BaseInput v-model="caller" label="Số gọi (Caller)" placeholder="101" icon="fa-solid fa-phone-arrow-up-right" class="w-40" />
+        <BaseInput v-model="callee" label="Số nhận (Callee)" placeholder="102" icon="fa-solid fa-phone-arrow-down-left" class="w-40" />
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium text-slate-600">Trạng thái</label>
+          <select v-model="disposition" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[#16A34A]">
+            <option value="">Tất cả</option>
+            <option value="ANSWERED">ANSWERED</option>
+            <option value="NO_ANSWER">NO_ANSWER</option>
+            <option value="BUSY">BUSY</option>
+            <option value="ABANDONED">ABANDONED</option>
+          </select>
+        </div>
+        <BaseButton type="submit" icon="fa-solid fa-magnifying-glass">Lọc dữ liệu</BaseButton>
+      </form>
+    </BaseCard>
 
-    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <BaseCard no-padding>
       <table class="w-full text-sm text-left">
-        <thead class="bg-slate-800/70 text-slate-300 text-xs uppercase">
+        <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-100">
           <tr>
-            <th class="px-4 py-3">Thời gian</th>
-            <th class="px-4 py-3">Người gọi</th>
-            <th class="px-4 py-3">Người nhận</th>
-            <th class="px-4 py-3">Trạng thái</th>
-            <th class="px-4 py-3">Thời lượng</th>
-            <th class="px-4 py-3 text-right">Chi tiết</th>
+            <th class="px-5 py-3.5">Thời gian</th>
+            <th class="px-5 py-3.5">Người gọi</th>
+            <th class="px-5 py-3.5">Người nhận</th>
+            <th class="px-5 py-3.5">Trạng thái</th>
+            <th class="px-5 py-3.5">Thời lượng</th>
+            <th class="px-5 py-3.5 text-right">Chi tiết</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-800">
-          <tr v-for="c in items" :key="c.id" class="hover:bg-slate-800/40">
-            <td class="px-4 py-3 text-xs text-slate-400">{{ formatDate(c.ended_at) }}</td>
-            <td class="px-4 py-3 font-mono">{{ c.caller }}</td>
-            <td class="px-4 py-3 font-mono">{{ c.callee }}</td>
-            <td class="px-4 py-3">
-              <span class="px-2 py-0.5 rounded-full text-xs" :class="badgeClass(c.disposition)">
-                {{ c.disposition }}
-              </span>
+        <tbody class="divide-y divide-slate-100">
+          <tr v-for="c in items" :key="c.id" class="hover:bg-green-50/30 transition">
+            <td class="px-5 py-3.5 text-xs text-slate-500">{{ formatDate(c.ended_at) }}</td>
+            <td class="px-5 py-3.5 font-mono font-semibold text-slate-800">{{ c.caller }}</td>
+            <td class="px-5 py-3.5 font-mono text-slate-700">{{ c.callee }}</td>
+            <td class="px-5 py-3.5">
+              <BaseBadge :tone="badgeTone(c.disposition)">{{ c.disposition }}</BaseBadge>
             </td>
-            <td class="px-4 py-3">{{ c.duration }}s</td>
-            <td class="px-4 py-3 text-right">
-              <RouterLink :to="'/calls/' + c.id" class="text-blue-400 hover:underline text-xs font-semibold">
-                Xem & Nghe →
+            <td class="px-5 py-3.5 text-slate-600">{{ c.duration }}s</td>
+            <td class="px-5 py-3.5 text-right">
+              <RouterLink
+                :to="'/calls/' + c.id"
+                class="inline-flex items-center gap-1.5 text-[#16A34A] hover:text-[#15803D] text-xs font-semibold"
+              >
+                <i class="fa-solid fa-circle-play"></i>
+                <span>Xem & Nghe</span>
+                <i class="fa-solid fa-chevron-right text-[10px]"></i>
               </RouterLink>
             </td>
           </tr>
           <tr v-if="!items.length">
-            <td colspan="6" class="px-4 py-6 text-center text-slate-500">Không có cuộc gọi phù hợp</td>
+            <td colspan="6" class="px-5 py-8 text-center text-slate-400">
+              <i class="fa-solid fa-inbox mr-1.5"></i>Không có cuộc gọi phù hợp
+            </td>
           </tr>
         </tbody>
       </table>
-    </div>
+    </BaseCard>
 
     <div class="flex items-center justify-between text-sm">
-      <button :disabled="page <= 1" @click="goPage(page - 1)" class="px-3 py-1.5 rounded bg-slate-800 disabled:opacity-40">
-        ← Trang trước
-      </button>
-      <span class="text-slate-400">Trang {{ page }} / {{ totalPages }}</span>
-      <button :disabled="page >= totalPages" @click="goPage(page + 1)" class="px-3 py-1.5 rounded bg-slate-800 disabled:opacity-40">
-        Trang sau →
-      </button>
+      <BaseButton variant="secondary" size="sm" icon="fa-solid fa-chevron-left" :disabled="page <= 1" @click="goPage(page - 1)">
+        Trang trước
+      </BaseButton>
+      <span class="text-slate-500 text-xs font-medium">Trang {{ page }} / {{ totalPages }}</span>
+      <BaseButton variant="secondary" size="sm" icon="fa-solid fa-chevron-right" :disabled="page >= totalPages" @click="goPage(page + 1)">
+        Trang sau
+      </BaseButton>
     </div>
   </div>
 </template>
@@ -81,6 +81,11 @@
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { apiFetch } from '../api/client';
+import PageHeader from '../components/ui/PageHeader.vue';
+import BaseCard from '../components/ui/BaseCard.vue';
+import BaseButton from '../components/ui/BaseButton.vue';
+import BaseBadge from '../components/ui/BaseBadge.vue';
+import BaseInput from '../components/ui/BaseInput.vue';
 
 interface CallLog {
   id: string;
@@ -125,10 +130,10 @@ function formatDate(s: string) {
   return s ? new Date(s).toLocaleString('vi-VN') : '-';
 }
 
-function badgeClass(d: string) {
-  if (d === 'ANSWERED') return 'bg-emerald-900/60 text-emerald-300';
-  if (d === 'BUSY' || d === 'ABANDONED') return 'bg-red-900/60 text-red-300';
-  return 'bg-amber-900/60 text-amber-300';
+function badgeTone(d: string): 'success' | 'danger' | 'warning' {
+  if (d === 'ANSWERED') return 'success';
+  if (d === 'BUSY' || d === 'ABANDONED') return 'danger';
+  return 'warning';
 }
 
 onMounted(load);

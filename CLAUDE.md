@@ -24,6 +24,12 @@
 - Giải thích ngắn gọn bằng comment tiếng Việt cho các tham số cấu hình Asterisk quan trọng.
 - Trước khi dùng thư viện mới từ GitHub, kiểm tra license và mức độ duy trì.
 
+## Quy tắc giao diện (UI/UX)
+- Bảng màu chuẩn: nền trắng (`#FFFFFF` / `#F8FAFC`), màu nhấn chủ đạo xanh lá `#16A34A` (hover `#15803D`, nền nhạt `#F0FDF4`).
+- Chỉ sử dụng icon **Font Awesome** (`@fortawesome/fontawesome-free`, cú pháp `<i class="fa-solid ...">`), không dùng emoji hay ký tự mũi tên thô.
+- Mọi khung/card/nút/input đều **bo tròn viền** rõ ràng (`rounded-2xl` cho khung, `rounded-xl` cho nút/input), bố cục trực quan, dễ kiểm soát.
+- Ưu tiên đóng gói và tái sử dụng các component dùng chung trong `packages/dashboard/src/components/ui/` (`BaseCard`, `BaseButton`, `BaseBadge`, `BaseInput`, `PageHeader`, `StatCard`).
+
 ## Quy tắc commit (Conventional Commits)
 - Định dạng 1 dòng bằng tiếng Việt: `<loại>(<phạm vi>): <mô tả ngắn>`
 - Các `<loại>`: `feat` (tính năng mới), `fix` (sửa lỗi), `docs` (tài liệu), `refactor` (tối ưu/đổi cấu trúc), `test` (thêm/sửa test), `chore` (việc vặt/cấu hình).

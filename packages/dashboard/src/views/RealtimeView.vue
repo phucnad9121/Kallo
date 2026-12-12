@@ -1,51 +1,68 @@
 <template>
   <div class="space-y-6">
-    <div class="flex items-center justify-between">
-      <div class="flex items-center gap-3">
-        <h1 class="text-2xl font-bold">Giám sát thời gian thực</h1>
-        <span
-          class="px-2.5 py-0.5 rounded-full text-xs font-semibold"
-          :class="rt.connected ? 'bg-emerald-900/70 text-emerald-300' : 'bg-red-900/70 text-red-300'"
-        >
+    <PageHeader
+      title="Giám sát thời gian thực"
+      subtitle="Cập nhật cuộc gọi đang diễn ra và trạng thái agent qua WebSocket"
+      icon="fa-solid fa-tower-broadcast"
+    >
+      <template #actions>
+        <BaseBadge :tone="rt.connected ? 'success' : 'danger'" :icon="rt.connected ? 'fa-solid fa-circle-dot' : 'fa-solid fa-plug-circle-xmark'">
           {{ rt.connected ? 'WebSocket Online' : 'Đang ngắt kết nối' }}
-        </span>
+        </BaseBadge>
+      </template>
+    </PageHeader>
+
+    <BaseCard title="Đổi trạng thái Agent (đồng bộ QueuePause)" icon="fa-solid fa-sliders">
+      <div class="flex flex-wrap items-end gap-3">
+        <BaseInput v-model="myExt" label="Máy nhánh của tôi" placeholder="101" icon="fa-solid fa-phone" class="w-44" />
+        <BaseButton icon="fa-solid fa-circle-check" @click="setStatus('available')">Sẵn sàng nhận cuộc gọi</BaseButton>
+        <BaseButton variant="secondary" icon="fa-solid fa-mug-hot" @click="setStatus('break')">Tạm nghỉ (Pause Queue)</BaseButton>
       </div>
-      <div class="flex items-center gap-2 text-xs">
-        <input v-model="myExt" placeholder="Ext của tôi (101)" class="px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 w-32" />
-        <button @click="setStatus('available')" class="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-600 font-semibold">Sẵn sàng</button>
-        <button @click="setStatus('break')" class="px-3 py-1.5 rounded bg-amber-700 hover:bg-amber-600 font-semibold">Nghỉ (Pause Queue)</button>
-      </div>
-    </div>
+    </BaseCard>
 
     <div class="grid gap-6 lg:grid-cols-2">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-        <h2 class="text-sm font-semibold text-slate-300 uppercase">Cuộc gọi đang diễn ra ({{ callList.length }})</h2>
-        <div v-for="c in callList" :key="c.linked_id" class="p-3 rounded-lg bg-slate-800/70 flex items-center justify-between text-sm">
-          <div>
-            <span class="font-mono font-bold text-blue-300">{{ c.caller }}</span>
-            <span class="mx-2 text-slate-500">→</span>
-            <span class="font-mono font-bold">{{ c.agent_ext || c.callee }}</span>
-            <span v-if="c.queue" class="ml-2 text-xs text-slate-400">({{ c.queue }})</span>
+      <BaseCard :title="`Cuộc gọi đang diễn ra (${callList.length})`" icon="fa-solid fa-phone-volume">
+        <div class="space-y-2.5">
+          <div
+            v-for="c in callList"
+            :key="c.linked_id"
+            class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-sm"
+          >
+            <div class="flex items-center gap-2">
+              <span class="font-mono font-bold text-[#16A34A]">{{ c.caller }}</span>
+              <i class="fa-solid fa-arrow-right text-xs text-slate-400"></i>
+              <span class="font-mono font-bold text-slate-800">{{ c.agent_ext || c.callee }}</span>
+              <span v-if="c.queue" class="text-xs text-slate-500">({{ c.queue }})</span>
+            </div>
+            <BaseBadge :tone="c.state === 'answered' ? 'success' : 'warning'" :icon="c.state === 'answered' ? 'fa-solid fa-headset' : 'fa-solid fa-bell'">
+              {{ c.state === 'answered' ? 'Đang nói chuyện' : 'Đang đổ chuông' }}
+            </BaseBadge>
           </div>
-          <span class="px-2 py-0.5 rounded-full text-xs" :class="c.state === 'answered' ? 'bg-emerald-900 text-emerald-300' : 'bg-amber-900 text-amber-300'">
-            {{ c.state === 'answered' ? 'Đang nói chuyện' : 'Đang đổ chuông' }}
-          </span>
+          <p v-if="!callList.length" class="text-sm text-slate-400 py-4 text-center">
+            <i class="fa-solid fa-phone-slash mr-1.5"></i>Hiện không có cuộc gọi nào đang hoạt động.
+          </p>
         </div>
-        <p v-if="!callList.length" class="text-sm text-slate-500">Hiện không có cuộc gọi nào đang hoạt động.</p>
-      </div>
+      </BaseCard>
 
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-        <h2 class="text-sm font-semibold text-slate-300 uppercase">Trạng thái Agent ({{ agentList.length }})</h2>
-        <div class="grid grid-cols-2 gap-2">
-          <div v-for="a in agentList" :key="a.extension" class="p-3 rounded-lg bg-slate-800/70 flex items-center justify-between text-sm">
-            <span class="font-mono font-semibold">Ext {{ a.extension }}</span>
-            <span class="px-2 py-0.5 rounded-full text-xs" :class="agentClass(a.status)">
-              {{ a.status }}{{ a.paused ? ' (paused)' : '' }}
+      <BaseCard :title="`Trạng thái Agent (${agentList.length})`" icon="fa-solid fa-users">
+        <div v-if="agentList.length" class="grid grid-cols-2 gap-3">
+          <div
+            v-for="a in agentList"
+            :key="a.extension"
+            class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-sm"
+          >
+            <span class="font-mono font-semibold text-slate-800">
+              <i class="fa-solid fa-user-headset text-slate-400 mr-1.5"></i>{{ a.extension }}
             </span>
+            <BaseBadge :tone="agentTone(a.status)">
+              {{ a.status }}{{ a.paused ? ' (paused)' : '' }}
+            </BaseBadge>
           </div>
         </div>
-        <p v-if="!agentList.length" class="text-sm text-slate-500">Chưa nhận được sự kiện trạng thái agent.</p>
-      </div>
+        <p v-else class="text-sm text-slate-400 py-4 text-center">
+          <i class="fa-solid fa-user-clock mr-1.5"></i>Chưa nhận được sự kiện trạng thái agent.
+        </p>
+      </BaseCard>
     </div>
   </div>
 </template>
@@ -54,6 +71,11 @@
 import { computed, onMounted, ref } from 'vue';
 import { apiFetch } from '../api/client';
 import { useRealtimeStore } from '../stores/realtime';
+import PageHeader from '../components/ui/PageHeader.vue';
+import BaseCard from '../components/ui/BaseCard.vue';
+import BaseButton from '../components/ui/BaseButton.vue';
+import BaseBadge from '../components/ui/BaseBadge.vue';
+import BaseInput from '../components/ui/BaseInput.vue';
 
 const rt = useRealtimeStore();
 const myExt = ref('101');
@@ -68,11 +90,11 @@ async function setStatus(status: 'available' | 'break') {
   });
 }
 
-function agentClass(st: string) {
-  if (st === 'available') return 'bg-emerald-900 text-emerald-300';
-  if (st === 'busy' || st === 'ringing') return 'bg-blue-900 text-blue-300';
-  if (st === 'break') return 'bg-amber-900 text-amber-300';
-  return 'bg-slate-700 text-slate-400';
+function agentTone(st: string): 'success' | 'info' | 'warning' | 'neutral' {
+  if (st === 'available') return 'success';
+  if (st === 'busy' || st === 'ringing') return 'info';
+  if (st === 'break') return 'warning';
+  return 'neutral';
 }
 
 onMounted(() => rt.connect());
