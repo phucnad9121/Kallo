@@ -12,6 +12,10 @@ type Config struct {
 	AMISecret         string
 	RecordingsDir     string
 	PJSIPGeneratedOut string
+	GroqAPIKey        string
+	LLMBaseURL        string
+	LLMAPIKey         string
+	LLMModel          string
 }
 
 func Load() Config {
@@ -24,6 +28,10 @@ func Load() Config {
 		AMISecret:         envOr("AMI_SECRET", ""),
 		RecordingsDir:     envOr("RECORDINGS_DIR", "/var/spool/asterisk/recordings"),
 		PJSIPGeneratedOut: envOr("PJSIP_GENERATED_OUT", "infra/asterisk/conf/pjsip_generated.conf"),
+		GroqAPIKey:        os.Getenv("GROQ_API_KEY"),
+		LLMBaseURL:        envOr("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
+		LLMAPIKey:         envOr("LLM_API_KEY", os.Getenv("GROQ_API_KEY")),
+		LLMModel:          envOr("LLM_MODEL", "llama-3.3-70b-versatile"),
 	}
 }
 
