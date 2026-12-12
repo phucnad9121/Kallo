@@ -96,6 +96,42 @@ Danh sách các hạng mục cần hoàn thành theo từng khối chức năng 
 
 ---
 
+# Lộ trình hoàn thiện vận hành thực tế (Production — 5 Phase)
+
+Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy cục bộ** đến **phụ thuộc hạ tầng công khai, nhà mạng và kiểm thử tải**.
+
+## Phase 1 — Tính năng tổng đài cốt lõi (làm ngay trên local)
+- [ ] **P1-1:** Giờ làm việc (Business Hours) & ngoài giờ phát thông báo tự động rẽ vào hộp thư thoại (Voicemail).
+- [ ] **P1-2:** Danh sách cuộc gọi nhỡ & yêu cầu gọi lại tự động (Missed-call Callback) hiển thị trên Bàn làm việc Agent.
+- [ ] **P1-3:** Danh sách chặn số (Blacklist) kiểm tra ngay tại dialplan trước khi đổ chuông.
+- [ ] **P1-4:** Đo SLA của hàng đợi (tỉ lệ nghe máy trong ngưỡng `T` giây, thời gian chờ trung bình, tỉ lệ bỏ ngang) và hiển thị trên Thống kê.
+- [ ] **P1-5:** Supervisor nghe lén & nhắc bài (`ChanSpy` chế độ Listen / Whisper) trực tiếp từ màn hình Giám sát.
+
+## Phase 2 — Bảo mật, Vận hành & Quyền riêng tư dữ liệu
+- [ ] **P2-1:** Loại bỏ toàn bộ mật khẩu dev cố định (AMI, Postgres, Redis, Admin, TURN) — bắt buộc nạp từ secrets/biến môi trường và kiểm tra khi khởi động.
+- [ ] **P2-2:** Chống dò mật khẩu SIP (Fail2ban / giới hạn đăng nhập PJSIP, tường lửa cổng) bảo vệ máy chủ khi mở ra internet.
+- [ ] **P2-3:** Sao lưu & khôi phục tự động (Backup/Restore) PostgreSQL + volume ghi âm, kèm chính sách tự động xóa file ghi âm quá hạn (Retention Policy).
+- [ ] **P2-4:** Log tập trung, giám sát sức khỏe dịch vụ và cảnh báo tức thì khi Asterisk hoặc AMI Adapter ngắt kết nối; quy trình triển khai lặp lại (`deploy` production).
+- [ ] **P2-5:** Quyền riêng tư dữ liệu cuộc gọi: phát thông báo ghi âm đầu cuộc gọi, bật/tắt gửi audio sang AI bên ngoài theo tenant và che thông tin nhạy cảm (PII).
+
+## Phase 3 — Multi-tenant thật, Token SDK & Chiến dịch gọi ra
+- [ ] **P3-1:** Multi-tenant thật ở tầng Asterisk: tách riêng context dialplan, hàng đợi, lời chào IVR và máy nhánh theo từng doanh nghiệp (không chỉ dừng ở cột `tenant_id` trong DB).
+- [ ] **P3-2:** Cấp phát `voice-token` ngắn hạn từ Backend cho `<voice-widget>` / `VoiceSDK` thay vì truyền trực tiếp mật khẩu SIP xuống trình duyệt.
+- [ ] **P3-3:** Chiến dịch gọi ra tự động (Outbound Campaign): nhập danh sách khách hàng, phân bổ cho Agent, theo dõi tiến độ, tỉ lệ kết nối và hẹn gọi lại.
+
+## Phase 4 — Hạ tầng HTTPS/WSS & Chất lượng cuộc gọi ngoài đời (cần tên miền + VPS)
+- [ ] **P4-1:** Chuyển `ws://localhost` sang `wss://` và `https://` với tên miền & chứng chỉ TLS thật (Nginx/Caddy + Let's Encrypt) để Safari và điện thoại di động cấp quyền micro.
+- [ ] **P4-2:** Cấu hình Coturn với `external-ip` công khai chuẩn trên VPS, mở đúng dải cổng UDP/TLS.
+- [ ] **P4-3:** Kiểm thử thực chiến ngoài đời: mạng yếu, mất gói (packet loss), chuyển mạng Wi-Fi ↔ 4G giữa cuộc gọi, tai nghe Bluetooth và mở nhiều tab song song.
+
+## Phase 5 — Đường dây thật (SIP Trunk), Kiểm thử tải & Tối ưu chi phí AI
+- [ ] **P5-1:** Đấu nối SIP Trunk thật (Viettel / VNPT / FPT) cho đầu số 1900 / 024 / 028 gọi vào & gọi ra số điện thoại thật theo kiến trúc cắm-rút trong `pjsip.conf`.
+- [ ] **P5-2:** Rà soát tuân thủ quy định pháp lý hiện hành về VoIP, đầu số và thông báo ghi âm cuộc gọi.
+- [ ] **P5-3:** Kiểm thử tải (Load Test bằng `sipp` / kịch bản đồng thời) xác định ngưỡng cuộc gọi đồng thời thực tế của 1 node Asterisk + Backend.
+- [ ] **P5-4:** Đo độ chính xác STT tiếng Việt trên ghi âm điện thoại PSTN thật (8 kHz) và tính toán chi phí AI thực tế trên mỗi phút / cuộc gọi.
+
+---
+
 ## Thứ tự gợi ý (nhiều làn chạy song song)
 - **Làn viễn thông:** `INF-1..3` → `TEL-1..9`. Đây là nền, vì `TEL-9` tạo dữ liệu mẫu cho khối adapter.
 - **Làn hợp đồng:** `CON-1..4`, làm song song ngay từ đầu vì không phụ thuộc Asterisk.
