@@ -1,67 +1,67 @@
 <template>
   <div class="space-y-6">
-    <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold">Quản lý Hàng đợi (Queues)</h1>
-      <button @click="load" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm">
-        Tải lại
-      </button>
+    <PageHeader
+      title="Quản lý Hàng đợi (Queues)"
+      subtitle="Phân phối cuộc gọi và đồng bộ thành viên động sang Asterisk"
+      icon="fa-solid fa-users-line"
+    >
+      <template #actions>
+        <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" @click="load">Tải lại</BaseButton>
+      </template>
+    </PageHeader>
+
+    <BaseCard title="Tạo hàng đợi mới" icon="fa-solid fa-plus">
+      <form @submit.prevent="onCreateQueue" class="flex flex-wrap gap-3 items-end">
+        <BaseInput v-model="name" label="Tên hàng đợi" placeholder="sales" icon="fa-solid fa-tag" required class="w-52" />
+        <div class="space-y-1.5">
+          <label class="block text-xs font-medium text-slate-600">Chiến lược đổ chuông</label>
+          <select v-model="strategy" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[#16A34A]">
+            <option value="leastrecent">leastrecent (rảnh lâu nhất)</option>
+            <option value="ringall">ringall (đổ chuông tất cả)</option>
+            <option value="rrmemory">rrmemory (xoay vòng)</option>
+          </select>
+        </div>
+        <BaseButton type="submit" icon="fa-solid fa-circle-plus">Tạo hàng đợi</BaseButton>
+      </form>
+    </BaseCard>
+
+    <div v-if="error" class="flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-200 p-3.5 rounded-2xl">
+      <i class="fa-solid fa-circle-exclamation"></i>
+      <span>{{ error }}</span>
     </div>
 
-    <form @submit.prevent="onCreateQueue" class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap gap-3 items-end">
-      <div>
-        <label class="block text-xs text-slate-400 mb-1">Tên hàng đợi</label>
-        <input v-model="name" required placeholder="sales" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm w-44" />
-      </div>
-      <div>
-        <label class="block text-xs text-slate-400 mb-1">Chiến lược đổ chuông</label>
-        <select v-model="strategy" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm">
-          <option value="leastrecent">leastrecent (rảnh lâu nhất)</option>
-          <option value="ringall">ringall (đổ chuông tất cả)</option>
-          <option value="rrmemory">rrmemory (xoay vòng)</option>
-        </select>
-      </div>
-      <button type="submit" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-semibold">
-        + Tạo hàng đợi
-      </button>
-    </form>
-
-    <p v-if="error" class="text-sm text-red-400 bg-red-950/50 p-3 rounded-lg">{{ error }}</p>
-
     <div class="grid gap-4 md:grid-cols-2">
-      <div v-for="q in queues" :key="q.id" class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-        <div class="flex items-center justify-between">
-          <div>
-            <h2 class="font-bold text-lg text-blue-300">{{ q.name }}</h2>
-            <span class="text-xs text-slate-400">Chiến lược: {{ q.strategy }}</span>
-          </div>
-          <span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+      <BaseCard v-for="q in queues" :key="q.id" :title="q.name" :subtitle="`Chiến lược: ${q.strategy}`" icon="fa-solid fa-layer-group">
+        <template #actions>
+          <BaseBadge tone="success" icon="fa-solid fa-users">
             {{ (q.members || []).length }} thành viên
-          </span>
-        </div>
+          </BaseBadge>
+        </template>
 
-        <div class="flex flex-wrap gap-2">
-          <span
-            v-for="m in q.members || []"
-            :key="m"
-            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 text-xs font-mono"
-          >
-            PJSIP/{{ m }}
-            <button @click="onRemoveMember(q.id, m)" class="text-red-400 hover:text-red-300 font-bold">×</button>
-          </span>
-          <span v-if="!(q.members && q.members.length)" class="text-xs text-slate-500">Chưa có thành viên</span>
-        </div>
+        <div class="space-y-4">
+          <div class="flex flex-wrap gap-2">
+            <span
+              v-for="m in q.members || []"
+              :key="m"
+              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-green-50 border border-green-200 text-xs font-mono font-semibold text-[#16A34A]"
+            >
+              <i class="fa-solid fa-headset"></i>
+              PJSIP/{{ m }}
+              <button @click="onRemoveMember(q.id, m)" class="text-red-500 hover:text-red-700 ml-1" title="Xóa thành viên">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </span>
+            <span v-if="!(q.members && q.members.length)" class="text-xs text-slate-400">
+              Chưa có thành viên nào trong hàng đợi
+            </span>
+          </div>
 
-        <form @submit.prevent="onAddMember(q.id)" class="flex gap-2 pt-2 border-t border-slate-800">
-          <input
-            v-model="memberInputs[q.id]"
-            placeholder="Số máy nhánh (vd: 101)"
-            class="flex-1 px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs"
-          />
-          <button type="submit" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-xs font-semibold">
-            + Thêm
-          </button>
-        </form>
-      </div>
+          <form @submit.prevent="onAddMember(q.id)" class="flex gap-2 pt-3 border-t border-slate-100">
+            <BaseInput v-model="memberInputs[q.id]" placeholder="Số máy nhánh (vd: 101)" icon="fa-solid fa-phone" class="flex-1" />
+            <BaseButton type="submit" size="sm" icon="fa-solid fa-user-plus">Thêm</BaseButton>
+          </form>
+        </div>
+      </BaseCard>
     </div>
   </div>
 </template>
@@ -69,6 +69,11 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
 import { api } from '../api/client';
+import PageHeader from '../components/ui/PageHeader.vue';
+import BaseCard from '../components/ui/BaseCard.vue';
+import BaseButton from '../components/ui/BaseButton.vue';
+import BaseBadge from '../components/ui/BaseBadge.vue';
+import BaseInput from '../components/ui/BaseInput.vue';
 
 interface QueueItem {
   id: string;

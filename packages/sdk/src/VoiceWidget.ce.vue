@@ -197,33 +197,37 @@ defineExpose({ sdk });
   font-family: system-ui, -apple-system, sans-serif;
 }
 .kallo-wrap {
-  width: 280px;
-  background: #0f172a;
-  color: #f8fafc;
-  border-radius: 14px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  width: 288px;
+  background: #ffffff;
+  color: #0f172a;
+  border-radius: 18px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
   overflow: hidden;
-  border: 1px solid #1e293b;
+  border: 1px solid #e2e8f0;
 }
 .kallo-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 10px 14px;
-  background: #1e293b;
+  padding: 12px 14px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 700;
+  color: #0f172a;
 }
 .kallo-badge {
-  padding: 2px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   font-size: 11px;
-  background: #475569;
+  font-weight: 600;
+  background: #e2e8f0;
+  color: #475569;
 }
-.st-registered { background: #16a34a; }
-.st-error { background: #dc2626; }
+.st-registered { background: #dcfce7; color: #16a34a; }
+.st-error { background: #fee2e2; color: #dc2626; }
 .kallo-section {
-  padding: 12px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -235,16 +239,21 @@ defineExpose({ sdk });
 .kallo-input {
   width: 100%;
   box-sizing: border-box;
-  padding: 7px 9px;
-  border-radius: 8px;
-  border: 1px solid #334155;
-  background: #1e293b;
-  color: #f8fafc;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #0f172a;
   font-size: 13px;
+}
+.kallo-input:focus {
+  outline: none;
+  border-color: #16a34a;
 }
 .dial-display {
   text-align: center;
   font-size: 16px;
+  font-weight: 600;
   letter-spacing: 1px;
 }
 .kallo-keypad {
@@ -254,33 +263,34 @@ defineExpose({ sdk });
 }
 .kallo-key {
   padding: 10px 0;
-  border: none;
-  border-radius: 8px;
-  background: #1e293b;
-  color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #0f172a;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
 }
-.kallo-key:hover { background: #334155; }
+.kallo-key:hover { background: #f0fdf4; border-color: #86efac; color: #16a34a; }
 .kallo-btn {
   flex: 1;
-  padding: 8px 10px;
-  border: none;
-  border-radius: 8px;
-  background: #334155;
-  color: #fff;
+  padding: 9px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #334155;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
-.kallo-btn.primary { background: #2563eb; }
-.kallo-btn.success { background: #16a34a; }
-.kallo-btn.danger { background: #dc2626; }
+.kallo-btn.primary { background: #16a34a; border-color: #16a34a; color: #ffffff; }
+.kallo-btn.primary:hover { background: #15803d; }
+.kallo-btn.success { background: #16a34a; border-color: #16a34a; color: #ffffff; }
+.kallo-btn.danger { background: #dc2626; border-color: #dc2626; color: #ffffff; }
 .kallo-popup {
   padding: 12px;
-  background: #172554;
-  border-bottom: 1px solid #1d4ed8;
+  background: #f0fdf4;
+  border-bottom: 1px solid #bbf7d0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -288,7 +298,7 @@ defineExpose({ sdk });
 .kallo-popup-title {
   font-size: 13px;
   font-weight: 700;
-  color: #bfdbfe;
+  color: #15803d;
   text-align: center;
 }
 .kallo-call-bar {
@@ -299,13 +309,15 @@ defineExpose({ sdk });
 }
 .kallo-call-info {
   font-size: 12px;
-  color: #93c5fd;
+  font-weight: 600;
+  color: #16a34a;
   text-align: center;
 }
 .kallo-error {
   padding: 8px 12px;
-  background: #7f1d1d;
-  color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  border-top: 1px solid #fecaca;
   font-size: 12px;
 }
 </style>

@@ -1,21 +1,21 @@
 <template>
   <div class="space-y-6">
-    <div class="flex items-center justify-between">
-      <div>
-        <RouterLink to="/calls" class="text-xs text-blue-400 hover:underline">← Quay lại lịch sử cuộc gọi</RouterLink>
-        <h1 class="text-2xl font-bold mt-1">Chi tiết cuộc gọi {{ callId }}</h1>
-      </div>
-      <button
-        @click="onReanalyze"
-        :disabled="reanalyzing"
-        class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-sm font-semibold"
-      >
-        {{ reanalyzing ? 'Đang đưa vào hàng đợi...' : 'Phân tích AI lại' }}
-      </button>
-    </div>
+    <PageHeader
+      :title="`Chi tiết cuộc gọi ${callId}`"
+      subtitle="Nghe lại ghi âm, tra cứu transcript đồng bộ và đánh giá AI"
+      icon="fa-solid fa-microphone-lines"
+    >
+      <template #actions>
+        <RouterLink to="/calls">
+          <BaseButton variant="secondary" size="sm" icon="fa-solid fa-arrow-left">Quay lại</BaseButton>
+        </RouterLink>
+        <BaseButton :loading="reanalyzing" size="sm" icon="fa-solid fa-wand-magic-sparkles" @click="onReanalyze">
+          {{ reanalyzing ? 'Đang xử lý...' : 'Phân tích AI lại' }}
+        </BaseButton>
+      </template>
+    </PageHeader>
 
-    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
-      <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wide">Ghi âm cuộc gọi</h2>
+    <BaseCard title="Ghi âm cuộc gọi" icon="fa-solid fa-volume-high">
       <div v-if="audioUrl">
         <audio
           ref="audioRef"
@@ -26,69 +26,70 @@
         ></audio>
       </div>
       <p v-else class="text-sm text-slate-500">{{ audioStatus }}</p>
-    </div>
+    </BaseCard>
 
     <div class="grid gap-6 lg:grid-cols-3">
-      <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
-        <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wide">
-          Transcript đồng bộ (bấm vào câu để tua)
-        </h2>
+      <BaseCard
+        class="lg:col-span-2"
+        title="Transcript đồng bộ"
+        subtitle="Bấm vào từng câu để tua nhanh tới đúng mốc giây"
+        icon="fa-solid fa-align-left"
+      >
         <div v-if="segments.length" class="space-y-2 max-h-96 overflow-auto pr-1">
           <button
             v-for="(seg, idx) in segments"
             :key="idx"
             type="button"
             @click="seekTo(seg.start)"
-            class="w-full text-left p-2.5 rounded-lg border transition text-sm"
-            :class="isActiveSeg(seg) ? 'bg-blue-600/20 border-blue-500 text-white' : 'bg-slate-800/50 border-slate-800 hover:border-slate-600 text-slate-300'"
+            class="w-full text-left p-3 rounded-xl border transition text-sm"
+            :class="isActiveSeg(seg) ? 'bg-green-50 border-[#16A34A] text-slate-900 shadow-xs' : 'bg-slate-50 border-slate-200 hover:border-green-300 text-slate-700'"
           >
-            <span class="font-mono text-xs text-blue-400 mr-2">[{{ seg.start.toFixed(1) }}s]</span>
-            <span v-if="seg.speaker" class="font-semibold text-amber-300 mr-1">{{ seg.speaker }}:</span>
+            <span class="font-mono text-xs text-[#16A34A] font-semibold mr-2">[{{ seg.start.toFixed(1) }}s]</span>
+            <span v-if="seg.speaker" class="font-semibold text-slate-900 mr-1">{{ seg.speaker }}:</span>
             <span>{{ seg.text }}</span>
           </button>
         </div>
-        <p v-else-if="insight?.transcript" class="text-sm text-slate-300 whitespace-pre-line">
+        <p v-else-if="insight?.transcript" class="text-sm text-slate-700 whitespace-pre-line">
           {{ insight.transcript }}
         </p>
-        <p v-else class="text-sm text-slate-500">
+        <p v-else class="text-sm text-slate-400">
           {{ insight?.status === 'pending' || insight?.status === 'processing' ? 'AI đang xử lý cuộc gọi này...' : 'Chưa có transcript.' }}
         </p>
-      </div>
+      </BaseCard>
 
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wide">Phân tích AI</h2>
-          <span v-if="insight" class="px-2 py-0.5 rounded-full text-xs bg-slate-800 text-slate-300">
+      <BaseCard title="Phân tích AI" icon="fa-solid fa-brain">
+        <template #actions>
+          <BaseBadge v-if="insight" :tone="insight.status === 'done' ? 'success' : insight.status === 'failed' ? 'danger' : 'warning'">
             {{ insight.status }}
-          </span>
-        </div>
+          </BaseBadge>
+        </template>
 
-        <template v-if="insight && insight.status === 'done'">
+        <div v-if="insight && insight.status === 'done'" class="space-y-4">
           <div>
-            <div class="text-xs text-slate-400">Tóm tắt</div>
-            <p class="text-sm mt-1">{{ insight.summary || '-' }}</p>
+            <div class="text-xs font-medium text-slate-500">Tóm tắt</div>
+            <p class="text-sm text-slate-800 mt-1 leading-relaxed">{{ insight.summary || '-' }}</p>
           </div>
           <div class="grid grid-cols-2 gap-3">
-            <div class="p-3 rounded-lg bg-slate-800/70">
-              <div class="text-xs text-slate-400">Cảm xúc</div>
-              <div class="text-sm font-bold mt-1" :class="sentimentColor(insight.sentiment)">
-                {{ insight.sentiment || '-' }}
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="text-xs text-slate-500">Cảm xúc</div>
+              <div class="mt-1">
+                <BaseBadge :tone="sentimentTone(insight.sentiment)">{{ insight.sentiment || '-' }}</BaseBadge>
               </div>
             </div>
-            <div class="p-3 rounded-lg bg-slate-800/70">
-              <div class="text-xs text-slate-400">Điểm Agent</div>
-              <div class="text-lg font-bold text-blue-400 mt-0.5">{{ insight.agent_score }} / 10</div>
+            <div class="p-3.5 rounded-xl bg-green-50 border border-green-200">
+              <div class="text-xs text-slate-600">Điểm Agent</div>
+              <div class="text-xl font-bold text-[#16A34A] mt-0.5">{{ insight.agent_score }} / 10</div>
             </div>
           </div>
           <div v-if="insight.agent_feedback">
-            <div class="text-xs text-slate-400">Nhận xét Agent</div>
-            <p class="text-sm mt-1 text-slate-300">{{ insight.agent_feedback }}</p>
+            <div class="text-xs font-medium text-slate-500">Nhận xét Agent</div>
+            <p class="text-sm mt-1 text-slate-700">{{ insight.agent_feedback }}</p>
           </div>
-        </template>
-        <p v-else class="text-sm text-slate-500">
+        </div>
+        <p v-else class="text-sm text-slate-400">
           {{ insight?.status === 'failed' ? 'Phân tích AI gặp lỗi — hãy bấm Phân tích AI lại.' : 'Chưa có dữ liệu AI.' }}
         </p>
-      </div>
+      </BaseCard>
     </div>
   </div>
 </template>
@@ -98,6 +99,10 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { API_BASE, apiFetch, getStoredToken } from '../api/client';
 import { useRealtimeStore } from '../stores/realtime';
+import PageHeader from '../components/ui/PageHeader.vue';
+import BaseCard from '../components/ui/BaseCard.vue';
+import BaseButton from '../components/ui/BaseButton.vue';
+import BaseBadge from '../components/ui/BaseBadge.vue';
 
 interface Segment {
   start: number;
@@ -154,10 +159,10 @@ function isActiveSeg(seg: Segment) {
   return currentTime.value >= seg.start && currentTime.value <= seg.end;
 }
 
-function sentimentColor(s?: string) {
-  if (s === 'positive') return 'text-emerald-400';
-  if (s === 'negative') return 'text-red-400';
-  return 'text-amber-300';
+function sentimentTone(s?: string): 'success' | 'danger' | 'warning' {
+  if (s === 'positive') return 'success';
+  if (s === 'negative') return 'danger';
+  return 'warning';
 }
 
 async function loadRecording() {

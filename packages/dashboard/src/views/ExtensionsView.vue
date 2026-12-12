@@ -1,65 +1,74 @@
 <template>
   <div class="space-y-6">
-    <div class="flex items-center justify-between">
-      <h1 class="text-2xl font-bold">Quản lý Máy nhánh (Extensions)</h1>
-      <button @click="load" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-sm">
-        Tải lại
-      </button>
+    <PageHeader
+      title="Quản lý Máy nhánh (Extensions)"
+      subtitle="Tạo máy nhánh tự động sinh PJSIP và nạp lại Asterisk"
+      icon="fa-solid fa-phone-volume"
+    >
+      <template #actions>
+        <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" @click="load">Tải lại</BaseButton>
+      </template>
+    </PageHeader>
+
+    <BaseCard title="Thêm máy nhánh mới" icon="fa-solid fa-plus">
+      <form @submit.prevent="onCreate" class="flex flex-wrap gap-3 items-end">
+        <BaseInput v-model="number" label="Số máy nhánh" placeholder="104" icon="fa-solid fa-hashtag" required class="w-40" />
+        <BaseInput v-model="displayName" label="Tên hiển thị" placeholder="Agent Nguyễn Văn A" icon="fa-solid fa-user" required class="flex-1 min-w-[220px]" />
+        <BaseButton type="submit" :loading="saving" icon="fa-solid fa-circle-plus">
+          {{ saving ? 'Đang tạo...' : 'Tạo máy nhánh' }}
+        </BaseButton>
+      </form>
+    </BaseCard>
+
+    <div v-if="error" class="flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-200 p-3.5 rounded-2xl">
+      <i class="fa-solid fa-circle-exclamation"></i>
+      <span>{{ error }}</span>
     </div>
 
-    <form @submit.prevent="onCreate" class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap gap-3 items-end">
-      <div>
-        <label class="block text-xs text-slate-400 mb-1">Số máy nhánh</label>
-        <input v-model="number" required placeholder="104" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm w-36" />
-      </div>
-      <div class="flex-1 min-w-[200px]">
-        <label class="block text-xs text-slate-400 mb-1">Tên hiển thị</label>
-        <input v-model="displayName" required placeholder="Agent Nguyễn Văn A" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm" />
-      </div>
-      <button type="submit" :disabled="saving" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-semibold">
-        {{ saving ? 'Đang tạo...' : '+ Tạo máy nhánh' }}
-      </button>
-    </form>
-
-    <p v-if="error" class="text-sm text-red-400 bg-red-950/50 p-3 rounded-lg">{{ error }}</p>
-
-    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+    <BaseCard title="Danh sách máy nhánh" icon="fa-solid fa-list" no-padding>
       <table class="w-full text-sm text-left">
-        <thead class="bg-slate-800/70 text-slate-300 text-xs uppercase">
+        <thead class="bg-slate-50 text-slate-500 text-xs uppercase border-b border-slate-100">
           <tr>
-            <th class="px-4 py-3">Số máy</th>
-            <th class="px-4 py-3">Tên hiển thị</th>
-            <th class="px-4 py-3">Trạng thái</th>
-            <th class="px-4 py-3 text-right">Thao tác</th>
+            <th class="px-5 py-3.5">Số máy</th>
+            <th class="px-5 py-3.5">Tên hiển thị</th>
+            <th class="px-5 py-3.5">Trạng thái</th>
+            <th class="px-5 py-3.5 text-right">Thao tác</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-800">
-          <tr v-for="ext in items" :key="ext.id" class="hover:bg-slate-800/40">
-            <td class="px-4 py-3 font-mono font-semibold text-blue-300">{{ ext.number }}</td>
-            <td class="px-4 py-3">{{ ext.display_name }}</td>
-            <td class="px-4 py-3">
-              <span class="px-2 py-0.5 rounded-full text-xs" :class="ext.active ? 'bg-emerald-900/60 text-emerald-300' : 'bg-slate-800 text-slate-400'">
+        <tbody class="divide-y divide-slate-100">
+          <tr v-for="ext in items" :key="ext.id" class="hover:bg-green-50/30 transition">
+            <td class="px-5 py-3.5 font-mono font-bold text-[#16A34A]">{{ ext.number }}</td>
+            <td class="px-5 py-3.5 text-slate-800 font-medium">{{ ext.display_name }}</td>
+            <td class="px-5 py-3.5">
+              <BaseBadge :tone="ext.active ? 'success' : 'neutral'" :icon="ext.active ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-minus'">
                 {{ ext.active ? 'Hoạt động' : 'Tắt' }}
-              </span>
+              </BaseBadge>
             </td>
-            <td class="px-4 py-3 text-right">
-              <button @click="onDelete(ext.id)" class="px-2.5 py-1 rounded bg-red-900/50 hover:bg-red-800 text-red-200 text-xs">
+            <td class="px-5 py-3.5 text-right">
+              <BaseButton variant="danger" size="sm" icon="fa-solid fa-trash" @click="onDelete(ext.id)">
                 Xóa
-              </button>
+              </BaseButton>
             </td>
           </tr>
           <tr v-if="!items.length">
-            <td colspan="4" class="px-4 py-6 text-center text-slate-500">Chưa có máy nhánh nào trong DB</td>
+            <td colspan="4" class="px-5 py-8 text-center text-slate-400">
+              <i class="fa-solid fa-inbox mr-1.5"></i>Chưa có máy nhánh nào trong DB
+            </td>
           </tr>
         </tbody>
       </table>
-    </div>
+    </BaseCard>
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { api } from '../api/client';
+import PageHeader from '../components/ui/PageHeader.vue';
+import BaseCard from '../components/ui/BaseCard.vue';
+import BaseButton from '../components/ui/BaseButton.vue';
+import BaseBadge from '../components/ui/BaseBadge.vue';
+import BaseInput from '../components/ui/BaseInput.vue';
 
 interface Extension {
   id: string;

@@ -1,47 +1,50 @@
 <template>
   <div class="space-y-6">
-    <h1 class="text-2xl font-bold">Cấu hình IVR đơn giản</h1>
+    <PageHeader
+      title="Cấu hình IVR đơn giản"
+      subtitle="Thiết lập lời chào tổng đài và ánh xạ phím bấm DTMF vào hàng đợi"
+      icon="fa-solid fa-sitemap"
+    />
 
     <div class="grid gap-6 lg:grid-cols-2">
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-4">
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">Số đầu vào IVR</label>
-          <input v-model="entryExten" class="px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm w-40 font-mono" />
-        </div>
-        <div>
-          <label class="block text-xs text-slate-400 mb-1">File lời chào (trong /var/lib/asterisk/sounds/custom/)</label>
-          <input v-model="greeting" class="w-full px-3 py-2 rounded-lg bg-slate-800 border border-slate-700 text-sm font-mono" />
-        </div>
+      <BaseCard title="Thiết lập kịch bản" icon="fa-solid fa-sliders">
+        <div class="space-y-4">
+          <BaseInput v-model="entryExten" label="Số đầu vào IVR" icon="fa-solid fa-hashtag" class="w-48" />
+          <BaseInput v-model="greeting" label="File lời chào (/var/lib/asterisk/sounds/custom/)" icon="fa-solid fa-file-audio" />
 
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-slate-400 uppercase font-semibold">Ánh xạ phím DTMF → Hàng đợi</span>
-            <button @click="addRule" class="text-xs text-blue-400 hover:underline">+ Thêm phím</button>
+          <div class="space-y-2.5 pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-600 uppercase">Ánh xạ phím DTMF sang Hàng đợi</span>
+              <BaseButton variant="ghost" size="sm" icon="fa-solid fa-plus" @click="addRule">Thêm phím</BaseButton>
+            </div>
+            <div v-for="(r, idx) in rules" :key="idx" class="flex gap-2 items-center">
+              <BaseInput v-model="r.digit" :maxlength="1" placeholder="1" class="w-16" />
+              <i class="fa-solid fa-arrow-right text-xs text-slate-400"></i>
+              <BaseInput v-model="r.queue" placeholder="sales" icon="fa-solid fa-users-line" class="flex-1" />
+              <BaseButton variant="danger" size="sm" icon="fa-solid fa-xmark" @click="rules.splice(idx, 1)" />
+            </div>
           </div>
-          <div v-for="(r, idx) in rules" :key="idx" class="flex gap-2 items-center">
-            <input v-model="r.digit" maxlength="1" placeholder="1" class="w-16 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm text-center font-mono" />
-            <span class="text-slate-500">→</span>
-            <input v-model="r.queue" placeholder="sales" class="flex-1 px-2.5 py-1.5 rounded bg-slate-800 border border-slate-700 text-sm font-mono" />
-            <button @click="rules.splice(idx, 1)" class="px-2 py-1 text-red-400 hover:text-red-300 text-sm">×</button>
-          </div>
+
+          <BaseButton icon="fa-solid fa-floppy-disk" @click="saveLocal">Lưu cấu hình IVR</BaseButton>
+          <p v-if="savedMsg" class="text-xs text-[#16A34A] font-medium">
+            <i class="fa-solid fa-circle-check mr-1"></i>{{ savedMsg }}
+          </p>
         </div>
+      </BaseCard>
 
-        <button @click="saveLocal" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-500 text-sm font-semibold">
-          Lưu cấu hình IVR
-        </button>
-        <p v-if="savedMsg" class="text-xs text-emerald-400">{{ savedMsg }}</p>
-      </div>
-
-      <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-2">
-        <h2 class="text-sm font-semibold text-slate-300 uppercase">Xem trước dialplan Asterisk</h2>
-        <pre class="text-xs font-mono bg-slate-950 p-4 rounded-lg text-emerald-300 overflow-auto">{{ dialplanPreview }}</pre>
-      </div>
+      <BaseCard title="Xem trước dialplan Asterisk" icon="fa-solid fa-code">
+        <pre class="text-xs font-mono bg-slate-50 border border-slate-200 p-4 rounded-xl text-slate-800 overflow-auto">{{ dialplanPreview }}</pre>
+      </BaseCard>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import PageHeader from '../components/ui/PageHeader.vue';
+import BaseCard from '../components/ui/BaseCard.vue';
+import BaseButton from '../components/ui/BaseButton.vue';
+import BaseInput from '../components/ui/BaseInput.vue';
 
 interface IvrRule {
   digit: string;
