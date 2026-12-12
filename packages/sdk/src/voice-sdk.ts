@@ -271,6 +271,8 @@ export class VoiceSDK {
       held: false,
     };
     this.bindSession(invitation);
+    // Gửi 180 Ringing về Asterisk để bên gọi biết máy đang đổ chuông ngay lập tức
+    void invitation.progress().catch(() => undefined);
     this.emitter.emit('incomingCall', { ...this.callInfo });
   }
 
