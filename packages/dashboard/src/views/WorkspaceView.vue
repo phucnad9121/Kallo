@@ -245,6 +245,46 @@
               description="Các cuộc gọi giữa tổng đài và số này sẽ tự động hiển thị tại đây."
             />
           </BaseCard>
+          <!-- Missed-call Callbacks Card -->
+          <BaseCard
+            title="Cuộc gọi nhỡ cần gọi lại"
+            :subtitle="`${pendingCallbacks.length} cuộc gọi nhỡ chưa xử lý`"
+            icon="fa-solid fa-phone-missed"
+          >
+            <template #actions>
+              <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" @click="loadCallbacks">
+                Làm mới
+              </BaseButton>
+            </template>
+
+            <div v-if="pendingCallbacks.length" class="space-y-2 max-h-56 overflow-auto pr-1">
+              <div
+                v-for="cb in pendingCallbacks"
+                :key="cb.call_id"
+                class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex items-center justify-between gap-2 text-xs"
+              >
+                <div class="min-w-0">
+                  <div class="font-mono font-bold text-slate-900">
+                    {{ cb.caller }}
+                    <span class="text-[10px] font-sans font-semibold text-amber-700 ml-1">({{ cb.disposition }})</span>
+                  </div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">{{ formatDate(cb.missed_at) }}</div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <BaseButton size="sm" icon="fa-solid fa-phone" @click="callNumber(cb.caller)">Gọi lại</BaseButton>
+                  <button
+                    type="button"
+                    @click="completeCallback(cb.call_id)"
+                    title="Đánh dấu đã gọi lại"
+                    class="w-8 h-8 rounded-full bg-white border border-slate-200 hover:border-[#16A34A] hover:text-[#16A34A] text-slate-500 flex items-center justify-center transition"
+                  >
+                    <i class="fa-solid fa-check text-xs"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+            <p v-else class="text-xs text-slate-400 italic">Không có cuộc gọi nhỡ nào đang chờ gọi lại.</p>
+          </BaseCard>
         </template>
       </div>
 
@@ -508,6 +548,15 @@ interface CallLog {
   ended_at: string;
 }
 
+interface CallbackItem {
+  call_id: string;
+  caller: string;
+  callee: string;
+  disposition: string;
+  missed_at: string;
+  status: string;
+}
+
 const DEFAULT_CUSTOMERS: Customer[] = [
   {
     id: 'KH01',
@@ -563,6 +612,7 @@ const showAddForm = ref(false);
 const newCust = reactive({ name: '', phone: '', company: '', tier: 'Mới' });
 const noteDraft = ref('');
 const recentCalls = ref<CallLog[]>([]);
+const pendingCallbacks = ref<CallbackItem[]>([]);
 
 const extInput = ref(sp.extension || '101');
 const passInput = ref('');
@@ -703,7 +753,17 @@ async function loadRecentCalls() {
   recentCalls.value = res.items || [];
 }
 
+async function loadCallbacks() {
+  pendingCallbacks.value = (await apiFetch<CallbackItem[]>('/callbacks?status=pending').catch(() => [])) || [];
+}
+
+async function completeCallback(callId: string) {
+  await apiFetch(`/callbacks/${encodeURIComponent(callId)}/complete`, { method: 'POST' }).catch(() => undefined);
+  await loadCallbacks();
+}
+
 onMounted(() => {
   void loadRecentCalls();
+  void loadCallbacks();
 });
 </script>

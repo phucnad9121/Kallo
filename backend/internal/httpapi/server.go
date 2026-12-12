@@ -35,6 +35,7 @@ type Server struct {
 	corsOrigin  string
 	loginLimit  *loginLimiter
 	bhStore     *businessHoursStore
+	cbStore     *callbackStore
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -50,6 +51,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		corsOrigin: "*",
 		loginLimit: newLoginLimiter(10, time.Minute),
 		bhStore:    newBusinessHoursStore(),
+		cbStore:    newCallbackStore(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -65,6 +67,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerAgentStatusRoutes()
 	s.registerAIRoutes()
 	s.registerBusinessHoursRoutes()
+	s.registerCallbackRoutes()
 	return s
 }
 
