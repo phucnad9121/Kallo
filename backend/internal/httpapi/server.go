@@ -38,6 +38,7 @@ type Server struct {
 	cbStore     *callbackStore
 	blStore     *blacklistStore
 	blSyncer    BlacklistSyncer
+	spyCtrl     SpyController
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -72,6 +73,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerBusinessHoursRoutes()
 	s.registerCallbackRoutes()
 	s.registerBlacklistRoutes()
+	s.registerChanSpyRoutes()
 	return s
 }
 

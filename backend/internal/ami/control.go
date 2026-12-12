@@ -160,3 +160,27 @@ func (c *Controller) DBDel(ctx context.Context, family, key string) error {
 	}
 	return nil
 }
+
+// ChanSpy gọi máy nhánh Supervisor và nối vào kênh Agent ở chế độ nghe lén (listen) hoặc nhắc bài (whisper).
+func (c *Controller) ChanSpy(ctx context.Context, supervisorExt, targetExt, mode string) error {
+	prefix := "551"
+	if mode == "whisper" {
+		prefix = "552"
+	}
+	resp, err := c.sender.SendAction(ctx, map[string]string{
+		"Action":   "Originate",
+		"Channel":  "PJSIP/" + supervisorExt,
+		"Context":  "supervisor-spy",
+		"Exten":    prefix + targetExt,
+		"Priority": "1",
+		"CallerID": fmt.Sprintf("ChanSpy-%s <%s>", mode, targetExt),
+		"Async":    "true",
+	})
+	if err != nil {
+		return err
+	}
+	if resp["Response"] != "Success" {
+		return fmt.Errorf("chanspy failed: %s", resp["Message"])
+	}
+	return nil
+}
