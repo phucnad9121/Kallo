@@ -68,22 +68,19 @@
       </div>
     </div>
 
-    <!-- Form đăng nhập máy nhánh -->
     <div v-if="regStatus !== 'registered'" class="kallo-section">
-      <label class="kallo-field">
-        <span class="kallo-label">Máy chủ WebSocket</span>
-        <div class="kallo-input-wrap">
-          <i class="fa-solid fa-server kallo-input-ico"></i>
-          <input v-model="formServer" class="kallo-input has-ico" placeholder="ws://localhost:8088/ws" />
-        </div>
-      </label>
-
       <div class="kallo-row">
         <label class="kallo-field">
           <span class="kallo-label">Máy nhánh</span>
           <div class="kallo-input-wrap">
             <i class="fa-solid fa-phone kallo-input-ico"></i>
-            <input v-model="formExt" class="kallo-input has-ico" placeholder="101" />
+            <input
+              v-model="formExt"
+              class="kallo-input has-ico"
+              placeholder="101"
+              autocomplete="off"
+              name="kallo-ext"
+            />
           </div>
         </label>
         <label class="kallo-field">
@@ -95,6 +92,8 @@
               type="password"
               class="kallo-input has-ico"
               placeholder="••••••"
+              autocomplete="new-password"
+              name="kallo-pass"
               @keyup.enter="doRegister"
             />
           </div>
@@ -423,7 +422,20 @@ function pressKey(k: string) {
   }
 }
 
+const FA_CSS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css';
+
+function ensureFontAwesomeInDocument() {
+  if (typeof document === 'undefined') return;
+  if (document.querySelector(`link[data-kallo-fa="1"]`)) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = FA_CSS_URL;
+  link.setAttribute('data-kallo-fa', '1');
+  document.head.appendChild(link);
+}
+
 onMounted(() => {
+  ensureFontAwesomeInDocument();
   if (props.server && props.extension && props.password) {
     void doRegister();
   }
@@ -445,6 +457,19 @@ defineExpose({ sdk });
   bottom: 20px;
   z-index: 9999;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+/* Chế độ nhúng trong trang (thuộc tính inline): nằm trong luồng nội dung thay vì nổi góc màn hình */
+:host([inline]) {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  z-index: auto;
+  display: block;
+}
+:host([inline]) .kallo-wrap {
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
 }
 * { box-sizing: border-box; }
 

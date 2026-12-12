@@ -65,7 +65,7 @@ export function useTilt3D(maxDeg = 7) {
     };
     glareStyle.value = {
       opacity: '1',
-      background: `radial-gradient(circle 280px at ${(px * 100).toFixed(1)}% ${(py * 100).toFixed(1)}%, rgba(22,163,74,0.12), transparent 70%)`,
+      background: `radial-gradient(circle 280px at ${(px * 100).toFixed(1)}% ${(py * 100).toFixed(1)}%, rgba(10,10,10,0.04), transparent 70%)`,
     };
   }
 

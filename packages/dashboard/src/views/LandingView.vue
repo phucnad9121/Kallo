@@ -1,296 +1,244 @@
 <template>
-  <div class="landing-root min-h-screen bg-white text-slate-900 flex flex-col selection:bg-green-100 selection:text-[#15803D]">
-    <!-- Scroll Progress Indicator -->
-    <div class="fixed top-0 left-0 right-0 h-[3px] z-50 bg-transparent pointer-events-none">
-      <div
-        class="h-full bg-[#16A34A] transition-[width] duration-75"
-        :style="{ width: `${progress}%` }"
-      ></div>
+  <div class="min-h-screen bg-[#FDFCFC] text-[#0A0A0A] flex flex-col selection:bg-stone-900 selection:text-white">
+    <!-- Scroll Progress Hairline -->
+    <div class="fixed top-0 left-0 right-0 h-[2px] z-50 pointer-events-none">
+      <div class="h-full bg-[#0A0A0A] transition-[width] duration-75" :style="{ width: `${progress}%` }"></div>
     </div>
 
-    <!-- HEADER: Floating Glassmorphism Capsule on Scroll -->
-    <header
-      class="sticky top-0 z-40 transition-all duration-300 px-4 sm:px-6"
-      :class="scrolled ? 'pt-3' : 'pt-0'"
-    >
+    <!-- HEADER: Minimalist Editorial Bar -> Floating Frosted Capsule -->
+    <header class="sticky top-0 z-40 transition-all duration-300 px-4 sm:px-6" :class="scrolled ? 'pt-3' : 'pt-0'">
       <div
-        class="max-w-[1260px] mx-auto transition-all duration-300 flex items-center justify-between gap-4"
+        class="max-w-[1240px] mx-auto transition-all duration-300 flex items-center justify-between gap-4"
         :class="
           scrolled
-            ? 'h-14 px-5 rounded-full bg-white/85 backdrop-blur-xl border border-slate-200/80 shadow-[0_8px_30px_rgba(15,23,42,0.08)]'
-            : 'h-18 py-3.5 px-2 bg-transparent border-b border-slate-100'
+            ? 'h-14 px-5 rounded-full bg-white/85 backdrop-blur-xl border border-stone-200/90 shadow-[0_8px_30px_rgba(10,10,10,0.06)]'
+            : 'h-16 px-1 bg-transparent border-b border-stone-200/70'
         "
       >
-        <RouterLink to="/" class="flex items-center gap-3 shrink-0 group">
-          <div class="w-9 h-9 rounded-2xl bg-[#16A34A] text-white flex items-center justify-center text-base shadow-sm group-hover:scale-105 transition">
-            <i class="fa-solid fa-headset"></i>
-          </div>
-          <div class="leading-tight">
-            <div class="text-base font-extrabold tracking-tight text-slate-900">Kallo</div>
-            <div class="text-[10px] font-medium text-slate-500 uppercase tracking-wider">Cloud Contact Center</div>
-          </div>
+        <RouterLink to="/" class="flex items-center gap-2.5 shrink-0">
+          <span class="w-8 h-8 rounded-xl bg-[#0A0A0A] text-white flex items-center justify-center text-sm">
+            <i class="fa-solid fa-wave-square"></i>
+          </span>
+          <span class="text-base font-bold tracking-tight text-[#0A0A0A]">Kallo</span>
+          <span class="hidden sm:inline text-[11px] font-medium text-stone-400 border-l border-stone-200 pl-2.5">
+            Voice &amp; CRM
+          </span>
         </RouterLink>
 
-        <nav class="hidden md:flex items-center gap-1 text-sm font-medium text-slate-600">
-          <a href="#bento" class="px-3.5 py-1.5 rounded-full hover:text-[#16A34A] hover:bg-green-50/70 transition">Tính năng</a>
-          <a href="#story" class="px-3.5 py-1.5 rounded-full hover:text-[#16A34A] hover:bg-green-50/70 transition">Quy trình vận hành</a>
-          <a href="#pricing" class="px-3.5 py-1.5 rounded-full hover:text-[#16A34A] hover:bg-green-50/70 transition">Bảng giá</a>
-          <a href="#footer" class="px-3.5 py-1.5 rounded-full hover:text-[#16A34A] hover:bg-green-50/70 transition">Liên hệ</a>
+        <nav class="hidden md:flex items-center gap-1 text-[13px] font-medium text-stone-600">
+          <a href="#platform" class="px-3.5 py-1.5 rounded-full hover:text-[#0A0A0A] hover:bg-stone-100 transition">Nền tảng</a>
+          <a href="#bento" class="px-3.5 py-1.5 rounded-full hover:text-[#0A0A0A] hover:bg-stone-100 transition">Tính năng</a>
+          <a href="#sdk" class="px-3.5 py-1.5 rounded-full hover:text-[#0A0A0A] hover:bg-stone-100 transition">Webphone SDK</a>
+          <a href="#studio" class="px-3.5 py-1.5 rounded-full hover:text-[#0A0A0A] hover:bg-stone-100 transition">Quy trình</a>
+          <a href="#cases" class="px-3.5 py-1.5 rounded-full hover:text-[#0A0A0A] hover:bg-stone-100 transition">Ngành nghề</a>
+          <a href="#pricing" class="px-3.5 py-1.5 rounded-full hover:text-[#0A0A0A] hover:bg-stone-100 transition">Bảng giá</a>
         </nav>
 
-        <div class="flex items-center gap-2.5 shrink-0">
+        <div class="flex items-center gap-2 shrink-0">
           <RouterLink
             v-if="auth.isAuthenticated"
             to="/app"
-            class="magnetic-btn shimmer-btn inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold shadow-sm transition"
+            class="magnetic-btn shimmer-dark inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#0A0A0A] hover:bg-stone-800 text-white text-xs font-semibold transition"
             @mousemove="handleMagneticMove"
             @mouseleave="handleMagneticLeave"
           >
             <span>Vào bảng điều khiển</span>
-            <i class="fa-solid fa-arrow-right"></i>
+            <i class="fa-solid fa-arrow-right text-[10px]"></i>
           </RouterLink>
           <template v-else>
             <RouterLink
               to="/login"
-              class="px-4 py-2 rounded-full text-xs font-semibold text-slate-700 hover:text-[#16A34A] hover:bg-green-50 transition"
+              class="px-4 py-2 rounded-full text-xs font-semibold text-stone-700 hover:text-[#0A0A0A] hover:bg-stone-100 transition"
             >
               Đăng nhập
             </RouterLink>
             <RouterLink
               to="/login"
-              class="magnetic-btn shimmer-btn inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white text-xs font-bold shadow-sm transition"
+              class="magnetic-btn shimmer-dark inline-flex items-center gap-2 px-5 py-2 rounded-full bg-[#0A0A0A] hover:bg-stone-800 text-white text-xs font-semibold transition"
               @mousemove="handleMagneticMove"
               @mouseleave="handleMagneticLeave"
             >
-              <span>Dùng thử ngay</span>
-              <i class="fa-solid fa-arrow-right text-[11px]"></i>
+              <span>Bắt đầu ngay</span>
             </RouterLink>
           </template>
         </div>
       </div>
     </header>
 
-    <!-- BODY -->
     <main class="flex-1">
-      <!-- 1. HERO SECTION: Architectural Grid + Animated Emerald Beams + Staggered Reveal + 3D Tilt Stage -->
-      <section class="relative overflow-hidden pt-14 pb-24 px-6">
-        <!-- Grid Matrix Background with Radial Mask -->
-        <div class="hero-grid-bg pointer-events-none absolute inset-0"></div>
-        <!-- Animated Emerald Grid Beams -->
-        <div class="grid-beam-h pointer-events-none"></div>
-        <div class="grid-beam-v pointer-events-none"></div>
+      <!-- SECTION 01: EDITORIAL HERO + INTERACTIVE VOICE & CRM PLAYGROUND -->
+      <section class="relative overflow-hidden pt-16 pb-24 px-6 border-b border-stone-200/80">
+        <!-- Subtle Architectural Grid + Ethereal Atmospheric Studio Orbs (ElevenLabs Voltage) -->
+        <div class="editorial-grid pointer-events-none absolute inset-0"></div>
+        <div class="studio-orb orb-warm pointer-events-none"></div>
+        <div class="studio-orb orb-cool pointer-events-none"></div>
 
-        <div class="relative max-w-[1260px] mx-auto grid gap-12 lg:grid-cols-12 items-center">
-          <!-- Left Copy with Staggered Masked Reveal -->
-          <div class="lg:col-span-6 space-y-6">
-            <div class="reveal-line inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-green-50 border border-green-200/90 text-[#15803D] text-xs font-semibold">
-              <span class="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse"></span>
-              <span>Nền tảng Tổng đài ảo AI · Chuẩn WebRTC Doanh nghiệp</span>
-            </div>
-
-            <h1 class="text-4xl sm:text-5xl lg:text-[54px] font-extrabold text-slate-900 tracking-tight leading-[1.1]">
-              <span class="block overflow-hidden"><span class="stagger-word delay-1 block">Tổng đài ảo thông minh</span></span>
-              <span class="block overflow-hidden"><span class="stagger-word delay-2 block text-[#16A34A]">kết nối & phân tích AI</span></span>
-              <span class="block overflow-hidden"><span class="stagger-word delay-3 block">mọi cuộc gọi khách hàng.</span></span>
-            </h1>
-
-            <p class="stagger-fade delay-4 text-base text-slate-600 leading-relaxed max-w-xl">
-              Thay thế tổng đài phần cứng cồng kềnh bằng hệ thống Webphone trực tiếp trên trình duyệt, tích hợp sẵn Mini CRM Screen Pop, điều phối IVR/Hàng đợi và AI tự động gỡ băng, chấm điểm chất lượng Agent.
-            </p>
-
-            <div class="stagger-fade delay-5 flex flex-wrap items-center gap-3.5 pt-1">
-              <RouterLink
-                :to="auth.isAuthenticated ? '/app' : '/login'"
-                class="magnetic-btn shimmer-btn inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white text-sm font-bold shadow-[0_10px_28px_rgba(22,163,74,0.28)] transition"
-                @mousemove="(e) => handleMagneticMove(e, 0.18)"
-                @mouseleave="handleMagneticLeave"
-              >
-                <i class="fa-solid fa-right-to-bracket"></i>
-                <span>{{ auth.isAuthenticated ? 'Mở hệ thống Kallo' : 'Đăng nhập trải nghiệm' }}</span>
-              </RouterLink>
-
-              <a
-                href="#story"
-                class="magnetic-btn inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white border border-slate-200 hover:border-green-300 hover:text-[#15803D] text-slate-700 text-sm font-semibold shadow-xs transition"
-                @mousemove="(e) => handleMagneticMove(e, 0.14)"
-                @mouseleave="handleMagneticLeave"
-              >
-                <i class="fa-solid fa-circle-play text-[#16A34A]"></i>
-                <span>Xem luồng hoạt động</span>
-              </a>
-            </div>
-
-            <!-- Trust Metrics Strip -->
-            <div class="stagger-fade delay-5 grid grid-cols-3 gap-4 pt-6 border-t border-slate-200/80 max-w-lg">
-              <div>
-                <div class="text-2xl font-extrabold text-slate-900 font-mono">100%</div>
-                <div class="text-xs text-slate-500 mt-0.5">Ghi âm tách 2 chiều</div>
-              </div>
-              <div>
-                <div class="text-2xl font-extrabold text-[#16A34A] font-mono">&lt;150ms</div>
-                <div class="text-xs text-slate-500 mt-0.5">Độ trễ thoại WebRTC</div>
-              </div>
-              <div>
-                <div class="text-2xl font-extrabold text-slate-900 font-mono">24/7</div>
-                <div class="text-xs text-slate-500 mt-0.5">Giám sát & AI QA</div>
-              </div>
-            </div>
+        <div class="relative max-w-[1100px] mx-auto text-center space-y-7">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-stone-200 text-stone-600 text-xs font-medium shadow-2xs">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Kallo Agents &amp; Contact Center · WebRTC + AI Voice Insights</span>
           </div>
 
-          <!-- Right Interactive 3D Tilt Product Stage -->
-          <div class="lg:col-span-6">
+          <h1 class="text-4xl sm:text-6xl lg:text-[64px] font-light tracking-[-0.035em] text-[#0A0A0A] leading-[1.06] max-w-4xl mx-auto">
+            <span class="block overflow-hidden"><span class="stagger-word delay-1 block">Tổng đài ảo <strong class="font-semibold">thông minh</strong></span></span>
+            <span class="block overflow-hidden"><span class="stagger-word delay-2 block">cho mọi cuộc hội thoại khách hàng.</span></span>
+          </h1>
+
+          <p class="stagger-fade delay-3 text-base sm:text-lg text-stone-500 font-normal leading-relaxed max-w-2xl mx-auto">
+            Hợp nhất Webphone trên trình duyệt, hồ sơ CRM 360° Screen Pop, điều phối IVR/Hàng đợi và AI tự động gỡ băng, chấm điểm chất lượng cuộc gọi trong một không gian duy nhất.
+          </p>
+
+          <div class="stagger-fade delay-4 flex flex-wrap items-center justify-center gap-3 pt-1">
+            <RouterLink
+              :to="auth.isAuthenticated ? '/app' : '/login'"
+              class="magnetic-btn shimmer-dark inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#0A0A0A] hover:bg-stone-800 text-white text-sm font-semibold shadow-sm transition"
+              @mousemove="(e) => handleMagneticMove(e, 0.16)"
+              @mouseleave="handleMagneticLeave"
+            >
+              <span>{{ auth.isAuthenticated ? 'Mở hệ thống Kallo' : 'Đăng nhập trải nghiệm' }}</span>
+              <i class="fa-solid fa-arrow-right text-xs"></i>
+            </RouterLink>
+            <a
+              href="#studio"
+              class="magnetic-btn inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-white border border-stone-300/90 hover:border-[#0A0A0A] text-[#0A0A0A] text-sm font-semibold transition"
+              @mousemove="(e) => handleMagneticMove(e, 0.12)"
+              @mouseleave="handleMagneticLeave"
+            >
+              <span>Xem cách vận hành</span>
+            </a>
+          </div>
+
+          <!-- INTERACTIVE VOICE & CRM DEMO STAGE (ElevenLabs Signature Immediate Interaction) -->
+          <div class="pt-8">
             <div
-              class="tilt-stage relative rounded-3xl bg-white border border-slate-200/90 shadow-[0_24px_60px_rgba(15,23,42,0.10)] p-5 transition-transform duration-200 ease-out overflow-hidden"
+              class="tilt-stage relative max-w-[980px] mx-auto rounded-[28px] bg-white/95 backdrop-blur border border-stone-200/90 shadow-[0_24px_70px_rgba(10,10,10,0.08)] overflow-hidden text-left transition-transform duration-200 ease-out"
               :style="tiltStyle"
               @mousemove="onTiltMove"
               @mouseleave="onTiltLeave"
             >
-              <!-- Specular Glare Overlay -->
               <div class="pointer-events-none absolute inset-0 transition-opacity duration-200" :style="glareStyle"></div>
 
-              <!-- Stage Window Bar + Interactive Tabs -->
-              <div class="relative flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
-                <div class="flex items-center gap-1.5">
-                  <span class="w-2.5 h-2.5 rounded-full bg-slate-200"></span>
-                  <span class="w-2.5 h-2.5 rounded-full bg-slate-200"></span>
-                  <span class="w-2.5 h-2.5 rounded-full bg-[#16A34A]"></span>
-                </div>
-                <div class="inline-flex bg-slate-100 rounded-full p-0.5 text-[11px] font-semibold">
+              <!-- Scenario Tabs Bar -->
+              <div class="relative px-5 py-3.5 border-b border-stone-100 flex flex-wrap items-center justify-between gap-3 bg-[#FAFAF9]">
+                <div class="flex flex-wrap items-center gap-1.5">
                   <button
-                    v-for="tab in heroTabs"
-                    :key="tab.id"
+                    v-for="(sc, idx) in demoScenarios"
+                    :key="sc.id"
                     type="button"
-                    @click="activeHeroTab = tab.id"
-                    class="px-3 py-1 rounded-full transition"
-                    :class="activeHeroTab === tab.id ? 'bg-white text-[#15803D] shadow-xs' : 'text-slate-500 hover:text-slate-800'"
+                    @click="selectScenario(idx)"
+                    class="px-3.5 py-1.5 rounded-full text-xs font-medium transition inline-flex items-center gap-1.5"
+                    :class="
+                      activeScenario === idx
+                        ? 'bg-[#0A0A0A] text-white'
+                        : 'bg-white border border-stone-200 text-stone-600 hover:border-stone-400'
+                    "
                   >
-                    {{ tab.label }}
+                    <i :class="sc.icon" class="text-[11px]"></i>
+                    <span>{{ sc.label }}</span>
                   </button>
                 </div>
+
+                <div class="flex items-center gap-2 text-[11px] font-mono text-stone-500">
+                  <span class="w-1.5 h-1.5 rounded-full" :class="playingDemo ? 'bg-emerald-500 animate-pulse' : 'bg-stone-300'"></span>
+                  <span>{{ playingDemo ? 'Đang mô phỏng cuộc gọi...' : 'Sẵn sàng thử nghiệm' }}</span>
+                </div>
               </div>
 
-              <!-- Stage Tab 1: Agent Workspace & Softphone -->
-              <div v-if="activeHeroTab === 'workspace'" class="relative pt-4 space-y-3.5">
-                <div class="grid sm:grid-cols-12 gap-3">
-                  <div class="sm:col-span-7 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 p-4 space-y-3">
-                    <div class="flex items-center justify-between">
-                      <span class="text-[11px] font-bold uppercase text-[#16A34A]">
-                        <i class="fa-solid fa-bolt mr-1"></i>Screen Pop tự động
+              <!-- Stage Body: Interactive Acoustic Orb + Live CRM & AI Transcript -->
+              <div class="relative grid md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-stone-100">
+                <!-- Left: Acoustic Voice Orb & Play Control -->
+                <div class="md:col-span-5 p-7 flex flex-col items-center justify-between gap-6 bg-gradient-to-b from-white to-[#FAFAF9]">
+                  <div class="w-full flex items-center justify-between text-xs text-stone-500">
+                    <span class="font-medium text-stone-800">{{ currentScenario.queue }}</span>
+                    <span class="font-mono">{{ currentScenario.latency }}</span>
+                  </div>
+
+                  <!-- Atmospheric Interactive Orb -->
+                  <button
+                    type="button"
+                    @click="togglePlayDemo"
+                    class="voice-orb-btn relative w-36 h-36 rounded-full flex items-center justify-center group cursor-pointer"
+                    :class="{ 'is-playing': playingDemo }"
+                    title="Bấm để mô phỏng luồng thoại & AI"
+                  >
+                    <span class="orb-ring ring-1"></span>
+                    <span class="orb-ring ring-2"></span>
+                    <span class="orb-core flex flex-col items-center justify-center text-white">
+                      <i :class="playingDemo ? 'fa-solid fa-pause' : 'fa-solid fa-play'" class="text-xl mb-1"></i>
+                      <span class="text-[10px] font-semibold tracking-wide uppercase">
+                        {{ playingDemo ? 'Tạm dừng' : 'Nghe luồng' }}
                       </span>
-                      <span class="px-2 py-0.5 rounded-full bg-green-50 border border-green-200 text-[#15803D] text-[10px] font-bold">
-                        VIP
-                      </span>
+                    </span>
+                  </button>
+
+                  <div class="w-full space-y-2">
+                    <div class="flex items-end justify-center gap-1 h-7">
+                      <span
+                        v-for="n in 20"
+                        :key="n"
+                        class="w-1 rounded-full transition-all duration-300"
+                        :class="playingDemo ? 'bg-[#0A0A0A] wave-active' : 'bg-stone-200'"
+                        :style="{
+                          height: playingDemo ? undefined : `${6 + ((n * 17) % 14)}px`,
+                          animationDelay: `${n * 70}ms`,
+                        }"
+                      ></span>
                     </div>
-                    <div class="flex items-center gap-3">
-                      <span class="w-10 h-10 rounded-xl bg-[#16A34A] text-white font-bold text-sm flex items-center justify-center">
-                        MQ
-                      </span>
-                      <div>
-                        <div class="text-sm font-bold text-slate-900">Nguyễn Minh Quân</div>
-                        <div class="text-xs text-slate-500">Công ty CP TechViet · 0909 123 456</div>
+                    <div class="text-center text-[11px] text-stone-500">
+                      {{ currentScenario.caller }} · <span class="font-mono text-stone-700">{{ currentScenario.phone }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Right: Live Screen Pop + Synchronized Transcript + AI QA -->
+                <div class="md:col-span-7 p-6 flex flex-col justify-between gap-5 bg-white">
+                  <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
+                    <div>
+                      <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-400">Hồ sơ Screen Pop 360°</div>
+                      <div class="text-sm font-bold text-[#0A0A0A] mt-0.5">{{ currentScenario.customer }}</div>
+                    </div>
+                    <span class="px-3 py-1 rounded-full bg-stone-100 text-stone-700 text-[11px] font-semibold">
+                      {{ currentScenario.tag }}
+                    </span>
+                  </div>
+
+                  <!-- Synchronized Dialogue Lines -->
+                  <div class="space-y-2.5 text-xs min-h-[132px]">
+                    <div
+                      v-for="(line, lIdx) in currentScenario.lines"
+                      :key="lIdx"
+                      class="p-3 rounded-2xl border transition-all duration-300"
+                      :class="
+                        playingDemo && demoStep === lIdx
+                          ? 'bg-[#0A0A0A] text-white border-[#0A0A0A] shadow-xs'
+                          : 'bg-[#FAFAF9] text-stone-700 border-stone-200/70'
+                      "
+                    >
+                      <div class="flex items-center justify-between mb-1 text-[10px]">
+                        <span class="font-bold uppercase tracking-wide" :class="playingDemo && demoStep === lIdx ? 'text-stone-300' : 'text-stone-400'">
+                          {{ line.speaker }}
+                        </span>
+                        <span class="font-mono" :class="playingDemo && demoStep === lIdx ? 'text-stone-300' : 'text-stone-400'">
+                          {{ line.time }}
+                        </span>
                       </div>
-                    </div>
-                    <div class="p-2.5 rounded-xl bg-white border border-slate-100 text-xs text-slate-600">
-                      <i class="fa-solid fa-note-sticky text-[#16A34A] mr-1.5"></i>
-                      Đã báo giá gói 20 máy nhánh, hẹn gọi xác nhận hợp đồng.
+                      <p class="leading-relaxed">{{ line.text }}</p>
                     </div>
                   </div>
 
-                  <div class="sm:col-span-5 rounded-2xl bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white p-4 flex flex-col justify-between">
-                    <div class="flex items-center justify-between text-[11px] text-green-100">
-                      <span>Ext 101</span>
-                      <span class="font-mono font-bold bg-white/15 px-2 py-0.5 rounded-full">01:42</span>
+                  <!-- Bottom AI Insight Strip -->
+                  <div class="pt-3 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div class="flex items-center gap-2 text-stone-600">
+                      <i class="fa-solid fa-wand-magic-sparkles text-stone-900"></i>
+                      <span>AI QA: <strong class="text-[#0A0A0A]">{{ currentScenario.score }}</strong> · {{ currentScenario.sentiment }}</span>
                     </div>
-                    <div class="my-3 text-center">
-                      <div class="w-11 h-11 mx-auto rounded-full bg-white/15 flex items-center justify-center text-base mb-2">
-                        <i class="fa-solid fa-phone-volume"></i>
-                      </div>
-                      <div class="text-xs font-semibold">Đang kết nối thoại</div>
-                    </div>
-                    <div class="flex justify-center gap-2 text-xs">
-                      <span class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center"><i class="fa-solid fa-microphone"></i></span>
-                      <span class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center"><i class="fa-solid fa-pause"></i></span>
-                      <span class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center"><i class="fa-solid fa-share"></i></span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Live Dual-Channel Audio Bars -->
-                <div class="rounded-2xl bg-slate-50 border border-slate-100 px-4 py-3 flex items-center justify-between gap-4">
-                  <div class="flex items-center gap-2 text-xs font-semibold text-slate-700">
-                    <i class="fa-solid fa-wave-square text-[#16A34A]"></i>
-                    <span>Ghi âm 2 chiều đang hoạt động</span>
-                  </div>
-                  <div class="flex items-end gap-1 h-5">
-                    <span v-for="n in 12" :key="n" class="eq-bar w-1 rounded-full bg-[#16A34A]" :style="{ animationDelay: `${n * 90}ms` }"></span>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Stage Tab 2: AI Voice Insights -->
-              <div v-else-if="activeHeroTab === 'ai'" class="relative pt-4 space-y-3.5">
-                <div class="grid grid-cols-12 gap-3">
-                  <div class="col-span-5 rounded-2xl bg-[#16A34A] text-white p-4">
-                    <div class="text-[11px] text-green-100">Điểm chất lượng Agent</div>
-                    <div class="text-3xl font-extrabold mt-1">9.4<span class="text-xs text-green-100 font-normal"> / 10</span></div>
-                    <div class="h-1.5 bg-white/25 rounded-full overflow-hidden mt-3">
-                      <div class="h-full w-[94%] bg-white rounded-full"></div>
-                    </div>
-                  </div>
-                  <div class="col-span-7 rounded-2xl bg-slate-50 border border-slate-200/80 p-4 space-y-2">
-                    <div class="flex items-center justify-between text-xs">
-                      <span class="font-bold text-slate-800">Phân tích cảm xúc</span>
-                      <span class="px-2.5 py-0.5 rounded-full bg-green-50 border border-green-200 text-[#15803D] font-bold text-[11px]">
-                        <i class="fa-solid fa-face-smile mr-1"></i>Tích cực
-                      </span>
-                    </div>
-                    <p class="text-xs text-slate-600 leading-relaxed">
-                      Agent chào đúng quy chuẩn, giải đáp rõ phương án đấu nối đầu số 1900 và chốt lịch triển khai.
-                    </p>
-                  </div>
-                </div>
-
-                <div class="space-y-2 text-xs">
-                  <div class="flex justify-start">
-                    <div class="bg-slate-100 text-slate-700 px-3.5 py-2 rounded-2xl rounded-tl-sm max-w-[85%]">
-                      <span class="font-mono text-[10px] text-slate-400 mr-1.5">00:04</span>
-                      Bên mình muốn mở rộng 20 máy nhánh và lưu toàn bộ ghi âm cuộc gọi.
-                    </div>
-                  </div>
-                  <div class="flex justify-end">
-                    <div class="bg-green-50 border border-green-200 text-slate-800 px-3.5 py-2 rounded-2xl rounded-tr-sm max-w-[85%]">
-                      <span class="font-mono text-[10px] text-[#16A34A] mr-1.5">00:11</span>
-                      Dạ Kallo cấp phát máy nhánh nóng trong 5 giây và tự động phân tích AI từng cuộc gọi ạ.
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Stage Tab 3: Live Realtime Wallboard -->
-              <div v-else class="relative pt-4 space-y-3">
-                <div class="grid grid-cols-3 gap-2.5 text-center">
-                  <div class="p-3 rounded-2xl bg-green-50 border border-green-200">
-                    <div class="text-xl font-extrabold text-[#15803D]">14</div>
-                    <div class="text-[11px] text-slate-600">Agent sẵn sàng</div>
-                  </div>
-                  <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                    <div class="text-xl font-extrabold text-slate-900">6</div>
-                    <div class="text-[11px] text-slate-600">Đang đàm thoại</div>
-                  </div>
-                  <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200">
-                    <div class="text-xl font-extrabold text-slate-900">96%</div>
-                    <div class="text-[11px] text-slate-600">Tỉ lệ bắt máy</div>
-                  </div>
-                </div>
-
-                <div class="space-y-2 text-xs">
-                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                    <span class="font-mono font-bold text-slate-800"><i class="fa-solid fa-headset text-[#16A34A] mr-2"></i>Ext 101 · Queue Sales</span>
-                    <span class="px-2.5 py-0.5 rounded-full bg-green-50 text-[#15803D] font-semibold text-[11px]">Sẵn sàng</span>
-                  </div>
-                  <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
-                    <span class="font-mono font-bold text-slate-800"><i class="fa-solid fa-phone-volume text-[#16A34A] mr-2"></i>Ext 102 · Đang gọi 0912...</span>
-                    <span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-semibold text-[11px]">02:05</span>
+                    <RouterLink
+                      :to="auth.isAuthenticated ? '/app/workspace' : '/login'"
+                      class="text-xs font-semibold text-[#0A0A0A] hover:underline inline-flex items-center gap-1"
+                    >
+                      <span>Mở Bàn làm việc thật</span>
+                      <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                    </RouterLink>
                   </div>
                 </div>
               </div>
@@ -299,316 +247,472 @@
         </div>
       </section>
 
-      <!-- 2. INFINITE MARQUEE TICKER (Pause on Hover) -->
-      <section class="py-6 border-y border-slate-100 bg-[#F8FAFC] overflow-hidden">
+      <!-- SECTION 02: MONOCHROME MARQUEE / ARCHITECTURE PROOF -->
+      <section class="py-7 bg-white border-b border-stone-200/80 overflow-hidden">
+        <div class="max-w-[1240px] mx-auto px-6 mb-4 text-center">
+          <span class="text-[11px] font-semibold uppercase tracking-[0.18em] text-stone-400">
+            Hạ tầng viễn thông &amp; AI chuẩn doanh nghiệp
+          </span>
+        </div>
         <div class="marquee-mask max-w-[1360px] mx-auto overflow-hidden">
-          <div class="marquee-track flex items-center gap-4 w-max">
+          <div class="marquee-track flex items-center gap-10 w-max">
             <template v-for="loop in 2" :key="loop">
               <div
-                v-for="pill in marqueeItems"
-                :key="`${loop}-${pill.text}`"
-                class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-200/80 text-xs font-semibold text-slate-700 shadow-2xs shrink-0"
+                v-for="brand in stackLogos"
+                :key="`${loop}-${brand.name}`"
+                class="inline-flex items-center gap-2.5 text-sm font-semibold text-stone-400 hover:text-[#0A0A0A] transition shrink-0"
               >
-                <i :class="pill.icon" class="text-[#16A34A]"></i>
-                <span>{{ pill.text }}</span>
+                <i :class="brand.icon" class="text-base"></i>
+                <span class="tracking-tight">{{ brand.name }}</span>
               </div>
             </template>
           </div>
         </div>
       </section>
 
-      <!-- 3. ASYMMETRIC BENTO GRID WITH CURSOR SPOTLIGHT -->
-      <section id="bento" class="py-24 px-6 bg-white">
-        <div class="max-w-[1260px] mx-auto space-y-14">
+      <!-- SECTION 03: DUAL-PLATFORM EDITORIAL SPLIT (Kallo Voice AI vs Kallo CRM Workspace) -->
+      <section id="platform" class="py-24 px-6 bg-[#FDFCFC] border-b border-stone-200/80">
+        <div class="max-w-[1240px] mx-auto space-y-14">
           <div class="scroll-reveal max-w-2xl space-y-3">
-            <span class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#16A34A]">
-              <i class="fa-solid fa-grid-2"></i>
-              <span>Hệ sinh thái tính năng</span>
-            </span>
-            <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-              Mọi công cụ tổng đài & AI được tinh chỉnh trong một kiến trúc thống nhất
+            <div class="text-xs font-semibold uppercase tracking-[0.16em] text-stone-400">Hai trụ cột trên một nền tảng</div>
+            <h2 class="text-3xl sm:text-5xl font-light tracking-[-0.03em] text-[#0A0A0A] leading-tight">
+              Tổng đài WebRTC tốc độ cao kết hợp <strong class="font-semibold">CRM chăm sóc khách hàng 360°</strong>.
             </h2>
-            <p class="text-sm text-slate-500 leading-relaxed">
-              Thiết kế tối giản, tốc độ phản hồi tức thì cho đội ngũ Sale, CSKH và Quản trị vận hành.
-            </p>
           </div>
 
-          <!-- Row 1: 7 + 5 Asymmetric Bento -->
-          <div class="grid gap-5 lg:grid-cols-12">
-            <!-- Card 1 (7 cols) -->
-            <div
-              class="scroll-reveal spotlight-card lg:col-span-7 rounded-3xl bg-[#F8FAFC] border border-slate-200/80 p-7 flex flex-col justify-between gap-6"
-              @mousemove="handleSpotlightMove"
-            >
-              <div class="space-y-2.5 max-w-lg">
-                <span class="w-11 h-11 rounded-2xl bg-white border border-slate-200 text-[#16A34A] flex items-center justify-center text-lg shadow-2xs">
-                  <i class="fa-solid fa-headset"></i>
-                </span>
-                <h3 class="text-xl font-bold text-slate-900">Bàn làm việc Agent 3 cột & Softphone WebRTC</h3>
-                <p class="text-sm text-slate-500 leading-relaxed">
-                  Nghe gọi ngay trên trình duyệt không cần cài ứng dụng. Tự động nhận diện số gọi đến để mở đúng hồ sơ khách hàng, lịch sử tương tác và ghi chú chăm sóc.
+          <div class="grid lg:grid-cols-2 border border-stone-200/90 rounded-[28px] overflow-hidden bg-white divide-y lg:divide-y-0 lg:divide-x divide-stone-200/90">
+            <!-- Pillar 1: Kallo Voice & AI -->
+            <div class="scroll-reveal spotlight-card p-8 sm:p-10 flex flex-col justify-between gap-8" @mousemove="handleSpotlightMove">
+              <div class="space-y-4">
+                <div class="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-stone-500">
+                  <span>01</span>
+                  <span class="w-4 h-px bg-stone-300"></span>
+                  <span>Kallo Voice &amp; AI</span>
+                </div>
+                <h3 class="text-2xl font-semibold tracking-tight text-[#0A0A0A]">
+                  Lõi viễn thông Asterisk PJSIP &amp; Phân tích giọng nói AI
+                </h3>
+                <p class="text-sm text-stone-500 leading-relaxed">
+                  Gọi trực tiếp trên trình duyệt qua WebSocket/WebRTC, vượt NAT/4G ổn định bằng Coturn TURN Relay, tự động ghi âm tách 2 kênh và chạy AI bóc băng tiếng Việt ngay khi kết thúc cuộc gọi.
                 </p>
               </div>
-              <div class="grid sm:grid-cols-3 gap-3">
-                <div class="rounded-2xl bg-white border border-slate-200/80 p-3.5 text-xs">
-                  <div class="font-bold text-slate-800"><i class="fa-solid fa-bolt text-[#16A34A] mr-1.5"></i>Screen Pop</div>
-                  <div class="text-slate-500 mt-1">Bật hồ sơ tức thì khi đổ chuông</div>
+
+              <div class="grid grid-cols-2 gap-3 pt-4 border-t border-stone-100 text-xs">
+                <div class="p-3.5 rounded-2xl bg-[#F5F5F4]">
+                  <div class="font-mono text-lg font-bold text-[#0A0A0A]">&lt;150ms</div>
+                  <div class="text-stone-500 mt-0.5">Độ trễ WebRTC nội mạng</div>
                 </div>
-                <div class="rounded-2xl bg-white border border-slate-200/80 p-3.5 text-xs">
-                  <div class="font-bold text-slate-800"><i class="fa-solid fa-share text-[#16A34A] mr-1.5"></i>Blind Transfer</div>
-                  <div class="text-slate-500 mt-1">Chuyển cuộc gọi mượt giữa các máy nhánh</div>
-                </div>
-                <div class="rounded-2xl bg-white border border-slate-200/80 p-3.5 text-xs">
-                  <div class="font-bold text-slate-800"><i class="fa-solid fa-shield-halved text-[#16A34A] mr-1.5"></i>Coturn Relay</div>
-                  <div class="text-slate-500 mt-1">Xuyên NAT ổn định trên cả Wi-Fi & 4G</div>
+                <div class="p-3.5 rounded-2xl bg-[#F5F5F4]">
+                  <div class="font-mono text-lg font-bold text-[#0A0A0A]">3 files</div>
+                  <div class="text-stone-500 mt-0.5">Mixed + In + Out mỗi cuộc gọi</div>
                 </div>
               </div>
             </div>
 
-            <!-- Card 2 (5 cols) -->
-            <div
-              class="scroll-reveal spotlight-card lg:col-span-5 rounded-3xl bg-[#F8FAFC] border border-slate-200/80 p-7 flex flex-col justify-between gap-6"
-              @mousemove="handleSpotlightMove"
-            >
-              <div class="space-y-2.5">
-                <span class="w-11 h-11 rounded-2xl bg-white border border-slate-200 text-[#16A34A] flex items-center justify-center text-lg shadow-2xs">
-                  <i class="fa-solid fa-microphone-lines"></i>
-                </span>
-                <h3 class="text-xl font-bold text-slate-900">Ghi âm 2 chiều tách kênh</h3>
-                <p class="text-sm text-slate-500 leading-relaxed">
-                  Tách riêng giọng Agent và Khách hàng bằng MixMonitor, phát lại tức thì với HTTP Range và đồng bộ từng giây theo transcript.
+            <!-- Pillar 2: Kallo Workspace CRM -->
+            <div class="scroll-reveal spotlight-card p-8 sm:p-10 flex flex-col justify-between gap-8" @mousemove="handleSpotlightMove">
+              <div class="space-y-4">
+                <div class="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-stone-500">
+                  <span>02</span>
+                  <span class="w-4 h-px bg-stone-300"></span>
+                  <span>Kallo Workspace CRM</span>
+                </div>
+                <h3 class="text-2xl font-semibold tracking-tight text-[#0A0A0A]">
+                  Không gian làm việc 3 cột tập trung cho Agent &amp; Quản lý
+                </h3>
+                <p class="text-sm text-stone-500 leading-relaxed">
+                  Học hỏi luồng thao tác mượt mà của OMICRM: danh bạ khách hàng, hồ sơ Screen Pop, ghi chú chăm sóc, lịch sử CDR và bàn phím Softphone nằm gọn trong một màn hình duy nhất — không cần nhảy tab.
                 </p>
               </div>
-              <div class="rounded-2xl bg-white border border-slate-200/80 p-4 space-y-2.5">
-                <div class="flex items-center justify-between text-[11px] font-semibold">
-                  <span class="text-[#16A34A]"><i class="fa-solid fa-headset mr-1"></i>Kênh Agent (out.wav)</span>
-                  <span class="font-mono text-slate-400">8kHz PCM</span>
-                </div>
-                <div class="flex items-center gap-1 h-6">
-                  <span v-for="i in 24" :key="'a' + i" class="flex-1 rounded-full bg-[#16A34A]/80" :style="{ height: `${25 + ((i * 37) % 70)}%` }"></span>
-                </div>
-                <div class="flex items-center justify-between text-[11px] font-semibold pt-1">
-                  <span class="text-slate-700"><i class="fa-solid fa-user mr-1"></i>Kênh Khách (in.wav)</span>
-                  <span class="font-mono text-slate-400">100% tự động</span>
-                </div>
-                <div class="flex items-center gap-1 h-6">
-                  <span v-for="i in 24" :key="'b' + i" class="flex-1 rounded-full bg-slate-300" :style="{ height: `${20 + ((i * 53) % 75)}%` }"></span>
-                </div>
-              </div>
-            </div>
-          </div>
 
-          <!-- Row 2: 4 + 4 + 4 Bento -->
-          <div class="grid gap-5 md:grid-cols-3">
-            <div
-              class="scroll-reveal spotlight-card rounded-3xl bg-[#F8FAFC] border border-slate-200/80 p-6 flex flex-col justify-between gap-5"
-              @mousemove="handleSpotlightMove"
-            >
-              <div class="space-y-2">
-                <span class="w-10 h-10 rounded-2xl bg-white border border-slate-200 text-[#16A34A] flex items-center justify-center">
-                  <i class="fa-solid fa-sitemap"></i>
-                </span>
-                <h3 class="text-base font-bold text-slate-900">IVR & Hàng đợi thông minh</h3>
-                <p class="text-xs text-slate-500 leading-relaxed">
-                  Phát lời chào doanh nghiệp, rẽ nhánh phím DTMF và phân bổ đều tới Agent rảnh lâu nhất (leastrecent).
-                </p>
-              </div>
-              <div class="flex items-center justify-between gap-2 rounded-2xl bg-white border border-slate-200/80 px-3.5 py-2.5 text-xs font-mono">
-                <span class="font-bold text-slate-800">1900</span>
-                <i class="fa-solid fa-arrow-right text-[10px] text-slate-300"></i>
-                <span class="px-2 py-0.5 rounded-md bg-green-50 text-[#16A34A] font-bold">Phím 1</span>
-                <i class="fa-solid fa-arrow-right text-[10px] text-slate-300"></i>
-                <span class="font-bold text-slate-800">Sales</span>
-              </div>
-            </div>
-
-            <div
-              class="scroll-reveal spotlight-card rounded-3xl bg-[#F8FAFC] border border-slate-200/80 p-6 flex flex-col justify-between gap-5"
-              @mousemove="handleSpotlightMove"
-            >
-              <div class="space-y-2">
-                <span class="w-10 h-10 rounded-2xl bg-white border border-slate-200 text-[#16A34A] flex items-center justify-center">
-                  <i class="fa-solid fa-brain"></i>
-                </span>
-                <h3 class="text-base font-bold text-slate-900">AI Voice Insights tự động</h3>
-                <p class="text-xs text-slate-500 leading-relaxed">
-                  Chuyển giọng nói tiếng Việt thành văn bản, tóm tắt ý chính, phân tích cảm xúc và chấm điểm Agent theo thang 10.
-                </p>
-              </div>
-              <div class="flex items-center justify-between rounded-2xl bg-white border border-slate-200/80 px-4 py-2.5 text-xs">
-                <span class="font-semibold text-slate-700"><i class="fa-solid fa-face-smile text-[#16A34A] mr-1.5"></i>Tích cực</span>
-                <span class="font-mono font-extrabold text-[#16A34A]">9.4 / 10</span>
-              </div>
-            </div>
-
-            <div
-              class="scroll-reveal spotlight-card rounded-3xl bg-[#F8FAFC] border border-slate-200/80 p-6 flex flex-col justify-between gap-5"
-              @mousemove="handleSpotlightMove"
-            >
-              <div class="space-y-2">
-                <span class="w-10 h-10 rounded-2xl bg-white border border-slate-200 text-[#16A34A] flex items-center justify-center">
-                  <i class="fa-solid fa-code"></i>
-                </span>
-                <h3 class="text-base font-bold text-slate-900">Mở rộng SIP Trunk & Webphone SDK</h3>
-                <p class="text-xs text-slate-500 leading-relaxed">
-                  Sẵn sàng đấu nối đầu số 1900 / 024 / 028 và nhúng Webphone vào CRM riêng chỉ bằng một thẻ script.
-                </p>
-              </div>
-              <div class="rounded-2xl bg-slate-900 text-green-300 font-mono text-[11px] px-3.5 py-2.5 truncate">
-                &lt;script src="voice-sdk.iife.js"&gt;&lt;/script&gt;
+              <div class="grid grid-cols-2 gap-3 pt-4 border-t border-stone-100 text-xs">
+                <div class="p-3.5 rounded-2xl bg-[#F5F5F4]">
+                  <div class="font-mono text-lg font-bold text-[#0A0A0A]">1 chạm</div>
+                  <div class="text-stone-500 mt-0.5">Click-to-call &amp; Screen Pop</div>
+                </div>
+                <div class="p-3.5 rounded-2xl bg-[#F5F5F4]">
+                  <div class="font-mono text-lg font-bold text-[#0A0A0A]">Realtime</div>
+                  <div class="text-stone-500 mt-0.5">Đồng bộ trạng thái QueuePause</div>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- 4. SCROLLYTELLING SECTION (Sticky Visual Stage + 4 Narrative Chapters) -->
-      <section id="story" class="py-24 px-6 bg-[#F8FAFC] border-y border-slate-100">
-        <div class="max-w-[1260px] mx-auto space-y-12">
-          <div class="scroll-reveal max-w-2xl space-y-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-[#16A34A]">Luồng vận hành khép kín</span>
-            <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-              Trải nghiệm một cuộc gọi từ đầu đến cuối trong Kallo
+      <!-- SECTION 04: ASYMMETRIC ARCHITECTURAL BENTO GRID WITH SPOTLIGHT -->
+      <section id="bento" class="py-24 px-6 bg-white border-b border-stone-200/80">
+        <div class="max-w-[1240px] mx-auto space-y-12">
+          <div class="scroll-reveal flex flex-wrap items-end justify-between gap-6">
+            <div class="max-w-xl space-y-2.5">
+              <div class="text-xs font-semibold uppercase tracking-[0.16em] text-stone-400">Năng lực cốt lõi</div>
+              <h2 class="text-3xl sm:text-4xl font-light tracking-[-0.03em] text-[#0A0A0A]">
+                Thiết kế cho <strong class="font-semibold">độ tin cậy</strong> và tốc độ phản hồi thực tế.
+              </h2>
+            </div>
+            <RouterLink
+              :to="auth.isAuthenticated ? '/app' : '/login'"
+              class="text-xs font-semibold text-[#0A0A0A] border-b border-[#0A0A0A] pb-0.5 hover:opacity-70 transition"
+            >
+              Khám phá bảng điều khiển trực tiếp
+            </RouterLink>
+          </div>
+
+          <div class="grid gap-4 lg:grid-cols-12">
+            <!-- Bento 1 (7 cols) -->
+            <div
+              class="scroll-reveal spotlight-card lg:col-span-7 rounded-3xl bg-[#F5F5F4] border border-stone-200/80 p-7 flex flex-col justify-between gap-6"
+              @mousemove="handleSpotlightMove"
+            >
+              <div class="space-y-2 max-w-md">
+                <i class="fa-solid fa-sitemap text-lg text-[#0A0A0A]"></i>
+                <h3 class="text-lg font-semibold text-[#0A0A0A]">Định tuyến IVR &amp; Hàng đợi tự động</h3>
+                <p class="text-xs text-stone-500 leading-relaxed">
+                  Thiết lập lời chào doanh nghiệp, rẽ nhánh phím DTMF linh hoạt và phân phối cuộc gọi công bằng theo chiến lược rảnh lâu nhất (leastrecent).
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 bg-white border border-stone-200/80 rounded-2xl p-4 text-xs font-mono">
+                <span class="px-3 py-1.5 rounded-xl bg-[#0A0A0A] text-white font-semibold">Hotline 1900</span>
+                <i class="fa-solid fa-arrow-right text-[10px] text-stone-300"></i>
+                <span class="px-3 py-1.5 rounded-xl bg-stone-100 text-stone-700">Phím 1 · Kinh doanh</span>
+                <i class="fa-solid fa-arrow-right text-[10px] text-stone-300"></i>
+                <span class="px-3 py-1.5 rounded-xl bg-stone-100 text-stone-700">Queue Sales (Ext 101, 102)</span>
+              </div>
+            </div>
+
+            <!-- Bento 2 (5 cols) -->
+            <div
+              class="scroll-reveal spotlight-card lg:col-span-5 rounded-3xl bg-[#F5F5F4] border border-stone-200/80 p-7 flex flex-col justify-between gap-6"
+              @mousemove="handleSpotlightMove"
+            >
+              <div class="space-y-2">
+                <i class="fa-solid fa-bolt text-lg text-[#0A0A0A]"></i>
+                <h3 class="text-lg font-semibold text-[#0A0A0A]">Cấp phát máy nhánh nóng</h3>
+                <p class="text-xs text-stone-500 leading-relaxed">
+                  Tạo máy nhánh mới ngay trên giao diện quản trị — tự động sinh cấu hình PJSIP và nạp nóng Asterisk mà không làm rớt cuộc gọi đang diễn ra.
+                </p>
+              </div>
+              <div class="bg-white border border-stone-200/80 rounded-2xl px-4 py-3 flex items-center justify-between text-xs font-mono">
+                <span class="text-stone-600">POST /api/v1/extensions</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-semibold">201 Created</span>
+              </div>
+            </div>
+
+            <!-- Bento 3 (4 cols) -->
+            <div
+              class="scroll-reveal spotlight-card lg:col-span-4 rounded-3xl bg-[#F5F5F4] border border-stone-200/80 p-6 flex flex-col justify-between gap-5"
+              @mousemove="handleSpotlightMove"
+            >
+              <div class="space-y-2">
+                <i class="fa-solid fa-brain text-lg text-[#0A0A0A]"></i>
+                <h3 class="text-base font-semibold text-[#0A0A0A]">AI Voice Insights tiếng Việt</h3>
+                <p class="text-xs text-stone-500 leading-relaxed">
+                  Bóc băng có mốc thời gian, tóm tắt ý chính, phân tích cảm xúc và chấm điểm Agent tự động.
+                </p>
+              </div>
+              <div class="bg-white border border-stone-200/80 rounded-2xl p-3.5 flex items-center justify-between text-xs">
+                <span class="text-stone-500">Điểm trung bình tuần</span>
+                <span class="font-mono font-bold text-[#0A0A0A]">9.3 / 10</span>
+              </div>
+            </div>
+
+            <!-- Bento 4 (4 cols) -->
+            <div
+              class="scroll-reveal spotlight-card lg:col-span-4 rounded-3xl bg-[#F5F5F4] border border-stone-200/80 p-6 flex flex-col justify-between gap-5"
+              @mousemove="handleSpotlightMove"
+            >
+              <div class="space-y-2">
+                <i class="fa-solid fa-tower-broadcast text-lg text-[#0A0A0A]"></i>
+                <h3 class="text-base font-semibold text-[#0A0A0A]">Giám sát Realtime WebSocket</h3>
+                <p class="text-xs text-stone-500 leading-relaxed">
+                  Theo dõi toàn bộ kênh gọi đang đổ chuông, đang đàm thoại và trạng thái trực tuyến của từng Agent.
+                </p>
+              </div>
+              <div class="bg-white border border-stone-200/80 rounded-2xl p-3.5 flex items-center justify-between text-xs">
+                <span class="inline-flex items-center gap-2 text-stone-700 font-medium">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500"></span>WebSocket Hub
+                </span>
+                <span class="font-mono text-stone-400">Redis TTL</span>
+              </div>
+            </div>
+
+            <!-- Bento 5 (4 cols) -->
+            <div
+              class="scroll-reveal spotlight-card lg:col-span-4 rounded-3xl bg-[#F5F5F4] border border-stone-200/80 p-6 flex flex-col justify-between gap-5"
+              @mousemove="handleSpotlightMove"
+            >
+              <div class="space-y-2">
+                <i class="fa-solid fa-code text-lg text-[#0A0A0A]"></i>
+                <h3 class="text-base font-semibold text-[#0A0A0A]">Nhúng Webphone SDK độc lập</h3>
+                <p class="text-xs text-stone-500 leading-relaxed">
+                  Đóng gói 1 file IIFE bọc Shadow DOM — dễ dàng nhúng vào CRM/ERP sẵn có của doanh nghiệp.
+                </p>
+              </div>
+              <div class="bg-[#0A0A0A] text-stone-200 rounded-2xl px-3.5 py-3 font-mono text-[11px] truncate">
+                &lt;voice-widget server="wss://..." /&gt;
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 04.5: LIVE WEBPHONE SDK EMBED (widget thật, nhúng bằng 1 thẻ) -->
+      <section id="sdk" class="py-24 px-6 bg-[#FDFCFC] border-b border-stone-200/80">
+        <div class="max-w-[1240px] mx-auto grid gap-12 lg:grid-cols-12 items-start">
+          <!-- Left: Giải thích + mã nhúng -->
+          <div class="lg:col-span-5 space-y-7">
+            <div class="scroll-reveal space-y-3">
+              <div class="text-xs font-semibold uppercase tracking-[0.16em] text-stone-400">Webphone SDK</div>
+              <h2 class="text-3xl sm:text-4xl font-light tracking-[-0.03em] text-[#0A0A0A] leading-tight">
+                Nhúng tổng đài vào <strong class="font-semibold">bất kỳ website nào</strong> chỉ với một thẻ script.
+              </h2>
+              <p class="text-sm text-stone-500 leading-relaxed">
+                Widget bên cạnh là <strong class="text-[#0A0A0A]">SDK thật đang chạy</strong> ngay trên trang này — bọc trong Shadow DOM nên hoàn toàn tách biệt với giao diện website của bạn, xác thực an toàn bằng phiên token thay vì lộ mật khẩu máy nhánh.
+              </p>
+            </div>
+
+            <!-- Code tabs -->
+            <div class="scroll-reveal rounded-3xl bg-[#0A0A0A] text-stone-200 overflow-hidden border border-stone-800">
+              <div class="flex items-center justify-between px-4 py-2.5 border-b border-white/10">
+                <div class="flex items-center gap-1">
+                  <button
+                    v-for="t in sdkCodeTabs"
+                    :key="t.id"
+                    type="button"
+                    @click="sdkCodeTab = t.id"
+                    class="px-3 py-1 rounded-full text-[11px] font-semibold transition"
+                    :class="sdkCodeTab === t.id ? 'bg-white text-[#0A0A0A]' : 'text-stone-400 hover:text-white'"
+                  >
+                    {{ t.label }}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  @click="copySdkCode"
+                  class="text-[11px] font-semibold text-stone-400 hover:text-white inline-flex items-center gap-1.5 transition"
+                >
+                  <i :class="sdkCopied ? 'fa-solid fa-check' : 'fa-regular fa-copy'"></i>
+                  <span>{{ sdkCopied ? 'Đã chép' : 'Sao chép' }}</span>
+                </button>
+              </div>
+              <pre class="px-5 py-4 text-[12px] leading-relaxed font-mono overflow-x-auto"><code>{{ currentSdkCode }}</code></pre>
+            </div>
+
+            <ul class="scroll-reveal space-y-3 text-sm">
+              <li v-for="s in sdkSteps" :key="s.title" class="flex items-start gap-3">
+                <span class="w-8 h-8 rounded-xl bg-[#F5F5F4] border border-stone-200 text-[#0A0A0A] flex items-center justify-center text-xs shrink-0">
+                  <i :class="s.icon"></i>
+                </span>
+                <div>
+                  <div class="font-semibold text-[#0A0A0A]">{{ s.title }}</div>
+                  <div class="text-xs text-stone-500 mt-0.5">{{ s.desc }}</div>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Right: Khung trình duyệt giả lập website khách hàng + widget SDK thật -->
+          <div class="lg:col-span-7">
+            <div class="scroll-reveal rounded-[28px] bg-white border border-stone-200/90 shadow-[0_24px_70px_rgba(10,10,10,0.08)] overflow-hidden">
+              <div class="flex items-center gap-3 px-4 py-3 border-b border-stone-100 bg-[#FAFAF9]">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-stone-300"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-stone-300"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-stone-300"></span>
+                </div>
+                <div class="flex-1 flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-stone-200 text-[11px] font-mono text-stone-500">
+                  <i class="fa-solid fa-lock text-[10px]"></i>
+                  <span>crm.doanhnghiep.vn/khach-hang</span>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold" :class="sdkRegistered ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500'">
+                  <span class="w-1.5 h-1.5 rounded-full" :class="sdkRegistered ? 'bg-emerald-500' : 'bg-stone-400'"></span>
+                  {{ sdkRegistered ? 'SDK online' : 'SDK sẵn sàng' }}
+                </span>
+              </div>
+
+              <div class="grid md:grid-cols-12">
+                <!-- Website khách hàng giả lập -->
+                <div class="md:col-span-6 p-5 space-y-3 border-b md:border-b-0 md:border-r border-stone-100">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-400">CRM của doanh nghiệp</div>
+                  <div
+                    v-for="r in sdkDemoRows"
+                    :key="r.phone"
+                    class="p-3 rounded-2xl bg-[#FAFAF9] border border-stone-200/70 flex items-center justify-between gap-2"
+                  >
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-[#0A0A0A] truncate">{{ r.name }}</div>
+                      <div class="text-[11px] font-mono text-stone-500">{{ r.phone }}</div>
+                    </div>
+                    <button
+                      type="button"
+                      @click="sdkQuickCall(r.phone)"
+                      class="px-3 py-1.5 rounded-full bg-[#0A0A0A] hover:bg-stone-800 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition shrink-0"
+                    >
+                      <i class="fa-solid fa-phone text-[10px]"></i>
+                      <span>Gọi</span>
+                    </button>
+                  </div>
+
+                  <!-- Nhật ký sự kiện SDK thật -->
+                  <div class="rounded-2xl bg-[#0A0A0A] text-stone-300 p-3 font-mono text-[10.5px] leading-relaxed h-32 overflow-auto">
+                    <div class="text-stone-500 mb-1">Nhật ký sự kiện &lt;voice-widget&gt;</div>
+                    <div v-for="(ev, i) in sdkEvents" :key="i">
+                      <span class="text-stone-500">{{ ev.at }}</span>
+                      <span class="text-emerald-400"> {{ ev.name }}</span>
+                      <span class="text-stone-400"> {{ ev.detail }}</span>
+                    </div>
+                    <div v-if="!sdkEvents.length" class="text-stone-500">Chưa có sự kiện — hãy kết nối máy nhánh.</div>
+                  </div>
+                </div>
+
+                <!-- Widget SDK thật -->
+                <div class="md:col-span-6 p-5 bg-[#FAFAF9] flex items-center justify-center">
+                  <voice-widget
+                    ref="sdkWidgetEl"
+                    inline
+                    :server="sdkServer"
+                  ></voice-widget>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 05: DARK EDITORIAL SCROLLYTELLING STUDIO (ElevenLabs Signature Dark Contrast Band) -->
+      <section id="studio" class="py-24 px-6 bg-[#0A0A0A] text-white">
+        <div class="max-w-[1240px] mx-auto space-y-14">
+          <div class="scroll-reveal max-w-2xl space-y-3">
+            <div class="text-xs font-mono uppercase tracking-[0.18em] text-stone-400">Luồng vận hành chuẩn xác</div>
+            <h2 class="text-3xl sm:text-5xl font-light tracking-[-0.03em] leading-tight">
+              Từ giây đầu tiên đổ chuông đến <strong class="font-semibold text-white">báo cáo AI hoàn chỉnh</strong>.
             </h2>
           </div>
 
           <div class="grid gap-10 lg:grid-cols-12 items-start">
             <!-- Left Scrolling Chapters -->
-            <div class="lg:col-span-5 space-y-4">
+            <div class="lg:col-span-5 space-y-3">
               <div
                 v-for="(ch, idx) in chapters"
                 :key="ch.id"
                 :ref="(el) => setChapterRef(el, idx)"
                 @click="activeChapter = idx"
-                class="cursor-pointer rounded-3xl p-6 border transition-all duration-300"
+                class="cursor-pointer rounded-2xl p-6 border transition-all duration-300"
                 :class="
                   activeChapter === idx
-                    ? 'bg-white border-[#16A34A] shadow-[0_12px_32px_rgba(22,163,74,0.10)]'
-                    : 'bg-white/60 border-slate-200/70 hover:border-slate-300 opacity-75 hover:opacity-100'
+                    ? 'bg-white/[0.07] border-white/30 text-white'
+                    : 'bg-transparent border-white/10 text-stone-400 hover:border-white/20 hover:text-stone-200'
                 "
               >
-                <div class="flex items-center justify-between mb-3">
-                  <span
-                    class="px-2.5 py-1 rounded-full font-mono text-xs font-extrabold"
-                    :class="activeChapter === idx ? 'bg-[#16A34A] text-white' : 'bg-slate-100 text-slate-500'"
-                  >
-                    0{{ idx + 1 }}
-                  </span>
-                  <i :class="[ch.icon, activeChapter === idx ? 'text-[#16A34A]' : 'text-slate-400']"></i>
+                <div class="flex items-center justify-between mb-2.5 text-xs font-mono">
+                  <span :class="activeChapter === idx ? 'text-white font-bold' : 'text-stone-500'">0{{ idx + 1 }}</span>
+                  <span class="text-stone-500">{{ ch.tag }}</span>
                 </div>
-                <h3 class="text-base font-bold text-slate-900">{{ ch.title }}</h3>
-                <p class="text-xs text-slate-500 leading-relaxed mt-1.5">{{ ch.desc }}</p>
+                <h3 class="text-base font-semibold" :class="activeChapter === idx ? 'text-white' : 'text-stone-300'">
+                  {{ ch.title }}
+                </h3>
+                <p class="text-xs leading-relaxed mt-1.5 text-stone-400">{{ ch.desc }}</p>
               </div>
             </div>
 
             <!-- Right Sticky Visual Stage -->
             <div class="lg:col-span-7 lg:sticky lg:top-28">
-              <div class="rounded-3xl bg-white border border-slate-200/90 shadow-[0_20px_50px_rgba(15,23,42,0.08)] p-7 min-h-[380px] flex flex-col justify-between">
-                <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+              <div class="rounded-3xl bg-[#141413] border border-white/15 p-7 min-h-[380px] flex flex-col justify-between relative overflow-hidden">
+                <div class="dark-studio-glow pointer-events-none"></div>
+
+                <div class="relative flex items-center justify-between pb-4 border-b border-white/10">
                   <div class="flex items-center gap-3">
-                    <span class="w-10 h-10 rounded-2xl bg-green-50 text-[#16A34A] flex items-center justify-center">
+                    <span class="w-9 h-9 rounded-xl bg-white/10 text-white flex items-center justify-center text-sm">
                       <i :class="chapters[activeChapter].icon"></i>
                     </span>
                     <div>
-                      <div class="text-xs font-bold uppercase text-[#16A34A]">Bước 0{{ activeChapter + 1 }} / 04</div>
-                      <div class="text-base font-bold text-slate-900">{{ chapters[activeChapter].title }}</div>
+                      <div class="text-[11px] font-mono text-stone-400">STEP 0{{ activeChapter + 1 }} / 04</div>
+                      <div class="text-sm font-semibold text-white">{{ chapters[activeChapter].title }}</div>
                     </div>
                   </div>
-                  <span class="font-mono text-xs text-slate-400">{{ chapters[activeChapter].tag }}</span>
+                  <span class="px-2.5 py-1 rounded-full bg-white/10 font-mono text-[11px] text-stone-300">
+                    {{ chapters[activeChapter].tag }}
+                  </span>
                 </div>
 
-                <!-- Dynamic Stage Content -->
-                <div class="py-6">
-                  <div v-if="activeChapter === 0" class="space-y-4">
-                    <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/80 flex items-center justify-between">
-                      <div class="flex items-center gap-3">
-                        <span class="w-9 h-9 rounded-full bg-[#16A34A] text-white flex items-center justify-center text-sm"><i class="fa-solid fa-phone-arrow-down-left"></i></span>
-                        <div>
-                          <div class="text-sm font-bold text-slate-900">Khách gọi vào tổng đài 1900</div>
-                          <div class="text-xs text-slate-500">Phát lời chào custom/ivr-greeting.wav</div>
-                        </div>
-                      </div>
-                      <span class="text-xs font-mono font-bold text-[#16A34A]">DTMF: 1</span>
+                <div class="relative py-7">
+                  <div v-if="activeChapter === 0" class="space-y-3">
+                    <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center justify-between text-xs">
+                      <span class="font-medium text-white"><i class="fa-solid fa-phone-volume mr-2 text-stone-300"></i>Inbound SIP / WebRTC → 1900</span>
+                      <span class="font-mono text-emerald-400">DTMF: 1</span>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
-                      <div class="p-4 rounded-2xl bg-green-50 border border-[#16A34A] text-xs">
-                        <div class="font-bold text-[#15803D]">Phím 1 · Phòng Kinh doanh</div>
-                        <div class="text-slate-600 mt-1">Đổ chuông Agent rảnh lâu nhất (Queue Sales)</div>
+                    <div class="grid grid-cols-2 gap-3 text-xs">
+                      <div class="p-4 rounded-2xl bg-white text-[#0A0A0A]">
+                        <div class="font-bold">Phím 1 · Sales Queue</div>
+                        <div class="text-stone-500 mt-1">Điều phối Agent rảnh lâu nhất</div>
                       </div>
-                      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs">
-                        <div class="font-bold text-slate-800">Phím 2 · Hỗ trợ kỹ thuật</div>
-                        <div class="text-slate-500 mt-1">Chuyển nhánh Queue Support</div>
+                      <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 text-stone-300">
+                        <div class="font-semibold">Phím 2 · Support Queue</div>
+                        <div class="text-stone-500 mt-1">Chuyển nhánh kỹ thuật</div>
                       </div>
                     </div>
                   </div>
 
-                  <div v-else-if="activeChapter === 1" class="space-y-4">
-                    <div class="p-5 rounded-2xl bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white flex items-center justify-between">
+                  <div v-else-if="activeChapter === 1" class="space-y-3">
+                    <div class="p-5 rounded-2xl bg-white text-[#0A0A0A] flex items-center justify-between">
                       <div>
-                        <div class="text-xs text-green-100">Screen Pop tự động khớp số</div>
-                        <div class="text-lg font-extrabold mt-0.5">Trần Thu Hà · Nha khoa An Tâm</div>
-                        <div class="text-xs text-green-100 mt-1">Hạng Thân thiết · 4 cuộc gọi trước đó</div>
+                        <div class="text-[11px] font-semibold uppercase text-stone-400">Screen Pop khớp hồ sơ</div>
+                        <div class="text-lg font-bold mt-0.5">Nguyễn Minh Quân · TechViet</div>
+                        <div class="text-xs text-stone-500 mt-0.5">VIP · 6 cuộc gọi trước · Đã gửi báo giá</div>
                       </div>
-                      <span class="px-3.5 py-2 rounded-full bg-white text-[#15803D] text-xs font-bold">
-                        <i class="fa-solid fa-phone mr-1.5"></i>Đang nghe
-                      </span>
+                      <span class="px-3.5 py-1.5 rounded-full bg-[#0A0A0A] text-white text-xs font-semibold">Đang kết nối</span>
                     </div>
-                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs text-slate-600">
-                      Agent xem lịch sử chăm sóc, nhập ghi chú trực tiếp hoặc chuyển máy sang chuyên viên khác mà không làm gián đoạn khách hàng.
+                    <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-stone-300">
+                      Agent ghi chú chăm sóc trực tiếp, tắt mic, giữ máy hoặc chuyển tiếp (Blind Transfer) ngay trên bàn làm việc.
                     </div>
                   </div>
 
-                  <div v-else-if="activeChapter === 2" class="space-y-4">
-                    <div class="grid grid-cols-3 gap-3 text-center">
-                      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                        <i class="fa-solid fa-file-audio text-[#16A34A] text-lg mb-2"></i>
-                        <div class="font-mono text-xs font-bold text-slate-800">mixed.wav</div>
-                        <div class="text-[11px] text-slate-500 mt-0.5">Nghe lại trên web</div>
+                  <div v-else-if="activeChapter === 2" class="space-y-3">
+                    <div class="grid grid-cols-3 gap-3 text-center text-xs">
+                      <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
+                        <div class="font-mono font-bold text-white">mixed.wav</div>
+                        <div class="text-stone-400 mt-1">Phát HTTP Range</div>
                       </div>
-                      <div class="p-4 rounded-2xl bg-green-50 border border-green-200">
-                        <i class="fa-solid fa-user text-[#16A34A] text-lg mb-2"></i>
-                        <div class="font-mono text-xs font-bold text-[#15803D]">in.wav</div>
-                        <div class="text-[11px] text-slate-600 mt-0.5">Kênh Khách hàng</div>
+                      <div class="p-4 rounded-2xl bg-white/[0.08] border border-white/20">
+                        <div class="font-mono font-bold text-white">in.wav</div>
+                        <div class="text-stone-300 mt-1">Kênh Khách</div>
                       </div>
-                      <div class="p-4 rounded-2xl bg-green-50 border border-green-200">
-                        <i class="fa-solid fa-headset text-[#16A34A] text-lg mb-2"></i>
-                        <div class="font-mono text-xs font-bold text-[#15803D]">out.wav</div>
-                        <div class="text-[11px] text-slate-600 mt-0.5">Kênh Agent</div>
+                      <div class="p-4 rounded-2xl bg-white/[0.08] border border-white/20">
+                        <div class="font-mono font-bold text-white">out.wav</div>
+                        <div class="text-stone-300 mt-1">Kênh Agent</div>
                       </div>
                     </div>
-                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between">
-                      <span><i class="fa-solid fa-database text-[#16A34A] mr-2"></i>Lưu CDR chống trùng theo linked_id vào PostgreSQL</span>
-                      <span class="font-mono font-bold text-[#16A34A]">OK</span>
+                    <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-stone-300 flex items-center justify-between">
+                      <span>Lưu CDR chống trùng theo linked_id vào PostgreSQL</span>
+                      <span class="font-mono text-emerald-400">COMMITTED</span>
                     </div>
                   </div>
 
-                  <div v-else class="space-y-4">
+                  <div v-else class="space-y-3">
                     <div class="grid grid-cols-2 gap-3">
-                      <div class="p-4 rounded-2xl bg-green-50 border border-green-200">
-                        <div class="text-xs text-slate-600">Chấm điểm AI QA</div>
-                        <div class="text-3xl font-extrabold text-[#16A34A] mt-1">9.5 / 10</div>
+                      <div class="p-4 rounded-2xl bg-white text-[#0A0A0A]">
+                        <div class="text-xs text-stone-500">Điểm chất lượng AI</div>
+                        <div class="text-3xl font-bold font-mono mt-1">9.5 / 10</div>
                       </div>
-                      <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                        <div class="text-xs text-slate-500">Trạng thái cảm xúc</div>
-                        <div class="text-base font-bold text-slate-900 mt-2">
-                          <i class="fa-solid fa-face-smile text-[#16A34A] mr-1.5"></i>Hài lòng
-                        </div>
+                      <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10">
+                        <div class="text-xs text-stone-400">Cảm xúc khách hàng</div>
+                        <div class="text-base font-semibold text-white mt-2">Tích cực · Hài lòng</div>
                       </div>
                     </div>
-                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
-                      <strong class="text-slate-900">Tóm tắt AI:</strong> Khách hàng xác nhận nâng cấp gói Call Center AI và hài lòng với tốc độ hỗ trợ. Đề xuất gửi hợp đồng điện tử trong ngày.
+                    <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 text-xs text-stone-300 leading-relaxed">
+                      <strong class="text-white">AI Summary:</strong> Khách xác nhận triển khai gói 20 máy nhánh và đánh giá cao thái độ tư vấn rõ ràng của nhân viên.
                     </div>
                   </div>
                 </div>
 
-                <div class="flex items-center justify-between pt-4 border-t border-slate-100 text-xs text-slate-400">
-                  <span>Đồng bộ thời gian thực qua WebSocket</span>
+                <div class="relative flex items-center justify-between pt-4 border-t border-white/10 text-xs text-stone-500">
+                  <span>Sự kiện đẩy tức thì qua WebSocket Hub</span>
                   <div class="flex gap-1.5">
                     <span
                       v-for="(_, i) in chapters"
                       :key="i"
-                      class="h-1.5 rounded-full transition-all"
-                      :class="activeChapter === i ? 'w-6 bg-[#16A34A]' : 'w-2 bg-slate-200'"
+                      class="h-1 rounded-full transition-all"
+                      :class="activeChapter === i ? 'w-6 bg-white' : 'w-2 bg-white/20'"
                     ></span>
                   </div>
                 </div>
@@ -618,81 +722,106 @@
         </div>
       </section>
 
-      <!-- 5. PRICING / EXPANSION SECTION (OMICall-inspired SaaS Tiers) -->
-      <section id="pricing" class="py-24 px-6 bg-white">
-        <div class="max-w-[1260px] mx-auto space-y-12">
+      <!-- SECTION 06: USE-CASE & INDUSTRY GALLERY (OMICRM + ElevenLabs Proof Cards) -->
+      <section id="cases" class="py-24 px-6 bg-[#FDFCFC] border-b border-stone-200/80">
+        <div class="max-w-[1240px] mx-auto space-y-12">
+          <div class="scroll-reveal max-w-2xl space-y-2.5">
+            <div class="text-xs font-semibold uppercase tracking-[0.16em] text-stone-400">Ứng dụng thực tế</div>
+            <h2 class="text-3xl sm:text-4xl font-light tracking-[-0.03em] text-[#0A0A0A]">
+              Tối ưu cho từng <strong class="font-semibold">mô hình doanh nghiệp</strong>.
+            </h2>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div
+              v-for="u in useCases"
+              :key="u.title"
+              class="scroll-reveal spotlight-card rounded-3xl bg-white border border-stone-200/90 p-6 flex flex-col justify-between gap-6 hover:border-stone-400 transition"
+              @mousemove="handleSpotlightMove"
+            >
+              <div class="space-y-3">
+                <span class="w-10 h-10 rounded-2xl bg-[#F5F5F4] text-[#0A0A0A] flex items-center justify-center text-base">
+                  <i :class="u.icon"></i>
+                </span>
+                <h3 class="text-base font-semibold text-[#0A0A0A]">{{ u.title }}</h3>
+                <p class="text-xs text-stone-500 leading-relaxed">{{ u.desc }}</p>
+              </div>
+              <div class="pt-4 border-t border-stone-100">
+                <div class="font-mono text-2xl font-bold text-[#0A0A0A]">{{ u.metric }}</div>
+                <div class="text-[11px] text-stone-500 mt-0.5">{{ u.metricLabel }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 07: CLEAN MONOCHROME PRICING -->
+      <section id="pricing" class="py-24 px-6 bg-white border-b border-stone-200/80">
+        <div class="max-w-[1240px] mx-auto space-y-12">
           <div class="scroll-reveal flex flex-wrap items-end justify-between gap-6">
             <div class="max-w-xl space-y-2">
-              <span class="text-xs font-bold uppercase tracking-wider text-[#16A34A]">Bảng giá & Mở rộng</span>
-              <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-                Minh bạch theo quy mô đội ngũ tổng đài
+              <div class="text-xs font-semibold uppercase tracking-[0.16em] text-stone-400">Gói triển khai</div>
+              <h2 class="text-3xl sm:text-4xl font-light tracking-[-0.03em] text-[#0A0A0A]">
+                Linh hoạt theo <strong class="font-semibold">quy mô đội ngũ</strong>.
               </h2>
-              <p class="text-sm text-slate-500">
-                Bắt đầu ngay với hạ tầng nội bộ hoặc mở rộng lên gói doanh nghiệp tích hợp AI và đầu số SIP Trunk.
-              </p>
             </div>
 
-            <!-- Billing Toggle -->
-            <div class="inline-flex items-center bg-slate-100 rounded-full p-1 text-xs font-semibold">
+            <div class="inline-flex items-center bg-[#F5F5F4] rounded-full p-1 text-xs font-semibold border border-stone-200/80">
               <button
                 type="button"
                 @click="billing = 'month'"
-                class="px-4 py-2 rounded-full transition"
-                :class="billing === 'month' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500'"
+                class="px-4 py-1.5 rounded-full transition"
+                :class="billing === 'month' ? 'bg-white text-[#0A0A0A] shadow-2xs' : 'text-stone-500'"
               >
                 Theo tháng
               </button>
               <button
                 type="button"
                 @click="billing = 'year'"
-                class="px-4 py-2 rounded-full transition inline-flex items-center gap-1.5"
-                :class="billing === 'year' ? 'bg-[#16A34A] text-white shadow-xs' : 'text-slate-500'"
+                class="px-4 py-1.5 rounded-full transition inline-flex items-center gap-1.5"
+                :class="billing === 'year' ? 'bg-[#0A0A0A] text-white shadow-2xs' : 'text-stone-500'"
               >
                 <span>Theo năm</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px]" :class="billing === 'year' ? 'bg-white/20 text-white' : 'bg-green-100 text-[#15803D]'">-20%</span>
+                <span class="text-[10px] opacity-80">-20%</span>
               </button>
             </div>
           </div>
 
-          <div class="grid gap-6 lg:grid-cols-3 items-stretch">
+          <div class="grid gap-5 lg:grid-cols-3 items-stretch">
             <div
               v-for="plan in plans"
               :key="plan.name"
-              class="scroll-reveal spotlight-card rounded-3xl p-7 flex flex-col justify-between gap-6 border transition"
+              class="scroll-reveal rounded-3xl p-7 flex flex-col justify-between gap-7 border transition"
               :class="
                 plan.featured
-                  ? 'bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white border-[#16A34A] shadow-[0_18px_42px_rgba(22,163,74,0.22)]'
-                  : 'bg-[#F8FAFC] border-slate-200/80 text-slate-900'
+                  ? 'bg-[#0A0A0A] text-white border-[#0A0A0A] shadow-[0_20px_50px_rgba(10,10,10,0.16)]'
+                  : 'bg-[#FAFAF9] text-[#0A0A0A] border-stone-200/90'
               "
-              @mousemove="handleSpotlightMove"
             >
               <div class="space-y-4">
                 <div class="flex items-center justify-between">
-                  <span class="text-sm font-bold">{{ plan.name }}</span>
-                  <span
-                    v-if="plan.featured"
-                    class="px-3 py-1 rounded-full bg-white/20 text-[11px] font-bold"
-                  >
-                    Khuyên dùng
+                  <span class="text-sm font-semibold">{{ plan.name }}</span>
+                  <span v-if="plan.featured" class="px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-semibold">
+                    Phổ biến nhất
                   </span>
                 </div>
 
                 <div>
-                  <div class="text-3xl font-extrabold tracking-tight">
+                  <div class="text-3xl font-bold tracking-tight font-mono">
                     {{ billing === 'year' ? plan.yearPrice : plan.monthPrice }}
                   </div>
-                  <div class="text-xs mt-1" :class="plan.featured ? 'text-green-100' : 'text-slate-500'">
+                  <div class="text-xs mt-1" :class="plan.featured ? 'text-stone-400' : 'text-stone-500'">
                     {{ plan.unit }}
                   </div>
                 </div>
 
-                <p class="text-xs leading-relaxed" :class="plan.featured ? 'text-green-50' : 'text-slate-600'">
+                <p class="text-xs leading-relaxed" :class="plan.featured ? 'text-stone-300' : 'text-stone-500'">
                   {{ plan.desc }}
                 </p>
 
-                <ul class="space-y-2.5 pt-3 border-t text-xs" :class="plan.featured ? 'border-white/15' : 'border-slate-200/80'">
+                <ul class="space-y-2.5 pt-4 border-t text-xs" :class="plan.featured ? 'border-white/10 text-stone-200' : 'border-stone-200 text-stone-600'">
                   <li v-for="feat in plan.features" :key="feat" class="flex items-center gap-2.5">
-                    <i class="fa-solid fa-circle-check" :class="plan.featured ? 'text-green-200' : 'text-[#16A34A]'"></i>
+                    <i class="fa-solid fa-check text-[11px]" :class="plan.featured ? 'text-white' : 'text-[#0A0A0A]'"></i>
                     <span>{{ feat }}</span>
                   </li>
                 </ul>
@@ -700,11 +829,11 @@
 
               <RouterLink
                 to="/login"
-                class="w-full py-3 px-5 rounded-full text-center text-sm font-bold transition"
+                class="w-full py-3 px-5 rounded-full text-center text-xs font-semibold transition"
                 :class="
                   plan.featured
-                    ? 'shimmer-btn bg-white text-[#15803D] hover:bg-green-50'
-                    : 'bg-[#16A34A] text-white hover:bg-[#15803D]'
+                    ? 'bg-white text-[#0A0A0A] hover:bg-stone-100'
+                    : 'bg-[#0A0A0A] text-white hover:bg-stone-800'
                 "
               >
                 {{ plan.cta }}
@@ -714,95 +843,85 @@
         </div>
       </section>
 
-      <!-- 6. FINAL CTA BANNER -->
-      <section class="py-16 px-6 bg-white">
-        <div class="scroll-reveal max-w-[1260px] mx-auto rounded-3xl bg-slate-900 text-white p-10 sm:p-14 relative overflow-hidden">
-          <div class="cta-dots pointer-events-none absolute inset-0 opacity-20"></div>
-          <div class="relative flex flex-wrap items-center justify-between gap-8">
-            <div class="max-w-xl space-y-3">
-              <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-green-300 text-xs font-semibold">
-                <i class="fa-solid fa-rocket"></i>
-                <span>Sẵn sàng vận hành ngay hôm nay</span>
-              </span>
-              <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight">
-                Đưa đội ngũ CSKH & Telesales của bạn lên nền tảng Kallo
-              </h2>
-              <p class="text-sm text-slate-300 leading-relaxed">
-                Đăng nhập vào bảng điều khiển để cấp phát máy nhánh, thiết lập hàng đợi và trải nghiệm gọi WebRTC kèm phân tích AI trực tiếp.
-              </p>
-            </div>
-
+      <!-- SECTION 08: HIGH-WHITESPACE CLOSING CTA -->
+      <section class="relative overflow-hidden py-24 px-6 bg-[#FDFCFC]">
+        <div class="studio-orb orb-footer pointer-events-none"></div>
+        <div class="scroll-reveal relative max-w-3xl mx-auto text-center space-y-6">
+          <h2 class="text-3xl sm:text-5xl font-light tracking-[-0.03em] text-[#0A0A0A] leading-tight">
+            Sẵn sàng nâng cấp <strong class="font-semibold">trung tâm chăm sóc khách hàng</strong> của bạn?
+          </h2>
+          <p class="text-sm sm:text-base text-stone-500 max-w-xl mx-auto">
+            Đăng nhập vào Kallo để trải nghiệm Bàn làm việc 3 cột, nghe gọi WebRTC trực tiếp và hệ thống AI đánh giá chất lượng cuộc gọi.
+          </p>
+          <div class="flex flex-wrap justify-center gap-3 pt-2">
             <RouterLink
               :to="auth.isAuthenticated ? '/app' : '/login'"
-              class="magnetic-btn shimmer-btn inline-flex items-center gap-2.5 px-7 py-3.5 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white text-sm font-bold shadow-lg transition shrink-0"
-              @mousemove="(e) => handleMagneticMove(e, 0.18)"
+              class="magnetic-btn shimmer-dark inline-flex items-center gap-2.5 px-8 py-3.5 rounded-full bg-[#0A0A0A] hover:bg-stone-800 text-white text-sm font-semibold transition"
+              @mousemove="(e) => handleMagneticMove(e, 0.16)"
               @mouseleave="handleMagneticLeave"
             >
-              <span>{{ auth.isAuthenticated ? 'Vào hệ thống Kallo' : 'Đăng nhập hệ thống' }}</span>
-              <i class="fa-solid fa-arrow-right"></i>
+              <span>{{ auth.isAuthenticated ? 'Mở bảng điều khiển' : 'Đăng nhập ngay' }}</span>
+              <i class="fa-solid fa-arrow-right text-xs"></i>
             </RouterLink>
           </div>
         </div>
       </section>
     </main>
 
-    <!-- FOOTER: Structured 4-Column SaaS Footer -->
-    <footer id="footer" class="bg-[#F8FAFC] border-t border-slate-200/80 pt-14 pb-8 px-6">
-      <div class="max-w-[1260px] mx-auto space-y-10">
-        <div class="grid gap-10 md:grid-cols-12">
+    <!-- FOOTER: Crisp Multi-Column Editorial Sitemap -->
+    <footer class="bg-white border-t border-stone-200/80 pt-14 pb-8 px-6">
+      <div class="max-w-[1240px] mx-auto space-y-10">
+        <div class="grid gap-10 md:grid-cols-12 text-xs">
           <div class="md:col-span-4 space-y-4">
-            <div class="flex items-center gap-3">
-              <span class="w-9 h-9 rounded-2xl bg-[#16A34A] text-white flex items-center justify-center">
-                <i class="fa-solid fa-headset"></i>
+            <div class="flex items-center gap-2.5">
+              <span class="w-8 h-8 rounded-xl bg-[#0A0A0A] text-white flex items-center justify-center text-sm">
+                <i class="fa-solid fa-wave-square"></i>
               </span>
-              <div>
-                <div class="text-base font-extrabold text-slate-900">Kallo PBX</div>
-                <div class="text-[11px] text-slate-500">AI Cloud Contact Center</div>
-              </div>
+              <span class="text-base font-bold text-[#0A0A0A]">Kallo</span>
             </div>
-            <p class="text-xs text-slate-500 leading-relaxed max-w-xs">
-              Nền tảng tổng đài ảo WebRTC đa tenant tích hợp quản trị khách hàng, giám sát thời gian thực và phân tích cuộc gọi bằng AI.
+            <p class="text-stone-500 leading-relaxed max-w-xs">
+              Nền tảng Tổng đài ảo WebRTC &amp; CRM tích hợp AI Voice Insights dành cho doanh nghiệp hiện đại.
             </p>
-            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-600">
-              <span class="w-2 h-2 rounded-full bg-[#16A34A]"></span>
-              <span>Hệ thống sẵn sàng hoạt động</span>
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F5F5F4] text-stone-600 font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              <span>All systems operational</span>
             </div>
           </div>
 
-          <div class="md:col-span-2 space-y-3 text-xs">
-            <div class="font-bold text-slate-900 uppercase tracking-wider">Sản phẩm</div>
-            <ul class="space-y-2 text-slate-500">
-              <li><a href="#bento" class="hover:text-[#16A34A] transition">Webphone WebRTC</a></li>
-              <li><a href="#bento" class="hover:text-[#16A34A] transition">Bàn làm việc Agent</a></li>
-              <li><a href="#story" class="hover:text-[#16A34A] transition">IVR & Hàng đợi</a></li>
-              <li><a href="#bento" class="hover:text-[#16A34A] transition">AI Voice Insights</a></li>
+          <div class="md:col-span-2 space-y-2.5">
+            <div class="font-semibold text-[#0A0A0A]">Sản phẩm</div>
+            <ul class="space-y-2 text-stone-500">
+              <li><a href="#platform" class="hover:text-[#0A0A0A] transition">Kallo Voice &amp; AI</a></li>
+              <li><a href="#platform" class="hover:text-[#0A0A0A] transition">Workspace CRM</a></li>
+              <li><a href="#bento" class="hover:text-[#0A0A0A] transition">IVR &amp; Hàng đợi</a></li>
+              <li><a href="#bento" class="hover:text-[#0A0A0A] transition">Webphone SDK</a></li>
             </ul>
           </div>
 
-          <div class="md:col-span-3 space-y-3 text-xs">
-            <div class="font-bold text-slate-900 uppercase tracking-wider">Giải pháp mở rộng</div>
-            <ul class="space-y-2 text-slate-500">
-              <li><a href="#pricing" class="hover:text-[#16A34A] transition">Tổng đài CSKH & Telesales</a></li>
-              <li><a href="#pricing" class="hover:text-[#16A34A] transition">Đấu nối đầu số 1900 / SIP Trunk</a></li>
-              <li><a href="#pricing" class="hover:text-[#16A34A] transition">Nhúng Webphone SDK vào CRM</a></li>
-              <li><a href="#pricing" class="hover:text-[#16A34A] transition">Triển khai riêng On-Premise</a></li>
+          <div class="md:col-span-3 space-y-2.5">
+            <div class="font-semibold text-[#0A0A0A]">Giải pháp</div>
+            <ul class="space-y-2 text-stone-500">
+              <li><a href="#cases" class="hover:text-[#0A0A0A] transition">Thương mại điện tử</a></li>
+              <li><a href="#cases" class="hover:text-[#0A0A0A] transition">Y tế &amp; Nha khoa</a></li>
+              <li><a href="#cases" class="hover:text-[#0A0A0A] transition">Bất động sản &amp; Tài chính</a></li>
+              <li><a href="#pricing" class="hover:text-[#0A0A0A] transition">Triển khai On-Premise</a></li>
             </ul>
           </div>
 
-          <div class="md:col-span-3 space-y-3 text-xs">
-            <div class="font-bold text-slate-900 uppercase tracking-wider">Truy cập nhanh</div>
-            <ul class="space-y-2 text-slate-500">
-              <li><RouterLink to="/login" class="hover:text-[#16A34A] transition">Đăng nhập quản trị</RouterLink></li>
-              <li><RouterLink to="/app/workspace" class="hover:text-[#16A34A] transition">Bàn làm việc Agent</RouterLink></li>
-              <li><RouterLink to="/app/calls" class="hover:text-[#16A34A] transition">Lịch sử & Ghi âm AI</RouterLink></li>
-              <li><RouterLink to="/app/settings" class="hover:text-[#16A34A] transition">Cài đặt tổng đài</RouterLink></li>
+          <div class="md:col-span-3 space-y-2.5">
+            <div class="font-semibold text-[#0A0A0A]">Hệ thống</div>
+            <ul class="space-y-2 text-stone-500">
+              <li><RouterLink to="/login" class="hover:text-[#0A0A0A] transition">Đăng nhập</RouterLink></li>
+              <li><RouterLink to="/app/workspace" class="hover:text-[#0A0A0A] transition">Bàn làm việc Agent</RouterLink></li>
+              <li><RouterLink to="/app/calls" class="hover:text-[#0A0A0A] transition">Lịch sử &amp; Ghi âm AI</RouterLink></li>
+              <li><RouterLink to="/app/settings" class="hover:text-[#0A0A0A] transition">Cài đặt tổng đài</RouterLink></li>
             </ul>
           </div>
         </div>
 
-        <div class="pt-6 border-t border-slate-200/80 flex flex-wrap items-center justify-between gap-4 text-xs text-slate-400">
-          <div>© 2026 Kallo Contact Center. Thiết kế cho vận hành doanh nghiệp.</div>
-          <div class="font-mono">Asterisk 20 · Coturn · Go Core · PostgreSQL · Vue 3 · Groq AI</div>
+        <div class="pt-6 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-4 text-[11px] text-stone-400">
+          <div>© 2026 Kallo Contact Center. All rights reserved.</div>
+          <div class="font-mono">Asterisk 20 · Coturn · Go Realtime Core · PostgreSQL · Vue 3 · Groq AI</div>
         </div>
       </div>
     </footer>
@@ -810,9 +929,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import { registerVoiceWidget } from '../../../sdk/src/widget';
 import {
   handleMagneticLeave,
   handleMagneticMove,
@@ -823,54 +943,131 @@ import {
 
 const auth = useAuthStore();
 const { progress, scrolled } = useScrollProgress();
-const { tiltStyle, glareStyle, onTiltMove, onTiltLeave } = useTilt3D(5);
+const { tiltStyle, glareStyle, onTiltMove, onTiltLeave } = useTilt3D(4);
 
-const activeHeroTab = ref<'workspace' | 'ai' | 'live'>('workspace');
-const heroTabs: { id: 'workspace' | 'ai' | 'live'; label: string }[] = [
-  { id: 'workspace', label: 'Bàn làm việc' },
-  { id: 'ai', label: 'AI Insights' },
-  { id: 'live', label: 'Giám sát' },
+const demoScenarios = [
+  {
+    id: 'sales',
+    label: 'Tư vấn Bán hàng',
+    icon: 'fa-solid fa-briefcase',
+    queue: 'Queue Kinh doanh · Ext 101',
+    latency: '142ms WebRTC',
+    caller: 'Khách gọi vào',
+    phone: '0909 123 456',
+    customer: 'Nguyễn Minh Quân · Công ty CP TechViet',
+    tag: 'Khách VIP',
+    score: '9.4 / 10',
+    sentiment: 'Tích cực',
+    lines: [
+      { speaker: 'Khách hàng', time: '00:03', text: 'Chào em, bên anh cần triển khai tổng đài 20 máy nhánh có ghi âm và AI tóm tắt cuộc gọi.' },
+      { speaker: 'Agent (Ext 101)', time: '00:10', text: 'Dạ Kallo hỗ trợ cấp phát máy nhánh ngay trên web và tự động phân tích AI từng cuộc gọi ạ.' },
+    ],
+  },
+  {
+    id: 'health',
+    label: 'Chăm sóc Y tế',
+    icon: 'fa-solid fa-stethoscope',
+    queue: 'Queue Đặt lịch · Ext 102',
+    latency: '138ms WebRTC',
+    caller: 'Khách gọi vào',
+    phone: '0918 456 789',
+    customer: 'Trần Thu Hà · Hệ thống Nha khoa An Tâm',
+    tag: 'Thân thiết',
+    score: '9.6 / 10',
+    sentiment: 'Hài lòng',
+    lines: [
+      { speaker: 'Khách hàng', time: '00:02', text: 'Cho chị đổi lịch tái khám sang 15h chiều thứ Năm tuần này được không em?' },
+      { speaker: 'Agent (Ext 102)', time: '00:09', text: 'Dạ em đã thấy hồ sơ của chị trên Screen Pop và cập nhật lịch hẹn 15h thứ Năm rồi ạ.' },
+    ],
+  },
+  {
+    id: 'support',
+    label: 'Hỗ trợ Kỹ thuật',
+    icon: 'fa-solid fa-screwdriver-wrench',
+    queue: 'Queue Kỹ thuật · IVR Phím 2',
+    latency: '151ms WebRTC',
+    caller: 'Khách gọi vào',
+    phone: '0987 222 333',
+    customer: 'Phạm Quốc Bảo · Logistics Minh Phát',
+    tag: 'Doanh nghiệp',
+    score: '9.2 / 10',
+    sentiment: 'Ổn định',
+    lines: [
+      { speaker: 'Khách hàng', time: '00:04', text: 'Bên mình muốn nhúng nút gọi nhanh từ CRM nội bộ vào tổng đài Kallo.' },
+      { speaker: 'Agent (Ext 104)', time: '00:12', text: 'Anh chỉ cần nhúng 1 thẻ script voice-sdk.iife.js là có ngay Webphone Shadow DOM ạ.' },
+    ],
+  },
 ];
 
-const marqueeItems = [
-  { icon: 'fa-solid fa-phone-volume', text: 'Asterisk 20 PJSIP' },
-  { icon: 'fa-solid fa-shield-halved', text: 'WebRTC DTLS-SRTP' },
-  { icon: 'fa-solid fa-tower-broadcast', text: 'Coturn TURN Relay Wi-Fi/4G' },
-  { icon: 'fa-solid fa-bolt', text: 'Go Realtime WebSocket Hub' },
-  { icon: 'fa-solid fa-brain', text: 'Groq Whisper Tiếng Việt' },
-  { icon: 'fa-solid fa-database', text: 'PostgreSQL CDR & Redis Presence' },
-  { icon: 'fa-solid fa-building', text: 'Y tế · Nha khoa · BĐS · E-commerce' },
-  { icon: 'fa-solid fa-code', text: 'Webphone SDK Nhúng 1 Dòng' },
+const activeScenario = ref(0);
+const currentScenario = computed(() => demoScenarios[activeScenario.value]);
+const playingDemo = ref(false);
+const demoStep = ref(0);
+let demoInterval: ReturnType<typeof setInterval> | null = null;
+
+function stopDemo() {
+  playingDemo.value = false;
+  if (demoInterval) {
+    clearInterval(demoInterval);
+    demoInterval = null;
+  }
+}
+
+function togglePlayDemo() {
+  if (playingDemo.value) {
+    stopDemo();
+    return;
+  }
+  playingDemo.value = true;
+  demoStep.value = 0;
+  demoInterval = setInterval(() => {
+    demoStep.value = (demoStep.value + 1) % currentScenario.value.lines.length;
+  }, 2600);
+}
+
+function selectScenario(idx: number) {
+  activeScenario.value = idx;
+  demoStep.value = 0;
+}
+
+const stackLogos = [
+  { icon: 'fa-solid fa-phone-volume', name: 'Asterisk 20 PJSIP' },
+  { icon: 'fa-solid fa-shield-halved', name: 'WebRTC DTLS-SRTP' },
+  { icon: 'fa-solid fa-tower-broadcast', name: 'Coturn TURN Relay' },
+  { icon: 'fa-solid fa-bolt', name: 'Go Realtime Hub' },
+  { icon: 'fa-solid fa-brain', name: 'Groq Whisper AI' },
+  { icon: 'fa-solid fa-database', name: 'PostgreSQL & Redis' },
+  { icon: 'fa-solid fa-code', name: 'Shadow DOM SDK' },
 ];
 
 const chapters = [
   {
     id: 'ivr',
     icon: 'fa-solid fa-sitemap',
-    tag: 'IVR & Queue',
-    title: 'Tiếp nhận cuộc gọi & Định tuyến IVR',
-    desc: 'Khách hàng gọi vào đầu số tổng đài, nghe lời chào doanh nghiệp và bấm phím chuyển thẳng tới đúng phòng ban đang rảnh nhất.',
+    tag: 'IVR & QUEUE',
+    title: 'Tiếp nhận & Định tuyến thông minh',
+    desc: 'Khách hàng gọi vào hotline 1900, nghe lời chào doanh nghiệp và bấm phím rẽ thẳng vào hàng đợi phù hợp.',
   },
   {
-    id: 'screenpop',
+    id: 'crm',
     icon: 'fa-solid fa-address-card',
-    tag: 'Screen Pop',
-    title: 'Bật hồ sơ khách hàng & Đàm thoại WebRTC',
-    desc: 'Bàn làm việc Agent tự động khớp số điện thoại, hiển thị đầy đủ lịch sử chăm sóc và cho phép ghi chú hoặc chuyển máy ngay trên trình duyệt.',
+    tag: 'SCREEN POP',
+    title: 'Bật hồ sơ CRM 360° ngay khi đổ chuông',
+    desc: 'Bàn làm việc tự động nhận diện số gọi đến, hiển thị lịch sử chăm sóc và cho phép ghi chú ngay trong cuộc gọi.',
   },
   {
     id: 'record',
     icon: 'fa-solid fa-microphone-lines',
-    tag: 'MixMonitor + CDR',
-    title: 'Ghi âm 2 chiều & Lưu CDR chống trùng',
-    desc: 'Toàn bộ cuộc gọi được ghi tách riêng 2 kênh Agent/Khách, lưu bản ghi CDR chính xác và sẵn sàng phát lại tua mượt bằng HTTP Range.',
+    tag: 'DUAL-CHANNEL',
+    title: 'Ghi âm tách 2 kênh & Lưu CDR chuẩn xác',
+    desc: 'MixMonitor ghi đồng thời bản gộp và 2 kênh tách riêng Agent/Khách, lưu CDR chống trùng theo linked_id.',
   },
   {
     id: 'ai',
     icon: 'fa-solid fa-brain',
-    tag: 'AI Voice QA',
-    title: 'Tự động bóc băng & Chấm điểm chất lượng',
-    desc: 'Pipeline AI chuyển giọng nói thành hội thoại có mốc thời gian, tóm tắt nội dung, phân loại cảm xúc và chấm điểm Agent theo tiêu chí chuẩn.',
+    tag: 'AI INSIGHTS',
+    title: 'Gỡ băng tiếng Việt & Chấm điểm QA tự động',
+    desc: 'Pipeline AI tạo transcript theo mốc giây, tóm tắt nội dung, phân tích cảm xúc và đánh giá chất lượng nhân viên.',
   },
 ];
 
@@ -880,17 +1077,173 @@ function setChapterRef(el: unknown, idx: number) {
   if (el instanceof HTMLElement) chapterEls[idx] = el;
 }
 
+// --- Webphone SDK nhúng thật trên landing ---
+registerVoiceWidget();
+
+const sdkServer =
+  (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_SIP_WS_URL || 'ws://localhost:8088/ws';
+const sdkWidgetEl = ref<HTMLElement | null>(null);
+const sdkRegistered = ref(false);
+const sdkEvents = ref<{ at: string; name: string; detail: string }[]>([]);
+const sdkCodeTab = ref<'html' | 'js' | 'events'>('html');
+const sdkCopied = ref(false);
+
+const sdkCodeTabs: { id: 'html' | 'js' | 'events'; label: string }[] = [
+  { id: 'html', label: 'HTML' },
+  { id: 'js', label: 'JavaScript API' },
+  { id: 'events', label: 'Sự kiện' },
+];
+
+const sdkCodeMap: Record<'html' | 'js' | 'events', string> = {
+  html: `<script src="https://cdn.kallo.vn/voice-sdk.iife.js"><\/script>
+
+<voice-widget
+  token="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  theme="light">
+</voice-widget>`,
+  js: `const { VoiceSDK } = window.KalloVoiceSDK;
+
+const phone = new VoiceSDK({
+  token: await fetchVoiceToken(),
+});
+
+await phone.register();
+await phone.call('0909123456');
+phone.mute();
+await phone.blindTransfer('103');`,
+  events: `const w = document.querySelector('voice-widget');
+
+w.addEventListener('incomingCall', (e) => {
+  const call = e.detail[0];
+  openCustomer(call.remoteNumber);
+});
+
+w.addEventListener('callEnded', (e) => {
+  saveNote(e.detail[0].id);
+});`,
+};
+
+const currentSdkCode = computed(() => sdkCodeMap[sdkCodeTab.value]);
+
+const sdkSteps = [
+  { icon: 'fa-solid fa-code', title: 'Một file IIFE duy nhất', desc: 'Không cần build, không phụ thuộc framework của website.' },
+  { icon: 'fa-solid fa-layer-group', title: 'Shadow DOM cách ly', desc: 'Giao diện widget không bị CSS trang chủ làm vỡ.' },
+  { icon: 'fa-solid fa-bolt', title: 'Sự kiện công khai', desc: 'Bắt incomingCall, callStarted, callEnded để làm Screen Pop.' },
+];
+
+const sdkDemoRows = [
+  { name: 'Nguyễn Minh Quân · TechViet', phone: '101' },
+  { name: 'Trần Thu Hà · Nha khoa An Tâm', phone: '102' },
+  { name: 'Tổng đài chăm sóc khách hàng', phone: '1900' },
+];
+
+async function copySdkCode() {
+  await navigator.clipboard?.writeText(currentSdkCode.value).catch(() => undefined);
+  sdkCopied.value = true;
+  setTimeout(() => (sdkCopied.value = false), 1800);
+}
+
+function logSdkEvent(name: string, payload: unknown) {
+  const at = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+  let detail = '';
+  try {
+    detail = JSON.stringify(payload);
+  } catch {
+    detail = String(payload);
+  }
+  if (detail.length > 70) detail = detail.slice(0, 70) + '…';
+  sdkEvents.value = [...sdkEvents.value, { at, name, detail }].slice(-8);
+}
+
+type WidgetSdk = { call: (n: string) => Promise<void> } | undefined;
+
+function getWidgetSdk(): WidgetSdk {
+  const el = sdkWidgetEl.value as unknown as {
+    sdk?: WidgetSdk;
+    _instance?: { exposed?: { sdk?: WidgetSdk } };
+  } | null;
+  return el?.sdk || el?._instance?.exposed?.sdk;
+}
+
+async function sdkQuickCall(num: string) {
+  if (!sdkRegistered.value) {
+    logSdkEvent('error', 'Hãy kết nối máy nhánh trên widget trước khi gọi');
+    return;
+  }
+  try {
+    await getWidgetSdk()?.call(num);
+  } catch (e) {
+    logSdkEvent('error', e instanceof Error ? e.message : String(e));
+  }
+}
+
+const sdkEventNames = ['registered', 'unregistered', 'incomingCall', 'callStarted', 'callEnded', 'error'];
+const sdkListeners: [string, EventListener][] = [];
+
+function attachSdkListeners() {
+  const el = sdkWidgetEl.value;
+  if (!el) return;
+  for (const name of sdkEventNames) {
+    const fn: EventListener = (e) => {
+      const detail = (e as CustomEvent).detail;
+      const payload = Array.isArray(detail) ? detail[0] : detail;
+      if (name === 'registered') sdkRegistered.value = true;
+      if (name === 'unregistered') sdkRegistered.value = false;
+      logSdkEvent(name, payload);
+    };
+    el.addEventListener(name, fn);
+    sdkListeners.push([name, fn]);
+  }
+}
+
+function detachSdkListeners() {
+  const el = sdkWidgetEl.value;
+  for (const [name, fn] of sdkListeners) el?.removeEventListener(name, fn);
+  sdkListeners.length = 0;
+}
+
+const useCases = [
+  {
+    icon: 'fa-solid fa-bag-shopping',
+    title: 'Thương mại điện tử',
+    desc: 'Xác nhận đơn hàng nhanh bằng Click-to-call, lưu lịch sử giao nhận và đánh giá chất lượng telesale tự động.',
+    metric: '-73%',
+    metricLabel: 'Giảm tỉ lệ cuộc gọi nhỡ giờ cao điểm',
+  },
+  {
+    icon: 'fa-solid fa-heart-pulse',
+    title: 'Y tế & Nha khoa',
+    desc: 'Screen Pop hiện ngay hồ sơ bệnh nhân, lịch tái khám và ghi chú bác sĩ ngay khi khách gọi tới phòng khám.',
+    metric: '2.4x',
+    metricLabel: 'Tốc độ tra cứu và đặt lịch hẹn',
+  },
+  {
+    icon: 'fa-solid fa-building-columns',
+    title: 'Bất động sản & Tài chính',
+    desc: 'Ghi âm 100% cuộc tư vấn giá trị cao, AI tự động tóm tắt nhu cầu và lưu trữ tập trung bảo mật.',
+    metric: '100%',
+    metricLabel: 'Cuộc gọi được kiểm soát chất lượng QA',
+  },
+  {
+    icon: 'fa-solid fa-truck-fast',
+    title: 'Logistics & CSKH 24/7',
+    desc: 'Phân phối cuộc gọi qua IVR đa nhánh, giám sát thời gian thực trạng thái trực của toàn bộ tổng đài viên.',
+    metric: '<150ms',
+    metricLabel: 'Chất lượng thoại ổn định trên Wi-Fi & 4G',
+  },
+];
+
 const billing = ref<'month' | 'year'>('year');
 const plans = [
   {
     name: 'Call Center',
     monthPrice: '199.000đ',
     yearPrice: '159.000đ',
-    unit: 'mỗi máy nhánh / tháng',
-    desc: 'Giải pháp tổng đài tiêu chuẩn cho đội nhóm CSKH & bán hàng cần gọi nội bộ và quản lý lịch sử tập trung.',
+    unit: 'mỗi người dùng / tháng',
+    desc: 'Dành cho đội ngũ cần tổng đài WebRTC, IVR, ghi âm và CRM chăm sóc khách hàng tập trung.',
     features: [
-      'Webphone trình duyệt tích hợp sẵn',
-      'Bàn làm việc Agent & Mini CRM',
+      'Webphone tích hợp sẵn trên trình duyệt',
+      'Bàn làm việc Agent 3 cột & Screen Pop',
       'IVR lời chào & Hàng đợi phân phối',
       'Ghi âm 2 chiều & Lưu lịch sử CDR',
     ],
@@ -901,29 +1254,29 @@ const plans = [
     name: 'Call Center AI',
     monthPrice: '289.000đ',
     yearPrice: '229.000đ',
-    unit: 'mỗi máy nhánh / tháng',
-    desc: 'Gói toàn diện tích hợp AI tự động gỡ băng tiếng Việt, chấm điểm chất lượng Agent và giám sát thời gian thực.',
+    unit: 'mỗi người dùng / tháng',
+    desc: 'Trọn bộ tổng đài ảo kết hợp AI Voice Insights tự động bóc băng, tóm tắt và chấm điểm Agent.',
     features: [
-      'Toàn bộ tính năng Call Center',
-      'AI Transcript đồng bộ theo từng giây',
+      'Toàn bộ tính năng gói Call Center',
+      'AI Transcript tiếng Việt đồng bộ audio',
       'AI Tóm tắt, phân tích cảm xúc & chấm điểm',
       'Giám sát Realtime & Đồng bộ QueuePause',
-      'Nhúng Webphone SDK vào hệ thống ngoài',
+      'Webphone SDK nhúng vào CRM riêng',
     ],
     cta: 'Trải nghiệm Call Center AI',
     featured: true,
   },
   {
-    name: 'Enterprise / On-Premise',
+    name: 'Enterprise On-Premise',
     monthPrice: 'Liên hệ',
     yearPrice: 'Triển khai riêng',
     unit: 'hạ tầng độc lập theo doanh nghiệp',
-    desc: 'Dành cho doanh nghiệp lớn cần chủ động dữ liệu ghi âm, đấu nối nhiều đầu số 1900/024/028 và tùy biến sâu.',
+    desc: 'Toàn quyền làm chủ dữ liệu ghi âm, đấu nối đầu số 1900 / 024 / 028 và tùy chỉnh sâu theo nghiệp vụ.',
     features: [
-      'Triển khai Docker / Kubernetes riêng biệt',
+      'Triển khai Docker / Kubernetes độc lập',
       'Đấu nối SIP Trunk Viettel, VNPT, FPT',
       'Phân quyền đa chi nhánh (Multi-tenant)',
-      'Tùy chỉnh rubric chấm điểm AI theo ngành',
+      'Tùy biến tiêu chí chấm điểm AI riêng',
     ],
     cta: 'Đăng nhập xem hệ thống',
     featured: false,
@@ -934,6 +1287,7 @@ let revealObserver: IntersectionObserver | null = null;
 let chapterObserver: IntersectionObserver | null = null;
 
 onMounted(() => {
+  attachSdkListeners();
   revealObserver = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -943,7 +1297,7 @@ onMounted(() => {
         }
       }
     },
-    { threshold: 0.14 }
+    { threshold: 0.12 }
   );
   document.querySelectorAll('.scroll-reveal').forEach((el) => revealObserver?.observe(el));
 
@@ -962,72 +1316,138 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  detachSdkListeners();
+  stopDemo();
   revealObserver?.disconnect();
   chapterObserver?.disconnect();
 });
 </script>
 
 <style scoped>
-/* 1. Architectural Grid Matrix Background with Radial Edge Mask */
-.hero-grid-bg {
+/* Subtle Architectural Editorial Grid */
+.editorial-grid {
   background-image:
-    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 45%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 45%, transparent 100%);
+    linear-gradient(to right, rgba(10, 10, 10, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(10, 10, 10, 0.035) 1px, transparent 1px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 28%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 28%, #000 35%, transparent 100%);
 }
 
-/* Animated Emerald Grid Beams */
-.grid-beam-h {
+/* Ethereal Studio Pastel Orbs (ElevenLabs Atmospheric Voltage) */
+.studio-orb {
   position: absolute;
-  top: 144px;
-  left: -20%;
-  width: 240px;
-  height: 1.5px;
-  background: linear-gradient(90deg, transparent, #16a34a, transparent);
-  opacity: 0.55;
-  animation: beam-x 7s linear infinite;
+  border-radius: 999px;
+  filter: blur(80px);
+  opacity: 0.42;
+  animation: orb-drift 14s ease-in-out infinite alternate;
 }
-.grid-beam-v {
+.orb-warm {
+  width: 360px;
+  height: 360px;
+  top: -80px;
+  left: 12%;
+  background: radial-gradient(circle, #fed7aa 0%, rgba(254, 215, 170, 0) 70%);
+}
+.orb-cool {
+  width: 400px;
+  height: 400px;
+  top: 40px;
+  right: 10%;
+  background: radial-gradient(circle, #bae6fd 0%, rgba(186, 230, 253, 0) 70%);
+  animation-delay: -5s;
+}
+.orb-footer {
+  width: 480px;
+  height: 260px;
+  bottom: -100px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: radial-gradient(circle, #fde68a 0%, #bae6fd 45%, transparent 72%);
+  opacity: 0.35;
+}
+.dark-studio-glow {
   position: absolute;
-  top: -20%;
-  left: 48%;
-  width: 1.5px;
-  height: 200px;
-  background: linear-gradient(180deg, transparent, #16a34a, transparent);
-  opacity: 0.45;
-  animation: beam-y 9s linear infinite 1.5s;
+  top: -120px;
+  right: -80px;
+  width: 320px;
+  height: 320px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.12), transparent 70%);
+  filter: blur(40px);
 }
-@keyframes beam-x {
-  0% { transform: translateX(0); opacity: 0; }
-  15% { opacity: 0.6; }
-  85% { opacity: 0.6; }
-  100% { transform: translateX(140vw); opacity: 0; }
-}
-@keyframes beam-y {
-  0% { transform: translateY(0); opacity: 0; }
-  15% { opacity: 0.5; }
-  85% { opacity: 0.5; }
-  100% { transform: translateY(110vh); opacity: 0; }
+@keyframes orb-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(24px, 18px, 0) scale(1.06); }
 }
 
-/* 2. Staggered Masked Text Reveal */
+/* Interactive Acoustic Voice Orb */
+.voice-orb-btn {
+  background: transparent;
+  border: none;
+}
+.orb-core {
+  position: relative;
+  z-index: 2;
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 30% 30%, #292524, #0a0a0a);
+  box-shadow: 0 14px 36px rgba(10, 10, 10, 0.25);
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.voice-orb-btn:hover .orb-core {
+  transform: scale(1.06);
+}
+.orb-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(10, 10, 10, 0.12);
+  transition: transform 0.4s ease, opacity 0.4s ease;
+}
+.ring-1 {
+  inset: 12px;
+  background: radial-gradient(circle, rgba(253, 186, 116, 0.22), rgba(125, 211, 252, 0.18), transparent 70%);
+}
+.ring-2 {
+  inset: 0;
+}
+.voice-orb-btn.is-playing .ring-1 {
+  animation: orb-pulse 1.8s ease-out infinite;
+}
+.voice-orb-btn.is-playing .ring-2 {
+  animation: orb-pulse 1.8s ease-out infinite 0.5s;
+}
+@keyframes orb-pulse {
+  0% { transform: scale(0.92); opacity: 0.9; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+
+/* Live Waveform Bars */
+.wave-active {
+  animation: wave-bar 0.95s ease-in-out infinite alternate;
+}
+@keyframes wave-bar {
+  0% { height: 5px; opacity: 0.35; }
+  100% { height: 26px; opacity: 0.95; }
+}
+
+/* Staggered Masked Text Reveal */
 .stagger-word {
   opacity: 0;
   transform: translateY(105%);
-  animation: word-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: word-up 0.72s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 .stagger-fade {
   opacity: 0;
   transform: translateY(14px);
   animation: fade-up 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
-.delay-1 { animation-delay: 60ms; }
+.delay-1 { animation-delay: 50ms; }
 .delay-2 { animation-delay: 160ms; }
-.delay-3 { animation-delay: 260ms; }
-.delay-4 { animation-delay: 360ms; }
-.delay-5 { animation-delay: 460ms; }
+.delay-3 { animation-delay: 280ms; }
+.delay-4 { animation-delay: 380ms; }
 @keyframes word-up {
   to { opacity: 1; transform: translateY(0); }
 }
@@ -1035,45 +1455,45 @@ onUnmounted(() => {
   to { opacity: 1; transform: translateY(0); }
 }
 
-/* 3. Magnetic & Shimmer CTA */
+/* Magnetic & Subtle Sheen on Dark CTA */
 .magnetic-btn {
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s, box-shadow 0.2s;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s, border-color 0.2s;
   will-change: transform;
 }
-.shimmer-btn {
+.shimmer-dark {
   position: relative;
   overflow: hidden;
 }
-.shimmer-btn::after {
+.shimmer-dark::after {
   content: '';
   position: absolute;
   inset: 0;
   transform: translateX(-120%);
-  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.32) 50%, transparent 75%);
-  animation: shimmer-sweep 3.8s ease-in-out infinite;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.22) 50%, transparent 70%);
+  animation: sheen-sweep 4.2s ease-in-out infinite;
 }
-@keyframes shimmer-sweep {
-  0%, 60% { transform: translateX(-120%); }
+@keyframes sheen-sweep {
+  0%, 62% { transform: translateX(-120%); }
   100% { transform: translateX(120%); }
 }
 
-/* 4. Infinite Marquee Ticker (Pause on Hover) */
+/* Infinite Marquee */
 .marquee-mask {
-  mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
 }
 .marquee-track {
-  animation: marquee-scroll 30s linear infinite;
+  animation: marquee-run 32s linear infinite;
 }
 .marquee-track:hover {
   animation-play-state: paused;
 }
-@keyframes marquee-scroll {
+@keyframes marquee-run {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
 }
 
-/* 5. Cursor Spotlight Card */
+/* Subtle Monochrome Spotlight */
 .spotlight-card {
   position: relative;
   overflow: hidden;
@@ -1085,7 +1505,7 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(320px circle at var(--mx) var(--my), rgba(22, 163, 74, 0.11), transparent 70%);
+  background: radial-gradient(300px circle at var(--mx) var(--my), rgba(10, 10, 10, 0.045), transparent 70%);
   opacity: 0;
   transition: opacity 0.25s ease;
 }
@@ -1093,30 +1513,14 @@ onUnmounted(() => {
   opacity: 1;
 }
 
-/* 6. Scroll-Triggered Reveal */
+/* Scroll Reveal */
 .scroll-reveal {
   opacity: 0;
-  transform: translateY(22px);
+  transform: translateY(20px);
   transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .scroll-reveal.is-visible {
   opacity: 1;
   transform: translateY(0);
-}
-
-/* 7. Equalizer Audio Bars */
-.eq-bar {
-  height: 4px;
-  animation: eq-bounce 1.1s ease-in-out infinite alternate;
-}
-@keyframes eq-bounce {
-  0% { height: 4px; opacity: 0.45; }
-  100% { height: 20px; opacity: 1; }
-}
-
-/* 8. Dot Matrix for CTA Banner */
-.cta-dots {
-  background-image: radial-gradient(#ffffff 1px, transparent 1px);
-  background-size: 20px 20px;
 }
 </style>
