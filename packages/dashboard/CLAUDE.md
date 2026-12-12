@@ -6,8 +6,8 @@
 - `src/views/`: `HomeView`, `MonitorView`, `ExtensionsView`, `QueuesView`, `CallsView`, `CallDetailView`, `StatsView`, `IvrView`, `LoginView`.
 - `packages/shared/contracts/`: client API và kiểu sự kiện tự sinh từ `mingw32-make gen` (không sửa tay).
 
-## Quy tắc giao diện (đồng bộ với `CLAUDE.md` gốc)
-1. **Bảng màu:** nền trắng `#FFFFFF` / `#F8FAFC`, màu chủ đạo xanh lá `#16A34A` (hover `#15803D`, nhấn nhạt `#F0FDF4`).
+## Quy tắc giao diện (đồng bộ với `CLAUDE.md` gốc & Landing Page)
+1. **Bảng màu:** nền trắng sứ `#FDFCFC` / `#FFFFFF`, bề mặt `#F5F5F4`, màu nhấn chính đen tuyền `#0A0A0A` (chấm trạng thái `emerald-500` cho Online/Hoạt động).
 2. **Icon:** chỉ sử dụng Font Awesome (`<i class="fa-solid ...">`), không dùng emoji hay ký tự mũi tên thô.
 3. **Tái sử dụng:** mọi thẻ, nút, badge, input, select phải dùng component trong `src/components/ui/`, bo tròn mềm (`rounded-2xl`/`rounded-3xl`, nút `rounded-full`).
-4. **Kiểm tra:** chạy `npm run build` (kèm `vue-tsc`) trước khi commit; chạy dev server bằng `npm run dev` (cổng `5173`, không dùng `npx serve`).
+4. **Chạy & kiểm tra:** hệ thống chạy trực tiếp trong Docker qua dịch vụ `web` (`kallo-web`, cổng `5173`) — không cần chạy `npm run dev` thủ công; trước khi commit chạy `npx vue-tsc --noEmit` và `docker compose up -d --build web`.
