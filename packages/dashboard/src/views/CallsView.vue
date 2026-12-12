@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="space-y-6">
     <PageHeader
       title="Lịch sử cuộc gọi (CDR)"
@@ -53,8 +53,8 @@
             class="px-3 py-1 rounded-full text-xs font-semibold transition border"
             :class="
               disposition === tab.value
-                ? 'bg-[#16A34A] text-white border-[#16A34A]'
-                : 'bg-white text-slate-600 border-slate-200 hover:border-green-300 hover:text-[#15803D]'
+                ? 'bg-[#0A0A0A] text-white border-[#0A0A0A]'
+                : 'bg-white text-slate-600 border-slate-200 hover:border-stone-400 hover:text-[#0A0A0A]'
             "
           >
             {{ tab.label }}
@@ -111,7 +111,7 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            <tr v-for="c in items" :key="c.id" class="hover:bg-green-50/30 transition">
+            <tr v-for="c in items" :key="c.id" class="hover:bg-stone-50/70 transition">
               <td class="px-6 py-3.5 text-xs text-slate-500 whitespace-nowrap">
                 <i class="fa-regular fa-clock mr-1.5 text-slate-400"></i>{{ formatDate(c.ended_at) }}
               </td>
@@ -133,7 +133,7 @@
               <td class="px-6 py-3.5 text-right">
                 <RouterLink
                   :to="'/app/calls/' + c.id"
-                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-green-50 hover:bg-[#16A34A] text-[#15803D] hover:text-white text-xs font-semibold transition"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F5F5F4] hover:bg-[#0A0A0A] text-[#0A0A0A] hover:text-white text-xs font-semibold transition"
                 >
                   <i class="fa-solid fa-circle-play"></i>
                   <span>Xem & Nghe</span>

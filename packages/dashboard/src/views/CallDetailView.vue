@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="space-y-6">
     <PageHeader
       :title="`Chi tiết cuộc gọi #${callId}`"
@@ -24,7 +24,7 @@
     <div class="rounded-3xl bg-white border border-slate-200/80 shadow-[0_2px_12px_rgba(15,23,42,0.04)] p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-          <span class="w-10 h-10 rounded-2xl bg-green-50 text-[#16A34A] flex items-center justify-center">
+          <span class="w-10 h-10 rounded-2xl bg-[#F5F5F4] text-[#0A0A0A] flex items-center justify-center">
             <i class="fa-solid fa-volume-high"></i>
           </span>
           <div>
@@ -34,7 +34,7 @@
         </div>
 
         <div v-if="audioUrl" class="flex items-center gap-2">
-          <span class="font-mono text-xs font-semibold text-[#15803D] bg-green-50 border border-green-200 px-3 py-1 rounded-full">
+          <span class="font-mono text-xs font-semibold text-[#0A0A0A] bg-[#F5F5F4] border border-stone-200 px-3 py-1 rounded-full">
             {{ formatSec(currentTime) }} / {{ formatSec(duration) }}
           </span>
           <div class="inline-flex items-center bg-slate-100 rounded-full p-0.5">
@@ -44,7 +44,7 @@
               type="button"
               @click="setPlaybackRate(rate)"
               class="px-2.5 py-1 rounded-full text-[11px] font-bold transition"
-              :class="playbackRate === rate ? 'bg-[#16A34A] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+              :class="playbackRate === rate ? 'bg-[#0A0A0A] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
             >
               {{ rate }}x
             </button>
@@ -89,7 +89,7 @@
             <div class="flex items-center gap-2 text-[11px] px-1">
               <span class="font-semibold text-slate-600">
                 <i
-                  :class="isAgent(seg.speaker) ? 'fa-solid fa-headset text-[#16A34A]' : 'fa-solid fa-user text-slate-400'"
+                  :class="isAgent(seg.speaker) ? 'fa-solid fa-headset text-[#0A0A0A]' : 'fa-solid fa-user text-slate-400'"
                   class="mr-1"
                 ></i>
                 {{ seg.speaker || 'Người nói' }}
@@ -100,9 +100,9 @@
               class="max-w-[88%] px-4 py-3 rounded-2xl border text-sm leading-relaxed transition"
               :class="[
                 isAgent(seg.speaker)
-                  ? 'bg-green-50/80 border-green-200 text-slate-900 rounded-tr-sm'
+                  ? 'bg-[#F5F5F4] border-stone-200 text-slate-900 rounded-tr-sm'
                   : 'bg-slate-50 border-slate-200 text-slate-800 rounded-tl-sm',
-                isActiveSeg(seg) ? 'ring-2 ring-[#16A34A] border-[#16A34A] shadow-xs' : 'hover:border-green-300',
+                isActiveSeg(seg) ? 'ring-2 ring-[#0A0A0A] border-[#0A0A0A] shadow-xs' : 'hover:border-stone-400',
               ]"
             >
               {{ seg.text }}
@@ -138,10 +138,10 @@
           <div v-if="insight && insight.status === 'done'" class="space-y-5">
             <!-- Score & Sentiment Tiles -->
             <div class="grid grid-cols-2 gap-3">
-              <div class="p-4 rounded-2xl bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white">
-                <div class="text-xs text-green-100">Điểm Agent</div>
+              <div class="p-4 rounded-2xl bg-[#0A0A0A] text-white">
+                <div class="text-xs text-stone-400">Điểm Agent</div>
                 <div class="text-3xl font-extrabold mt-1">
-                  {{ insight.agent_score ?? 0 }}<span class="text-sm font-medium text-green-100"> / 10</span>
+                  {{ insight.agent_score ?? 0 }}<span class="text-sm font-medium text-stone-400"> / 10</span>
                 </div>
                 <div class="h-1.5 bg-white/25 rounded-full overflow-hidden mt-3">
                   <div
@@ -165,7 +165,7 @@
             <!-- Summary -->
             <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-1.5">
               <div class="text-xs font-bold text-slate-600 uppercase flex items-center gap-1.5">
-                <i class="fa-solid fa-file-lines text-[#16A34A]"></i>
+                <i class="fa-solid fa-file-lines text-[#0A0A0A]"></i>
                 <span>Tóm tắt nội dung</span>
               </div>
               <p class="text-sm text-slate-800 leading-relaxed">{{ insight.summary || '-' }}</p>
@@ -174,10 +174,10 @@
             <!-- Agent Feedback -->
             <div
               v-if="insight.agent_feedback"
-              class="p-4 rounded-2xl bg-green-50/60 border border-green-200/80 space-y-1.5"
+              class="p-4 rounded-2xl bg-[#F5F5F4] border border-stone-200/80 space-y-1.5"
             >
-              <div class="text-xs font-bold text-[#15803D] uppercase flex items-center gap-1.5">
-                <i class="fa-solid fa-lightbulb text-[#16A34A]"></i>
+              <div class="text-xs font-bold text-[#0A0A0A] uppercase flex items-center gap-1.5">
+                <i class="fa-solid fa-lightbulb text-[#0A0A0A]"></i>
                 <span>Góp ý cải thiện Agent</span>
               </div>
               <p class="text-sm text-slate-700 leading-relaxed">{{ insight.agent_feedback }}</p>

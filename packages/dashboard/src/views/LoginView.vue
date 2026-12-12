@@ -1,46 +1,46 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
-    <div class="w-full max-w-3xl bg-white border border-slate-200/80 rounded-3xl shadow-md overflow-hidden grid md:grid-cols-12">
-      <!-- Left Green Hero Brand Panel -->
-      <div class="md:col-span-5 bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white p-8 flex flex-col justify-between">
+  <div class="min-h-screen flex items-center justify-center bg-[#FDFCFC] p-4">
+    <div class="w-full max-w-3xl bg-white border border-stone-200/90 rounded-3xl shadow-[0_20px_60px_rgba(10,10,10,0.08)] overflow-hidden grid md:grid-cols-12">
+      <!-- Left Monochrome Brand Panel -->
+      <div class="md:col-span-5 bg-[#0A0A0A] text-white p-8 flex flex-col justify-between">
         <div class="space-y-4">
-          <div class="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center text-2xl">
-            <i class="fa-solid fa-headset"></i>
+          <div class="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center text-xl">
+            <i class="fa-solid fa-wave-square"></i>
           </div>
           <div>
-            <h1 class="text-2xl font-extrabold tracking-tight">Kallo PBX</h1>
-            <p class="text-xs text-green-100 mt-1">Tổng đài ảo WebRTC tích hợp AI</p>
+            <h1 class="text-2xl font-bold tracking-tight">Kallo</h1>
+            <p class="text-xs text-stone-400 mt-1">AI Cloud Contact Center</p>
           </div>
         </div>
 
-        <ul class="space-y-3 text-xs text-green-50 my-8">
+        <ul class="space-y-3 text-xs text-stone-300 my-8">
           <li class="flex items-center gap-2.5">
-            <i class="fa-solid fa-circle-check text-white"></i>
-            <span>Gọi WebRTC trực tiếp trên trình duyệt</span>
+            <i class="fa-solid fa-check text-white text-[11px]"></i>
+            <span>Webphone WebRTC tích hợp sẵn</span>
           </li>
           <li class="flex items-center gap-2.5">
-            <i class="fa-solid fa-circle-check text-white"></i>
-            <span>Giám sát hàng đợi & Agent theo thời gian thực</span>
+            <i class="fa-solid fa-check text-white text-[11px]"></i>
+            <span>Bàn làm việc 3 cột &amp; Screen Pop</span>
           </li>
           <li class="flex items-center gap-2.5">
-            <i class="fa-solid fa-circle-check text-white"></i>
-            <span>AI gỡ băng, tóm tắt & chấm điểm tự động</span>
+            <i class="fa-solid fa-check text-white text-[11px]"></i>
+            <span>AI gỡ băng, tóm tắt &amp; chấm điểm</span>
           </li>
         </ul>
 
-        <div class="text-[11px] text-green-200/90">Asterisk 22 · Go · Vue 3 · Groq AI</div>
+        <div class="text-[11px] font-mono text-stone-500">Asterisk 20 · Go · Vue 3 · Groq AI</div>
       </div>
 
       <!-- Right Form Panel -->
       <form @submit.prevent="onSubmit" class="md:col-span-7 p-8 flex flex-col justify-center space-y-5">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h2 class="text-xl font-bold text-slate-900">Đăng nhập hệ thống</h2>
-            <p class="text-xs text-slate-500 mt-1">Nhập tài khoản của bạn để truy cập tổng đài Kallo</p>
+            <h2 class="text-xl font-semibold text-[#0A0A0A]">Đăng nhập hệ thống</h2>
+            <p class="text-xs text-stone-500 mt-1">Nhập tài khoản của bạn để truy cập tổng đài Kallo</p>
           </div>
           <RouterLink
             to="/"
-            class="text-xs font-semibold text-slate-500 hover:text-[#16A34A] inline-flex items-center gap-1.5 transition"
+            class="text-xs font-semibold text-stone-500 hover:text-[#0A0A0A] inline-flex items-center gap-1.5 transition"
           >
             <i class="fa-solid fa-arrow-left text-[11px]"></i>
             <span>Trang chủ</span>

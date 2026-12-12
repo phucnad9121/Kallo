@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="space-y-6">
     <PageHeader
       title="Quản lý Máy nhánh (Extensions)"
@@ -87,7 +87,7 @@
                 v-model="search"
                 type="text"
                 placeholder="Tìm số hoặc tên..."
-                class="w-full bg-slate-50 border border-slate-200 rounded-full pl-9 pr-3.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:bg-white focus:border-[#16A34A] transition"
+                class="w-full bg-slate-50 border border-slate-200 rounded-full pl-9 pr-3.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:bg-white focus:border-[#0A0A0A] transition"
               />
             </div>
           </template>
@@ -103,9 +103,9 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                <tr v-for="ext in filtered" :key="ext.id" class="hover:bg-green-50/30 transition">
+                <tr v-for="ext in filtered" :key="ext.id" class="hover:bg-stone-50/70 transition">
                   <td class="px-6 py-3.5">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-green-50 text-[#15803D] font-mono font-bold text-xs">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F5F4] text-[#0A0A0A] font-mono font-bold text-xs">
                       <i class="fa-solid fa-phone text-[10px]"></i>
                       {{ ext.number }}
                     </span>

@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="space-y-6">
     <PageHeader
       title="Báo cáo & Biểu đồ thống kê"
@@ -112,7 +112,7 @@
           >
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span class="font-mono font-bold text-slate-800">
-                <i class="fa-regular fa-calendar mr-1.5 text-[#16A34A]"></i>{{ d.date }}
+                <i class="fa-regular fa-calendar mr-1.5 text-[#0A0A0A]"></i>{{ d.date }}
               </span>
               <div class="flex items-center gap-2">
                 <span class="text-slate-500">
@@ -125,7 +125,7 @@
             </div>
             <div class="h-3 bg-slate-200/70 rounded-full overflow-hidden">
               <div
-                class="h-full bg-gradient-to-r from-[#16A34A] to-[#22C55E] rounded-full transition-all"
+                class="h-full bg-[#0A0A0A] rounded-full transition-all"
                 :style="{ width: barWidth(d.total_calls, maxDaily) }"
               ></div>
             </div>
@@ -155,7 +155,7 @@
               <div class="flex items-center gap-2.5">
                 <span
                   class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold"
-                  :class="idx === 0 ? 'bg-[#16A34A] text-white' : 'bg-green-50 text-[#15803D]'"
+                  :class="idx === 0 ? 'bg-[#0A0A0A] text-white' : 'bg-[#F5F5F4] text-[#0A0A0A]'"
                 >
                   #{{ idx + 1 }}
                 </span>
@@ -170,7 +170,7 @@
             </div>
             <div class="h-2.5 bg-slate-200/70 rounded-full overflow-hidden">
               <div
-                class="h-full bg-[#16A34A] rounded-full transition-all"
+                class="h-full bg-[#0A0A0A] rounded-full transition-all"
                 :style="{ width: barWidth(a.total_calls, maxAgent) }"
               ></div>
             </div>

@@ -181,6 +181,26 @@ services:
     networks:
       - kallo-net
 
+  # -------------------------------------------------------- Giao diện Web (Vue)
+  web:
+    build:
+      context: ./packages
+      dockerfile: dashboard/Dockerfile
+    container_name: kallo-web
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    networks:
+      - kallo-net
+
 volumes:
   pgdata:
   redisdata:

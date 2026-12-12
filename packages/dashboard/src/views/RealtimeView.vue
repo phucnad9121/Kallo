@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="space-y-6">
     <PageHeader
       title="Giám sát thời gian thực"
@@ -8,11 +8,11 @@
       <template #actions>
         <div
           class="inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-semibold"
-          :class="rt.connected ? 'bg-green-50 border-green-200 text-[#15803D]' : 'bg-red-50 border-red-200 text-red-700'"
+          :class="rt.connected ? 'bg-[#F5F5F4] border-stone-200 text-[#0A0A0A]' : 'bg-red-50 border-red-200 text-red-700'"
         >
           <i
             class="fa-solid fa-circle text-[8px]"
-            :class="rt.connected ? 'text-[#16A34A] animate-pulse' : 'text-red-500'"
+            :class="rt.connected ? 'text-[#0A0A0A] animate-pulse' : 'text-red-500'"
           ></i>
           <span>{{ rt.connected ? 'WebSocket Online' : 'Đang ngắt kết nối' }}</span>
         </div>
@@ -66,11 +66,11 @@
                 class="p-3.5 rounded-2xl border text-left transition flex flex-col gap-2"
                 :class="
                   lastStatus === 'available'
-                    ? 'bg-green-50 border-[#16A34A] text-[#15803D]'
-                    : 'bg-white border-slate-200 hover:border-green-300 text-slate-700'
+                    ? 'bg-[#F5F5F4] border-[#0A0A0A] text-[#0A0A0A]'
+                    : 'bg-white border-slate-200 hover:border-stone-400 text-slate-700'
                 "
               >
-                <span class="w-8 h-8 rounded-xl bg-[#16A34A] text-white flex items-center justify-center text-sm">
+                <span class="w-8 h-8 rounded-xl bg-[#0A0A0A] text-white flex items-center justify-center text-sm">
                   <i class="fa-solid fa-circle-check"></i>
                 </span>
                 <div>
@@ -102,7 +102,7 @@
 
             <div
               v-if="feedback"
-              class="text-xs text-[#15803D] bg-green-50 border border-green-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2"
+              class="text-xs text-[#0A0A0A] bg-[#F5F5F4] border border-stone-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2"
             >
               <i class="fa-solid fa-circle-check"></i>
               <span>{{ feedback }}</span>
@@ -122,15 +122,15 @@
             <div
               v-for="c in callList"
               :key="c.linked_id"
-              class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 hover:border-green-200 transition flex flex-wrap items-center justify-between gap-3"
+              class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 hover:border-stone-200 transition flex flex-wrap items-center justify-between gap-3"
             >
               <div class="flex items-center gap-3">
-                <span class="w-10 h-10 rounded-2xl bg-green-50 text-[#16A34A] flex items-center justify-center">
+                <span class="w-10 h-10 rounded-2xl bg-[#F5F5F4] text-[#0A0A0A] flex items-center justify-center">
                   <i :class="c.state === 'answered' ? 'fa-solid fa-headset' : 'fa-solid fa-bell fa-shake'"></i>
                 </span>
                 <div>
                   <div class="flex items-center gap-2 text-sm">
-                    <span class="font-mono font-bold text-[#16A34A]">{{ c.caller }}</span>
+                    <span class="font-mono font-bold text-[#0A0A0A]">{{ c.caller }}</span>
                     <i class="fa-solid fa-arrow-right text-[11px] text-slate-400"></i>
                     <span class="font-mono font-bold text-slate-900">{{ c.agent_ext || c.callee }}</span>
                   </div>
@@ -187,10 +187,10 @@
             <div
               v-for="a in agentList"
               :key="a.extension"
-              class="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-green-200 transition flex items-center justify-between gap-3"
+              class="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-stone-200 transition flex items-center justify-between gap-3"
             >
               <div class="flex items-center gap-3">
-                <span class="w-9 h-9 rounded-full bg-green-50 text-[#16A34A] flex items-center justify-center text-sm font-bold">
+                <span class="w-9 h-9 rounded-full bg-[#F5F5F4] text-[#0A0A0A] flex items-center justify-center text-sm font-bold">
                   <i class="fa-solid fa-headset"></i>
                 </span>
                 <div>

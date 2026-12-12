@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="space-y-6">
     <PageHeader
       title="Cấu hình IVR đơn giản"
@@ -75,7 +75,7 @@
                 :key="idx"
                 class="p-3 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-3"
               >
-                <span class="w-9 h-9 rounded-xl bg-green-50 text-[#16A34A] font-mono font-bold text-sm flex items-center justify-center shrink-0">
+                <span class="w-9 h-9 rounded-xl bg-[#F5F5F4] text-[#0A0A0A] font-mono font-bold text-sm flex items-center justify-center shrink-0">
                   {{ r.digit || '?' }}
                 </span>
                 <BaseInput v-model="r.digit" :maxlength="1" placeholder="1" class="w-20" />
@@ -102,7 +102,7 @@
             </BaseButton>
             <span
               v-if="savedMsg"
-              class="text-xs text-[#15803D] bg-green-50 border border-green-200 px-3.5 py-2 rounded-full font-medium inline-flex items-center gap-1.5"
+              class="text-xs text-[#0A0A0A] bg-[#F5F5F4] border border-stone-200 px-3.5 py-2 rounded-full font-medium inline-flex items-center gap-1.5"
             >
               <i class="fa-solid fa-circle-check"></i>{{ savedMsg }}
             </span>
