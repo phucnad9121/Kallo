@@ -71,3 +71,59 @@ func (c *Controller) ReloadPJSIP(ctx context.Context) error {
 	}
 	return nil
 }
+
+// QueuePause tạm dừng hoặc mở lại nhận cuộc gọi trong tất cả hàng đợi cho máy nhánh agent.
+func (c *Controller) QueuePause(ctx context.Context, extension string, paused bool, reason string) error {
+	pausedStr := "false"
+	if paused {
+		pausedStr = "true"
+	}
+	fields := map[string]string{
+		"Action":    "QueuePause",
+		"Interface": "PJSIP/" + extension,
+		"Paused":    pausedStr,
+	}
+	if reason != "" {
+		fields["Reason"] = reason
+	}
+	resp, err := c.sender.SendAction(ctx, fields)
+	if err != nil {
+		return err
+	}
+	if resp["Response"] != "Success" {
+		return fmt.Errorf("queue pause failed: %s", resp["Message"])
+	}
+	return nil
+}
+
+// QueueAdd thêm máy nhánh vào hàng đợi động trên Asterisk (triển khai httpapi.QueueSyncer).
+func (c *Controller) QueueAdd(ctx context.Context, queueName, extension string) error {
+	resp, err := c.sender.SendAction(ctx, map[string]string{
+		"Action":    "QueueAdd",
+		"Queue":     queueName,
+		"Interface": "PJSIP/" + extension,
+	})
+	if err != nil {
+		return err
+	}
+	if resp["Response"] != "Success" {
+		return fmt.Errorf("queue add failed: %s", resp["Message"])
+	}
+	return nil
+}
+
+// QueueRemove xóa máy nhánh khỏi hàng đợi động trên Asterisk (triển khai httpapi.QueueSyncer).
+func (c *Controller) QueueRemove(ctx context.Context, queueName, extension string) error {
+	resp, err := c.sender.SendAction(ctx, map[string]string{
+		"Action":    "QueueRemove",
+		"Queue":     queueName,
+		"Interface": "PJSIP/" + extension,
+	})
+	if err != nil {
+		return err
+	}
+	if resp["Response"] != "Success" {
+		return fmt.Errorf("queue remove failed: %s", resp["Message"])
+	}
+	return nil
+}

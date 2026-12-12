@@ -18,6 +18,7 @@ type ClientConfig struct {
 	Secret         string
 	InitialBackoff time.Duration
 	MaxBackoff     time.Duration
+	OnConnected    func(ctx context.Context, c *Client)
 }
 
 // Client quản lý kết nối TCP tới Asterisk AMI, tự động nối lại và gửi Action kèm ActionID.
@@ -114,6 +115,9 @@ func (c *Client) connectAndLogin(ctx context.Context) error {
 	c.conn = conn
 	c.reader = br
 	c.mu.Unlock()
+	if c.cfg.OnConnected != nil {
+		go c.cfg.OnConnected(ctx, c)
+	}
 	return nil
 }
 

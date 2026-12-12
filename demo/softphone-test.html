@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Kallo Softphone Test (2 tab)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 24px; max-width: 720px; }
+    pre { background: #111827; color: #e5e7eb; padding: 12px; border-radius: 8px; max-height: 300px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h2>Kallo Softphone Test</h2>
+  <p>Mở 2 tab trang này trên <code>localhost</code>: tab A đăng nhập <b>101</b>, tab B đăng nhập <b>102</b> (xem mật khẩu bằng <code>mingw32-make creds</code>), gọi nhau hoặc gọi <b>600</b> (echo) / <b>1900</b> (IVR).</p>
+  <pre id="log">Sẵn sàng...
+</pre>
+
+  <voice-widget id="phone" server="ws://localhost:8088/ws"></voice-widget>
+  <script src="../packages/sdk/dist/voice-sdk.iife.js"></script>
+  <script>
+    const logEl = document.getElementById('log');
+    const log = (name, data) => {
+      logEl.textContent += `[${new Date().toLocaleTimeString()}] ${name}: ${JSON.stringify(data)}\n`;
+      logEl.scrollTop = logEl.scrollHeight;
+    };
+    const phone = document.getElementById('phone');
+    for (const ev of ['registered', 'unregistered', 'incomingCall', 'callStarted', 'callEnded', 'error']) {
+      phone.addEventListener(ev, (e) => log(ev, e.detail?.[0] ?? e.detail));
+    }
+  </script>
+</body>
+</html>

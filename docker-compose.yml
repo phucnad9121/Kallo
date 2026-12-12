@@ -7,6 +7,7 @@ services:
   asterisk:
     image: andrius/asterisk:22.10.1_debian-trixie
     container_name: kallo-asterisk
+    hostname: kallo-asterisk
     restart: unless-stopped
     environment:
       TZ: ${TZ}
@@ -37,6 +38,8 @@ services:
       - ./infra/asterisk/conf/manager.conf:/etc/asterisk/manager.conf:ro
       - ./infra/asterisk/conf/extensions.conf:/etc/asterisk/extensions.conf:ro
       - ./infra/asterisk/conf/queues.conf:/etc/asterisk/queues.conf:ro
+      # Máy nhánh động do backend Go sinh ra (pjsip.conf #tryinclude thư mục này).
+      - pjsip_generated:/etc/asterisk/pjsip_generated:ro
       # File âm thanh tự thu. Trong dialplan gọi bằng tên "custom/<tên-file>".
       - ./infra/asterisk/sounds:/var/lib/asterisk/sounds/custom:ro
       # Nơi lưu ghi âm cuộc gọi. Entrypoint của image tự chown cho user asterisk.
@@ -134,14 +137,54 @@ services:
     networks:
       - kallo-net
 
-  # Sau này thêm service backend (Go) và frontend (Vue) ở đây.
-  # Backend sẽ mount chung volume ghi âm ở chế độ chỉ đọc:
-  #   - recordings:/var/spool/asterisk/recordings:ro
+  # ------------------------------------------------------------ Backend (Go)
+  backend:
+    build:
+      context: ./backend
+    container_name: kallo-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      asterisk:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ}
+      HTTP_ADDR: ":8080"
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
+      REDIS_ADDR: redis:6379
+      MIGRATIONS_DIR: /app/migrations
+      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
+      AMI_ADDR: asterisk:5038
+      AMI_USER: kallo
+      AMI_SECRET: kallo_ami_dev_only
+      RECORDINGS_DIR: /var/spool/asterisk/recordings
+      PJSIP_GENERATED_OUT: /etc/asterisk/pjsip_generated/extensions.conf
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-openai/gpt-oss-20b}
+    volumes:
+      - recordings:/var/spool/asterisk/recordings:ro
+      - pjsip_generated:/etc/asterisk/pjsip_generated
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - kallo-net
 
 volumes:
   pgdata:
   redisdata:
   recordings:
+  pjsip_generated:
 
 networks:
   kallo-net:
