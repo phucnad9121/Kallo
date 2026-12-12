@@ -13,14 +13,11 @@
     <BaseCard title="Tạo hàng đợi mới" icon="fa-solid fa-plus">
       <form @submit.prevent="onCreateQueue" class="flex flex-wrap gap-3 items-end">
         <BaseInput v-model="name" label="Tên hàng đợi" placeholder="sales" icon="fa-solid fa-tag" required class="w-52" />
-        <div class="space-y-1.5">
-          <label class="block text-xs font-medium text-slate-600">Chiến lược đổ chuông</label>
-          <select v-model="strategy" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 focus:outline-none focus:border-[#16A34A]">
-            <option value="leastrecent">leastrecent (rảnh lâu nhất)</option>
-            <option value="ringall">ringall (đổ chuông tất cả)</option>
-            <option value="rrmemory">rrmemory (xoay vòng)</option>
-          </select>
-        </div>
+        <BaseSelect v-model="strategy" label="Chiến lược đổ chuông" icon="fa-solid fa-shuffle" class="w-60">
+          <option value="leastrecent">leastrecent (rảnh lâu nhất)</option>
+          <option value="ringall">ringall (đổ chuông tất cả)</option>
+          <option value="rrmemory">rrmemory (xoay vòng)</option>
+        </BaseSelect>
         <BaseButton type="submit" icon="fa-solid fa-circle-plus">Tạo hàng đợi</BaseButton>
       </form>
     </BaseCard>
@@ -74,6 +71,7 @@ import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
 import BaseInput from '../components/ui/BaseInput.vue';
+import BaseSelect from '../components/ui/BaseSelect.vue';
 
 interface QueueItem {
   id: string;

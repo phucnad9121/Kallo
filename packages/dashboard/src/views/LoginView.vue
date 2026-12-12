@@ -1,31 +1,58 @@
 <template>
-  <div class="min-h-screen flex items-center justify-center bg-slate-50 p-4">
-    <form
-      @submit.prevent="onSubmit"
-      class="w-full max-w-sm bg-white border border-slate-200 rounded-2xl p-7 space-y-5 shadow-sm"
-    >
-      <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-2xl bg-[#16A34A] text-white flex items-center justify-center text-xl shadow-sm">
-          <i class="fa-solid fa-headset"></i>
+  <div class="min-h-screen flex items-center justify-center bg-[#F8FAFC] p-4">
+    <div class="w-full max-w-3xl bg-white border border-slate-200/80 rounded-3xl shadow-md overflow-hidden grid md:grid-cols-12">
+      <!-- Left Green Hero Brand Panel -->
+      <div class="md:col-span-5 bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white p-8 flex flex-col justify-between">
+        <div class="space-y-4">
+          <div class="w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center text-2xl">
+            <i class="fa-solid fa-headset"></i>
+          </div>
+          <div>
+            <h1 class="text-2xl font-extrabold tracking-tight">Kallo PBX</h1>
+            <p class="text-xs text-green-100 mt-1">Tổng đài ảo WebRTC tích hợp AI</p>
+          </div>
         </div>
+
+        <ul class="space-y-3 text-xs text-green-50 my-8">
+          <li class="flex items-center gap-2.5">
+            <i class="fa-solid fa-circle-check text-white"></i>
+            <span>Gọi WebRTC trực tiếp trên trình duyệt</span>
+          </li>
+          <li class="flex items-center gap-2.5">
+            <i class="fa-solid fa-circle-check text-white"></i>
+            <span>Giám sát hàng đợi & Agent theo thời gian thực</span>
+          </li>
+          <li class="flex items-center gap-2.5">
+            <i class="fa-solid fa-circle-check text-white"></i>
+            <span>AI gỡ băng, tóm tắt & chấm điểm tự động</span>
+          </li>
+        </ul>
+
+        <div class="text-[11px] text-green-200/90">Asterisk 22 · Go · Vue 3 · Groq AI</div>
+      </div>
+
+      <!-- Right Form Panel -->
+      <form @submit.prevent="onSubmit" class="md:col-span-7 p-8 flex flex-col justify-center space-y-5">
         <div>
-          <h1 class="text-lg font-bold text-slate-900">Đăng nhập Kallo</h1>
-          <p class="text-xs text-slate-500">Tổng đài ảo tích hợp AI</p>
+          <h2 class="text-xl font-bold text-slate-900">Đăng nhập quản trị</h2>
+          <p class="text-xs text-slate-500 mt-1">Nhập tài khoản của bạn để truy cập bảng điều khiển</p>
         </div>
-      </div>
 
-      <BaseInput v-model="email" label="Email" type="email" icon="fa-solid fa-envelope" required />
-      <BaseInput v-model="password" label="Mật khẩu" type="password" icon="fa-solid fa-lock" required />
+        <div class="space-y-4">
+          <BaseInput v-model="email" label="Email" type="email" icon="fa-solid fa-envelope" required />
+          <BaseInput v-model="password" label="Mật khẩu" type="password" icon="fa-solid fa-lock" required />
+        </div>
 
-      <div v-if="error" class="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 p-3 rounded-xl">
-        <i class="fa-solid fa-circle-exclamation"></i>
-        <span>{{ error }}</span>
-      </div>
+        <div v-if="error" class="flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 p-3 rounded-2xl">
+          <i class="fa-solid fa-circle-exclamation"></i>
+          <span>{{ error }}</span>
+        </div>
 
-      <BaseButton type="submit" :loading="loading" icon="fa-solid fa-right-to-bracket" class="w-full">
-        {{ loading ? 'Đang đăng nhập...' : 'Đăng nhập' }}
-      </BaseButton>
-    </form>
+        <BaseButton type="submit" :loading="loading" icon="fa-solid fa-right-to-bracket" class="w-full">
+          {{ loading ? 'Đang đăng nhập...' : 'Đăng nhập hệ thống' }}
+        </BaseButton>
+      </form>
+    </div>
   </div>
 </template>
 
