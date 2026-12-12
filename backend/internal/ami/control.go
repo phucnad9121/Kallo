@@ -127,3 +127,36 @@ func (c *Controller) QueueRemove(ctx context.Context, queueName, extension strin
 	}
 	return nil
 }
+
+// DBPut ghi cặp key/value vào AstDB (dùng để đồng bộ danh sách chặn số blacklist tức thì).
+func (c *Controller) DBPut(ctx context.Context, family, key, val string) error {
+	resp, err := c.sender.SendAction(ctx, map[string]string{
+		"Action": "DBPut",
+		"Family": family,
+		"Key":    key,
+		"Val":    val,
+	})
+	if err != nil {
+		return err
+	}
+	if resp["Response"] != "Success" {
+		return fmt.Errorf("dbput failed: %s", resp["Message"])
+	}
+	return nil
+}
+
+// DBDel xóa key khỏi AstDB trên Asterisk.
+func (c *Controller) DBDel(ctx context.Context, family, key string) error {
+	resp, err := c.sender.SendAction(ctx, map[string]string{
+		"Action": "DBDel",
+		"Family": family,
+		"Key":    key,
+	})
+	if err != nil {
+		return err
+	}
+	if resp["Response"] == "Error" {
+		return fmt.Errorf("dbdel failed: %s", resp["Message"])
+	}
+	return nil
+}

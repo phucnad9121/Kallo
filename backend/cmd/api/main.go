@@ -158,7 +158,7 @@ func main() {
 		}),
 	}
 	if amiCtrl != nil {
-		opts = append(opts, httpapi.WithQueueSyncer(amiCtrl), httpapi.WithQueuePauser(amiCtrl))
+		opts = append(opts, httpapi.WithQueueSyncer(amiCtrl), httpapi.WithQueuePauser(amiCtrl), httpapi.WithBlacklistSyncer(amiCtrl))
 	}
 
 	httpSrv := &http.Server{

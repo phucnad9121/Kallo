@@ -36,6 +36,8 @@ type Server struct {
 	loginLimit  *loginLimiter
 	bhStore     *businessHoursStore
 	cbStore     *callbackStore
+	blStore     *blacklistStore
+	blSyncer    BlacklistSyncer
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -52,6 +54,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		loginLimit: newLoginLimiter(10, time.Minute),
 		bhStore:    newBusinessHoursStore(),
 		cbStore:    newCallbackStore(),
+		blStore:    newBlacklistStore(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -68,6 +71,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerAIRoutes()
 	s.registerBusinessHoursRoutes()
 	s.registerCallbackRoutes()
+	s.registerBlacklistRoutes()
 	return s
 }
 
