@@ -41,6 +41,7 @@ const router = useRouter();
 const navItems = [
   { to: '/', label: 'Tổng quan' },
   { to: '/extensions', label: 'Máy nhánh' },
+  { to: '/queues', label: 'Hàng đợi (Queue)' },
 ];
 
 function onLogout() {
