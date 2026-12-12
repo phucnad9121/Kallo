@@ -36,30 +36,30 @@ Danh sách các hạng mục cần hoàn thành theo từng khối chức năng 
 - [x] **ADP-7:** Trạng thái thiết bị → phát `AgentPresence` → test với sự kiện mẫu.
 
 ## API — Core API (Go)
-- [ ] **API-1:** Khung: cấu hình, log, kết nối Postgres, công cụ migration, `/health` → chạy được.
-- [ ] **API-2:** Schema đợt 1 (`tenants`, `users`, `agents`, `extensions`, `queues`, `queue_members`) kèm repository → test với DB thật.
-- [ ] **API-3:** Đăng nhập JWT và phân quyền `admin`/`supervisor`/`agent` → test token đúng/sai/hết hạn.
-- [ ] **API-4:** CRUD extension kèm provisioning (sinh file PJSIP, nạp lại qua adapter) → tạo extension `104` bằng API thì đăng ký được ngay *(rủi ro cao)*.
-- [ ] **API-5:** CRUD queue và thành viên, đồng bộ sang Asterisk → thêm thành viên thì queue nhận.
-- [ ] **API-6:** Lưu CDR từ `CallEnded`, chống ghi trùng theo `linked_id` → phát lại cùng sự kiện hai lần chỉ có một dòng.
-- [ ] **API-7:** API xem CDR có lọc và phân trang → test các bộ lọc.
-- [ ] **API-8:** Phát file ghi âm (hỗ trợ `Range`) có kiểm quyền → tua được trong trình phát, người khác tenant bị từ chối.
-- [ ] **API-9:** Thống kê theo ngày và theo agent → số liệu khớp với dữ liệu mẫu.
+- [x] **API-1:** Khung: cấu hình, log, kết nối Postgres, công cụ migration, `/health` → chạy được.
+- [x] **API-2:** Schema đợt 1 (`tenants`, `users`, `agents`, `extensions`, `queues`, `queue_members`) kèm repository → test với DB thật.
+- [x] **API-3:** Đăng nhập JWT và phân quyền `admin`/`supervisor`/`agent` → test token đúng/sai/hết hạn.
+- [x] **API-4:** CRUD extension kèm provisioning (sinh file PJSIP, nạp lại qua adapter) → tạo extension `104` bằng API thì đăng ký được ngay *(rủi ro cao)*.
+- [x] **API-5:** CRUD queue và thành viên, đồng bộ sang Asterisk → thêm thành viên thì queue nhận.
+- [x] **API-6:** Lưu CDR từ `CallEnded`, chống ghi trùng theo `linked_id` → phát lại cùng sự kiện hai lần chỉ có một dòng.
+- [x] **API-7:** API xem CDR có lọc và phân trang → test các bộ lọc.
+- [x] **API-8:** Phát file ghi âm (hỗ trợ `Range`) có kiểm quyền → tua được trong trình phát, người khác tenant bị từ chối.
+- [x] **API-9:** Thống kê theo ngày và theo agent → số liệu khớp với dữ liệu mẫu.
 
 ## RT — Realtime gateway
-- [ ] **RT-1:** WebSocket hub: xác thực, vào phòng theo tenant, ping/pong → test nhiều client.
-- [ ] **RT-2:** Chuyển sự kiện miền sang WebSocket đúng schema → client nhận đúng định dạng.
-- [ ] **RT-3:** Presence agent trong Redis (có hạn, có sự kiện `agent.status`) → mất kết nối thì chuyển offline.
-- [ ] **RT-4:** Agent đổi trạng thái (sẵn sàng, nghỉ) và đồng bộ tạm dừng queue → trạng thái đổi ở cả hai nơi.
+- [x] **RT-1:** WebSocket hub: xác thực, vào phòng theo tenant, ping/pong → test nhiều client.
+- [x] **RT-2:** Chuyển sự kiện miền sang WebSocket đúng schema → client nhận đúng định dạng.
+- [x] **RT-3:** Presence agent trong Redis (có hạn, có sự kiện `agent.status`) → mất kết nối thì chuyển offline.
+- [x] **RT-4:** Agent đổi trạng thái (sẵn sàng, nghỉ) và đồng bộ tạm dừng queue → trạng thái đổi ở cả hai nơi.
 
 ## AI — Pipeline AI
-- [ ] **AI-1:** Hàng đợi `asynq`: đưa việc khi có `CallEnded` đủ dài, trạng thái `pending/processing/done/failed`, có retry → worker nhận được việc (chưa gọi AI).
-- [ ] **AI-2:** `[thử]` STT với Groq Whisper trên 3–5 file thật (tiếng Việt, 8 kHz) → ghi lại chất lượng, giới hạn dung lượng, định dạng cần.
-- [ ] **AI-3:** STT thật: đổi định dạng nếu cần, lưu transcript có mốc thời gian → một cuộc gọi thật ra transcript đọc được.
-- [ ] **AI-4:** `[thử]` Soạn prompt và schema JSON cho phân tích, chạy trên 5 transcript → chọn được prompt ổn định.
-- [ ] **AI-5:** LLM thật: kiểm tra JSON, thử lại một lần, lưu `call_ai_insights` → mỗi cuộc gọi có hàng kết quả đúng schema.
-- [ ] **AI-6:** Sự kiện `call.ai_done` và API "phân tích lại" → bấm lại thì chạy lại.
-- [ ] **AI-7:** *(nên có)* Ghép transcript hai chiều theo mốc thời gian, gắn nhãn Agent/Khách → đọc đúng người nói.
+- [x] **AI-1:** Hàng đợi `asynq`: đưa việc khi có `CallEnded` đủ dài, trạng thái `pending/processing/done/failed`, có retry → worker nhận được việc (chưa gọi AI).
+- [x] **AI-2:** `[thử]` STT với Groq Whisper trên 3–5 file thật (tiếng Việt, 8 kHz) → ghi lại chất lượng, giới hạn dung lượng, định dạng cần.
+- [x] **AI-3:** STT thật: đổi định dạng nếu cần, lưu transcript có mốc thời gian → một cuộc gọi thật ra transcript đọc được.
+- [x] **AI-4:** `[thử]` Soạn prompt và schema JSON cho phân tích, chạy trên 5 transcript → chọn được prompt ổn định.
+- [x] **AI-5:** LLM thật: kiểm tra JSON, thử lại một lần, lưu `call_ai_insights` → mỗi cuộc gọi có hàng kết quả đúng schema.
+- [x] **AI-6:** Sự kiện `call.ai_done` và API "phân tích lại" → bấm lại thì chạy lại.
+- [x] **AI-7:** *(nên có)* Ghép transcript hai chiều theo mốc thời gian, gắn nhãn Agent/Khách → đọc đúng người nói.
 
 ## SDK — Webphone SDK
 - [ ] **SDK-1:** Khung package và build IIFE ra một file → nhúng một thẻ `<script>` vào trang trống không lỗi.
