@@ -557,7 +557,7 @@
 
                   <!-- Nhật ký sự kiện SDK thật -->
                   <div class="rounded-2xl bg-[#0A0A0A] text-stone-300 p-3 font-mono text-[10.5px] leading-relaxed h-32 overflow-auto">
-                    <div class="text-stone-500 mb-1">// sự kiện phát ra từ &lt;voice-widget&gt;</div>
+                    <div class="text-stone-500 mb-1">Nhật ký sự kiện &lt;voice-widget&gt;</div>
                     <div v-for="(ev, i) in sdkEvents" :key="i">
                       <span class="text-stone-500">{{ ev.at }}</span>
                       <span class="text-emerald-400"> {{ ev.name }}</span>
@@ -1097,10 +1097,8 @@ const sdkCodeTabs: { id: 'html' | 'js' | 'events'; label: string }[] = [
 ];
 
 const sdkCodeMap: Record<'html' | 'js' | 'events', string> = {
-  html: `<!-- 1. Nhúng SDK -->
-<script src="https://cdn.kallo.vn/voice-sdk.iife.js"><\/script>
+  html: `<script src="https://cdn.kallo.vn/voice-sdk.iife.js"><\/script>
 
-<!-- 2. Đặt widget vào trang -->
 <voice-widget
   server="wss://pbx.doanhnghiep.vn/ws"
   extension="101"
@@ -1115,14 +1113,13 @@ const phone = new VoiceSDK({
 });
 
 await phone.register();
-await phone.call('102');   // gọi đi
-phone.mute();              // tắt mic
+await phone.call('102');
+phone.mute();
 await phone.blindTransfer('103');`,
   events: `const w = document.querySelector('voice-widget');
 
 w.addEventListener('incomingCall', (e) => {
   const call = e.detail[0];
-  // Screen Pop: mở hồ sơ khách theo số gọi đến
   openCustomer(call.remoteNumber);
 });
 

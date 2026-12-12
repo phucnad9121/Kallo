@@ -423,7 +423,20 @@ function pressKey(k: string) {
   }
 }
 
+const FA_CSS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css';
+
+function ensureFontAwesomeInDocument() {
+  if (typeof document === 'undefined') return;
+  if (document.querySelector(`link[data-kallo-fa="1"]`)) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = FA_CSS_URL;
+  link.setAttribute('data-kallo-fa', '1');
+  document.head.appendChild(link);
+}
+
 onMounted(() => {
+  ensureFontAwesomeInDocument();
   if (props.server && props.extension && props.password) {
     void doRegister();
   }
