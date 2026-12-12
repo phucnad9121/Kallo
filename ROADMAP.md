@@ -84,9 +84,9 @@ Danh sách các hạng mục cần hoàn thành theo từng khối chức năng 
 - [x] **DSH-9:** *(tùy chọn)* Cấu hình IVR đơn giản → đổi lời chào và phím rẽ nhánh.
 
 ## CRM — Trang demo
-- [ ] **CRM-1:** Trang demo và danh sách khách mẫu, nhúng SDK bằng một thẻ `<script>` → widget hiện lên.
-- [ ] **CRM-2:** Popup thông tin khách theo số gọi đến → đúng hồ sơ.
-- [ ] **CRM-3:** Nút gọi nhanh cạnh mỗi khách → bấm thì gọi đi.
+- [x] **CRM-1:** Trang demo và danh sách khách mẫu, nhúng SDK bằng một thẻ `<script>` → widget hiện lên.
+- [x] **CRM-2:** Popup thông tin khách theo số gọi đến → đúng hồ sơ.
+- [x] **CRM-3:** Nút gọi nhanh cạnh mỗi khách → bấm thì gọi đi.
 
 ## Xuyên suốt
 - [ ] **E2E-1:** Bài kiểm tra xuyên suốt: đăng ký, gọi nhau, rồi có CDR, có sự kiện WebSocket, có file ghi âm.
