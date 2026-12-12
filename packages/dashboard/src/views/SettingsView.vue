@@ -8,7 +8,7 @@
           type="button"
           @click="tab = item.id"
           class="px-4 py-1.5 rounded-full text-xs font-semibold transition inline-flex items-center gap-2"
-          :class="tab === item.id ? 'bg-[#16A34A] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+          :class="tab === item.id ? 'bg-[#0A0A0A] text-white shadow-2xs' : 'text-stone-600 hover:text-[#0A0A0A]'"
         >
           <i :class="item.icon"></i>
           <span>{{ item.label }}</span>

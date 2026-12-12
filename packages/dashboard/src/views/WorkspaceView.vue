@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="space-y-5">
     <!-- Top Workspace Header -->
     <div class="flex flex-wrap items-center justify-between gap-3">
@@ -18,7 +18,7 @@
             type="button"
             @click="sp.setAgentStatus('available')"
             class="px-3 py-1 rounded-full transition inline-flex items-center gap-1.5"
-            :class="sp.agentStatus === 'available' ? 'bg-[#16A34A] text-white' : 'text-slate-600 hover:text-slate-900'"
+            :class="sp.agentStatus === 'available' ? 'bg-[#0A0A0A] text-white' : 'text-slate-600 hover:text-slate-900'"
           >
             <i class="fa-solid fa-circle-check text-[11px]"></i>
             <span>Sẵn sàng</span>
@@ -66,7 +66,7 @@
               v-model="search"
               type="text"
               placeholder="Tìm tên, số, công ty..."
-              class="w-full bg-slate-50 border border-slate-200 rounded-full pl-9 pr-3.5 py-2 text-xs text-slate-700 focus:outline-none focus:bg-white focus:border-[#16A34A] transition"
+              class="w-full bg-slate-50 border border-slate-200 rounded-full pl-9 pr-3.5 py-2 text-xs text-slate-700 focus:outline-none focus:bg-white focus:border-[#0A0A0A] transition"
             />
           </div>
           <div class="flex flex-wrap gap-1">
@@ -76,7 +76,7 @@
               type="button"
               @click="tierFilter = t"
               class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition"
-              :class="tierFilter === t ? 'bg-[#16A34A] text-white' : 'bg-slate-100 text-slate-600 hover:bg-green-50 hover:text-[#15803D]'"
+              :class="tierFilter === t ? 'bg-[#0A0A0A] text-white' : 'bg-slate-100 text-slate-600 hover:bg-[#F5F5F4] hover:text-[#0A0A0A]'"
             >
               {{ t }}
             </button>
@@ -89,26 +89,26 @@
             :key="c.id"
             @click="selectedId = c.id"
             class="p-3.5 cursor-pointer transition flex items-center justify-between gap-2"
-            :class="selectedId === c.id ? 'bg-green-50/70' : 'hover:bg-slate-50'"
+            :class="selectedId === c.id ? 'bg-[#F5F5F4]' : 'hover:bg-slate-50'"
           >
             <div class="flex items-center gap-2.5 min-w-0">
               <span
                 class="w-9 h-9 rounded-full text-xs font-bold flex items-center justify-center shrink-0"
-                :class="selectedId === c.id ? 'bg-[#16A34A] text-white' : 'bg-slate-100 text-slate-600'"
+                :class="selectedId === c.id ? 'bg-[#0A0A0A] text-white' : 'bg-slate-100 text-slate-600'"
               >
                 {{ initials(c.name) }}
               </span>
               <div class="min-w-0">
                 <div class="text-xs font-bold text-slate-900 truncate">{{ c.name }}</div>
                 <div class="text-[11px] text-slate-500 truncate">{{ c.company || 'Khách lẻ' }}</div>
-                <div class="font-mono text-[11px] font-semibold text-[#16A34A]">{{ c.phone }}</div>
+                <div class="font-mono text-[11px] font-semibold text-[#0A0A0A]">{{ c.phone }}</div>
               </div>
             </div>
             <button
               type="button"
               @click.stop="callNumber(c.phone)"
               title="Gọi ngay"
-              class="w-8 h-8 rounded-full bg-green-50 text-[#16A34A] hover:bg-[#16A34A] hover:text-white flex items-center justify-center transition shrink-0"
+              class="w-8 h-8 rounded-full bg-[#F5F5F4] text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white flex items-center justify-center transition shrink-0"
             >
               <i class="fa-solid fa-phone text-xs"></i>
             </button>
@@ -149,7 +149,7 @@
           <div class="bg-white border border-slate-200/80 rounded-3xl p-6 shadow-xs space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-4">
               <div class="flex items-center gap-3.5">
-                <span class="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white text-lg font-extrabold flex items-center justify-center shrink-0">
+                <span class="w-14 h-14 rounded-2xl bg-[#0A0A0A] text-white text-lg font-extrabold flex items-center justify-center shrink-0">
                   {{ initials(selectedCustomer.name) }}
                 </span>
                 <div>
@@ -161,7 +161,7 @@
                   </div>
                   <div class="text-xs text-slate-500 mt-0.5">{{ selectedCustomer.company || 'Khách hàng cá nhân' }}</div>
                   <div class="flex flex-wrap items-center gap-3 mt-1.5 text-xs text-slate-600">
-                    <span class="font-mono font-bold text-[#16A34A]">
+                    <span class="font-mono font-bold text-[#0A0A0A]">
                       <i class="fa-solid fa-phone mr-1"></i>{{ selectedCustomer.phone }}
                     </span>
                     <span v-if="selectedCustomer.email">
@@ -185,7 +185,7 @@
                   v-model="noteDraft"
                   type="text"
                   placeholder="Nhập ghi chú cuộc gọi, lịch hẹn gọi lại..."
-                  class="flex-1 bg-slate-50 border border-slate-200 rounded-full px-4 py-2 text-xs text-slate-800 focus:outline-none focus:bg-white focus:border-[#16A34A]"
+                  class="flex-1 bg-slate-50 border border-slate-200 rounded-full px-4 py-2 text-xs text-slate-800 focus:outline-none focus:bg-white focus:border-[#0A0A0A]"
                 />
                 <BaseButton type="submit" size="sm" icon="fa-solid fa-plus">Lưu</BaseButton>
               </form>
@@ -230,7 +230,7 @@
                   </BaseBadge>
                   <RouterLink
                     :to="'/app/calls/' + call.id"
-                    class="w-7 h-7 rounded-full bg-green-50 text-[#16A34A] hover:bg-[#16A34A] hover:text-white flex items-center justify-center transition"
+                    class="w-7 h-7 rounded-full bg-[#F5F5F4] text-[#0A0A0A] hover:bg-[#0A0A0A] hover:text-white flex items-center justify-center transition"
                     title="Nghe lại & Xem AI"
                   >
                     <i class="fa-solid fa-play text-[10px]"></i>
@@ -254,7 +254,7 @@
           <!-- Softphone Header -->
           <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
             <div class="flex items-center gap-2.5">
-              <span class="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white flex items-center justify-center text-sm">
+              <span class="w-9 h-9 rounded-2xl bg-[#0A0A0A] text-white flex items-center justify-center text-sm">
                 <i class="fa-solid fa-headset"></i>
               </span>
               <div>
@@ -275,14 +275,14 @@
             <!-- Incoming Call Alert -->
             <div
               v-if="sp.incomingCall"
-              class="rounded-2xl bg-green-50 border border-[#16A34A] p-4 space-y-3"
+              class="rounded-2xl bg-[#F5F5F4] border border-[#0A0A0A] p-4 space-y-3"
             >
               <div class="flex items-center gap-3">
-                <span class="w-10 h-10 rounded-full bg-[#16A34A] text-white flex items-center justify-center animate-pulse">
+                <span class="w-10 h-10 rounded-full bg-[#0A0A0A] text-white flex items-center justify-center animate-pulse">
                   <i class="fa-solid fa-phone-volume"></i>
                 </span>
                 <div>
-                  <div class="text-[11px] font-bold uppercase text-[#16A34A]">Cuộc gọi đến</div>
+                  <div class="text-[11px] font-bold uppercase text-[#0A0A0A]">Cuộc gọi đến</div>
                   <div class="text-sm font-extrabold text-slate-900">
                     {{ callerDisplayName(sp.incomingCall.remoteNumber) }}
                   </div>
@@ -316,7 +316,7 @@
                 <button
                   type="button"
                   @click="showAdvanced = !showAdvanced"
-                  class="text-[11px] font-semibold text-slate-500 hover:text-[#16A34A] inline-flex items-center gap-1"
+                  class="text-[11px] font-semibold text-slate-500 hover:text-[#0A0A0A] inline-flex items-center gap-1"
                 >
                   <i :class="showAdvanced ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-right'" class="text-[9px]"></i>
                   <span>Cấu hình máy chủ SIP nâng cao</span>
@@ -341,11 +341,11 @@
               <!-- Active Call Box -->
               <div
                 v-if="sp.activeCall"
-                class="rounded-2xl bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white p-4 space-y-3"
+                class="rounded-2xl bg-[#0A0A0A] text-white p-4 space-y-3"
               >
                 <div class="flex items-center justify-between">
                   <div>
-                    <div class="text-xs text-green-100">
+                    <div class="text-xs text-stone-400">
                       {{ sp.activeCall.held ? 'Đang giữ máy' : sp.activeCall.state === 'active' ? 'Đang nói chuyện' : 'Đang đổ chuông...' }}
                     </div>
                     <div class="text-base font-extrabold mt-0.5">
@@ -362,7 +362,7 @@
                     type="button"
                     @click="sp.toggleMute()"
                     class="py-2 rounded-xl text-xs font-semibold flex flex-col items-center gap-1 transition"
-                    :class="sp.activeCall.muted ? 'bg-white text-[#15803D]' : 'bg-white/15 hover:bg-white/25 text-white'"
+                    :class="sp.activeCall.muted ? 'bg-white text-[#0A0A0A]' : 'bg-white/15 hover:bg-white/25 text-white'"
                   >
                     <i :class="sp.activeCall.muted ? 'fa-solid fa-microphone-slash' : 'fa-solid fa-microphone'"></i>
                     <span>{{ sp.activeCall.muted ? 'Bật mic' : 'Tắt mic' }}</span>
@@ -372,7 +372,7 @@
                     type="button"
                     @click="sp.toggleHold()"
                     class="py-2 rounded-xl text-xs font-semibold flex flex-col items-center gap-1 transition"
-                    :class="sp.activeCall.held ? 'bg-white text-[#15803D]' : 'bg-white/15 hover:bg-white/25 text-white'"
+                    :class="sp.activeCall.held ? 'bg-white text-[#0A0A0A]' : 'bg-white/15 hover:bg-white/25 text-white'"
                   >
                     <i :class="sp.activeCall.held ? 'fa-solid fa-play' : 'fa-solid fa-pause'"></i>
                     <span>{{ sp.activeCall.held ? 'Tiếp tục' : 'Giữ máy' }}</span>
@@ -382,7 +382,7 @@
                     type="button"
                     @click="showTransfer = !showTransfer"
                     class="py-2 rounded-xl text-xs font-semibold flex flex-col items-center gap-1 transition"
-                    :class="showTransfer ? 'bg-white text-[#15803D]' : 'bg-white/15 hover:bg-white/25 text-white'"
+                    :class="showTransfer ? 'bg-white text-[#0A0A0A]' : 'bg-white/15 hover:bg-white/25 text-white'"
                   >
                     <i class="fa-solid fa-share"></i>
                     <span>Chuyển</span>
@@ -400,7 +400,7 @@
                   <button
                     type="button"
                     @click="onTransfer"
-                    class="px-3.5 py-1.5 rounded-full bg-white text-[#15803D] text-xs font-bold hover:bg-green-50"
+                    class="px-3.5 py-1.5 rounded-full bg-white text-[#0A0A0A] text-xs font-bold hover:bg-[#F5F5F4]"
                   >
                     Gửi
                   </button>
@@ -423,13 +423,13 @@
                   type="text"
                   placeholder="Nhập số cần gọi..."
                   @keyup.enter="callNumber(dialNumber)"
-                  class="w-full bg-slate-50 border border-slate-200 rounded-2xl py-2.5 pl-4 pr-10 text-center font-mono text-lg font-bold text-slate-900 tracking-wider focus:outline-none focus:bg-white focus:border-[#16A34A]"
+                  class="w-full bg-slate-50 border border-slate-200 rounded-2xl py-2.5 pl-4 pr-10 text-center font-mono text-lg font-bold text-slate-900 tracking-wider focus:outline-none focus:bg-white focus:border-[#0A0A0A]"
                 />
                 <button
                   v-if="dialNumber"
                   type="button"
                   @click="dialNumber = dialNumber.slice(0, -1)"
-                  class="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full text-slate-400 hover:text-[#16A34A] hover:bg-green-50 flex items-center justify-center"
+                  class="absolute right-2.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full text-slate-400 hover:text-[#0A0A0A] hover:bg-[#F5F5F4] flex items-center justify-center"
                 >
                   <i class="fa-solid fa-delete-left text-xs"></i>
                 </button>
@@ -442,7 +442,7 @@
                   :key="k.d"
                   type="button"
                   @click="pressKey(k.d)"
-                  class="py-2.5 rounded-2xl bg-slate-50 border border-slate-100 hover:bg-green-50 hover:border-green-200 hover:text-[#15803D] transition flex flex-col items-center justify-center active:scale-95"
+                  class="py-2.5 rounded-2xl bg-slate-50 border border-slate-100 hover:bg-[#F5F5F4] hover:border-stone-200 hover:text-[#0A0A0A] transition flex flex-col items-center justify-center active:scale-95"
                 >
                   <span class="text-base font-bold leading-none">{{ k.d }}</span>
                   <span v-if="k.s" class="text-[9px] text-slate-400 font-semibold mt-0.5">{{ k.s }}</span>
