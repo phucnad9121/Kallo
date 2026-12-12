@@ -40,6 +40,7 @@ const router = useRouter();
 
 const navItems = [
   { to: '/', label: 'Tổng quan' },
+  { to: '/extensions', label: 'Máy nhánh' },
 ];
 
 function onLogout() {
