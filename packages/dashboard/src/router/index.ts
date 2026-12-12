@@ -5,6 +5,7 @@ import LoginView from '../views/LoginView.vue';
 import HomeView from '../views/HomeView.vue';
 import ExtensionsView from '../views/ExtensionsView.vue';
 import QueuesView from '../views/QueuesView.vue';
+import CallsView from '../views/CallsView.vue';
 
 const router = createRouter({
   history: createWebHistory(),
@@ -17,6 +18,7 @@ const router = createRouter({
         { path: '', name: 'home', component: HomeView },
         { path: 'extensions', name: 'extensions', component: ExtensionsView },
         { path: 'queues', name: 'queues', component: QueuesView },
+        { path: 'calls', name: 'calls', component: CallsView },
       ],
     },
   ],

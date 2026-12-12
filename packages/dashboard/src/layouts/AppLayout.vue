@@ -42,6 +42,7 @@ const navItems = [
   { to: '/', label: 'Tổng quan' },
   { to: '/extensions', label: 'Máy nhánh' },
   { to: '/queues', label: 'Hàng đợi (Queue)' },
+  { to: '/calls', label: 'Lịch sử cuộc gọi' },
 ];
 
 function onLogout() {
