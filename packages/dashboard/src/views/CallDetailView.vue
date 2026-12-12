@@ -6,7 +6,7 @@
       icon="fa-solid fa-microphone-lines"
     >
       <template #actions>
-        <RouterLink to="/calls">
+        <RouterLink to="/app/calls">
           <BaseButton variant="secondary" size="sm" icon="fa-solid fa-arrow-left">Quay lại</BaseButton>
         </RouterLink>
         <BaseButton

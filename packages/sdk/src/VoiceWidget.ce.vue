@@ -407,7 +407,7 @@ async function doTransfer() {
   if (!target) return;
   errorMsg.value = '';
   try {
-    await sdk.transfer(target);
+    await sdk.blindTransfer(target);
     showTransfer.value = false;
     transferTarget.value = '';
   } catch (e) {

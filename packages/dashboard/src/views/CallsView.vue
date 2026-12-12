@@ -132,7 +132,7 @@
               <td class="px-6 py-3.5 font-mono text-xs text-slate-600">{{ formatDuration(c.duration) }}</td>
               <td class="px-6 py-3.5 text-right">
                 <RouterLink
-                  :to="'/calls/' + c.id"
+                  :to="'/app/calls/' + c.id"
                   class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-green-50 hover:bg-[#16A34A] text-[#15803D] hover:text-white text-xs font-semibold transition"
                 >
                   <i class="fa-solid fa-circle-play"></i>
