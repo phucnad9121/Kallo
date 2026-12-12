@@ -45,6 +45,7 @@ const navItems = [
   { to: '/queues', label: 'Hàng đợi (Queue)' },
   { to: '/calls', label: 'Lịch sử cuộc gọi' },
   { to: '/stats', label: 'Thống kê' },
+  { to: '/ivr', label: 'Cấu hình IVR' },
 ];
 
 function onLogout() {
