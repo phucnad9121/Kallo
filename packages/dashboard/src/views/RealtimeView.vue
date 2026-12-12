@@ -140,12 +140,34 @@
                   </div>
                 </div>
               </div>
-              <BaseBadge
-                :tone="c.state === 'answered' ? 'success' : 'warning'"
-                :icon="c.state === 'answered' ? 'fa-solid fa-wave-square' : 'fa-solid fa-bell'"
-              >
-                {{ c.state === 'answered' ? 'Đang nói chuyện' : 'Đang đổ chuông' }}
-              </BaseBadge>
+              <div class="flex flex-wrap items-center gap-2">
+                <BaseBadge
+                  :tone="c.state === 'answered' ? 'success' : 'warning'"
+                  :icon="c.state === 'answered' ? 'fa-solid fa-wave-square' : 'fa-solid fa-bell'"
+                >
+                  {{ c.state === 'answered' ? 'Đang nói chuyện' : 'Đang đổ chuông' }}
+                </BaseBadge>
+                <button
+                  v-if="c.state === 'answered'"
+                  type="button"
+                  @click="startSpy(c.agent_ext || c.callee, 'listen')"
+                  class="px-3 py-1 rounded-full bg-white border border-slate-200 hover:border-[#16A34A] hover:text-[#16A34A] text-xs font-semibold transition inline-flex items-center gap-1"
+                  title="Nghe lén cuộc gọi (ChanSpy Listen)"
+                >
+                  <i class="fa-solid fa-ear-listen text-[11px]"></i>
+                  <span>Nghe lén</span>
+                </button>
+                <button
+                  v-if="c.state === 'answered'"
+                  type="button"
+                  @click="startSpy(c.agent_ext || c.callee, 'whisper')"
+                  class="px-3 py-1 rounded-full bg-green-50 border border-green-200 hover:bg-[#16A34A] hover:text-white text-[#15803D] text-xs font-semibold transition inline-flex items-center gap-1"
+                  title="Nhắc bài trực tiếp cho Agent (ChanSpy Whisper)"
+                >
+                  <i class="fa-solid fa-comment-dots text-[11px]"></i>
+                  <span>Nhắc bài</span>
+                </button>
+              </div>
             </div>
           </div>
           <EmptyState
@@ -232,6 +254,24 @@ async function setStatus(status: 'available' | 'break') {
         : `Máy nhánh ${myExt.value.trim()} đã Tạm nghỉ (QueuePause).`;
   } finally {
     updating.value = false;
+  }
+}
+
+async function startSpy(targetExt: string, mode: 'listen' | 'whisper') {
+  const sup = myExt.value.trim();
+  if (!sup || !targetExt) return;
+  feedback.value = '';
+  try {
+    await apiFetch('/calls/chanspy', {
+      method: 'POST',
+      body: JSON.stringify({ supervisor_ext: sup, target_ext: targetExt, mode }),
+    });
+    feedback.value =
+      mode === 'whisper'
+        ? `Đang gọi máy ${sup} để nhắc bài cho máy nhánh ${targetExt}.`
+        : `Đang gọi máy ${sup} để nghe lén máy nhánh ${targetExt}.`;
+  } catch (e) {
+    feedback.value = e instanceof Error ? e.message : 'Không khởi tạo được ChanSpy';
   }
 }
 

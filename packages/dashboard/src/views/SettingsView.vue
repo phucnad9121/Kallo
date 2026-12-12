@@ -18,7 +18,8 @@
 
     <ExtensionsView v-if="tab === 'extensions'" />
     <QueuesView v-else-if="tab === 'queues'" />
-    <IvrView v-else />
+    <IvrView v-else-if="tab === 'ivr'" />
+    <BlacklistView v-else />
   </div>
 </template>
 
@@ -28,23 +29,25 @@ import { useRoute } from 'vue-router';
 import ExtensionsView from './ExtensionsView.vue';
 import QueuesView from './QueuesView.vue';
 import IvrView from './IvrView.vue';
+import BlacklistView from './BlacklistView.vue';
 
-type TabId = 'extensions' | 'queues' | 'ivr';
+type TabId = 'extensions' | 'queues' | 'ivr' | 'blacklist';
 
 const tabs: { id: TabId; label: string; icon: string }[] = [
   { id: 'extensions', label: 'Máy nhánh (Extensions)', icon: 'fa-solid fa-phone-volume' },
   { id: 'queues', label: 'Hàng đợi (Queues)', icon: 'fa-solid fa-users-line' },
   { id: 'ivr', label: 'Kịch bản IVR', icon: 'fa-solid fa-sitemap' },
+  { id: 'blacklist', label: 'Chặn số (Blacklist)', icon: 'fa-solid fa-ban' },
 ];
 
 const route = useRoute();
 const initialTab = (route.query.tab as TabId) || 'extensions';
-const tab = ref<TabId>(['extensions', 'queues', 'ivr'].includes(initialTab) ? initialTab : 'extensions');
+const tab = ref<TabId>(['extensions', 'queues', 'ivr', 'blacklist'].includes(initialTab) ? initialTab : 'extensions');
 
 watch(
   () => route.query.tab,
   (val) => {
-    if (val === 'extensions' || val === 'queues' || val === 'ivr') tab.value = val;
+    if (val === 'extensions' || val === 'queues' || val === 'ivr' || val === 'blacklist') tab.value = val;
   }
 );
 </script>

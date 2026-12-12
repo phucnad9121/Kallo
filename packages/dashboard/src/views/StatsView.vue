@@ -41,6 +41,61 @@
       />
     </div>
 
+    <!-- Queue SLA Bento Card -->
+    <BaseCard
+      title="Chỉ số SLA hàng đợi"
+      :subtitle="`Đo tỉ lệ cuộc gọi được bắt máy trong vòng ${slaThreshold} giây`"
+      icon="fa-solid fa-gauge-high"
+    >
+      <template #actions>
+        <div class="inline-flex items-center bg-slate-100 rounded-full p-0.5 text-xs font-semibold">
+          <button
+            v-for="t in [15, 20, 30]"
+            :key="t"
+            type="button"
+            @click="changeThreshold(t)"
+            class="px-3 py-1 rounded-full transition"
+            :class="slaThreshold === t ? 'bg-[#16A34A] text-white' : 'text-slate-600 hover:text-slate-900'"
+          >
+            ≤ {{ t }}s
+          </button>
+        </div>
+      </template>
+
+      <div class="grid gap-4 md:grid-cols-12 items-center">
+        <div class="md:col-span-5 space-y-2">
+          <div class="flex items-baseline justify-between">
+            <span class="text-xs font-semibold text-slate-500">Đạt chuẩn SLA</span>
+            <span class="text-2xl font-extrabold text-[#16A34A] font-mono">{{ Math.round(sla.sla_percent) }}%</span>
+          </div>
+          <div class="h-3 bg-slate-100 rounded-full overflow-hidden">
+            <div
+              class="h-full bg-gradient-to-r from-[#16A34A] to-[#22C55E] rounded-full transition-all"
+              :style="{ width: `${Math.min(100, Math.round(sla.sla_percent))}%` }"
+            ></div>
+          </div>
+          <div class="text-[11px] text-slate-500">
+            {{ sla.within_sla_calls }} / {{ sla.total_calls }} cuộc gọi được nghe trong ngưỡng {{ slaThreshold }}s
+          </div>
+        </div>
+
+        <div class="md:col-span-7 grid grid-cols-3 gap-3 text-center">
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+            <div class="text-lg font-extrabold text-slate-900 font-mono">{{ sla.avg_wait_seconds.toFixed(1) }}s</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Thời gian chờ TB</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+            <div class="text-lg font-extrabold text-slate-900 font-mono">{{ sla.abandoned_calls }}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Cuộc gọi bỏ ngang</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+            <div class="text-lg font-extrabold text-amber-600 font-mono">{{ Math.round(sla.abandon_rate) }}%</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Tỉ lệ bỏ ngang</div>
+          </div>
+        </div>
+      </div>
+    </BaseCard>
+
     <!-- Bento 2-Col Charts -->
     <div class="grid gap-6 lg:grid-cols-12 items-start">
       <BaseCard
@@ -157,8 +212,30 @@ interface AgentStat {
   avg_duration: number;
 }
 
+interface SLAStat {
+  threshold_seconds: number;
+  total_calls: number;
+  answered_calls: number;
+  abandoned_calls: number;
+  within_sla_calls: number;
+  sla_percent: number;
+  avg_wait_seconds: number;
+  abandon_rate: number;
+}
+
 const daily = ref<DailyStat[]>([]);
 const agents = ref<AgentStat[]>([]);
+const slaThreshold = ref(20);
+const sla = ref<SLAStat>({
+  threshold_seconds: 20,
+  total_calls: 0,
+  answered_calls: 0,
+  abandoned_calls: 0,
+  within_sla_calls: 0,
+  sla_percent: 0,
+  avg_wait_seconds: 0,
+  abandon_rate: 0,
+});
 
 const sortedAgents = computed(() =>
   [...agents.value].sort((a, b) => b.answered - a.answered || b.total_calls - a.total_calls)
@@ -182,8 +259,19 @@ function barWidth(val: number, max: number) {
 }
 
 async function load() {
-  daily.value = (await apiFetch<DailyStat[]>('/stats/daily').catch(() => [])) || [];
-  agents.value = (await apiFetch<AgentStat[]>('/stats/agents').catch(() => [])) || [];
+  const [d, a, s] = await Promise.all([
+    apiFetch<DailyStat[]>('/stats/daily').catch(() => []),
+    apiFetch<AgentStat[]>('/stats/agents').catch(() => []),
+    apiFetch<SLAStat>(`/stats/sla?threshold=${slaThreshold.value}`).catch(() => sla.value),
+  ]);
+  daily.value = d || [];
+  agents.value = a || [];
+  if (s) sla.value = s;
+}
+
+function changeThreshold(sec: number) {
+  slaThreshold.value = sec;
+  void load();
 }
 
 onMounted(load);
