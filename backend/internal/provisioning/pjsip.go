@@ -38,7 +38,7 @@ func (p *PJSIPProvisioner) Sync(ctx context.Context, exts []domain.Extension) er
 			return err
 		}
 		tmp := p.OutPath + ".tmp"
-		if err := os.WriteFile(tmp, []byte(b.String()), 0o600); err != nil {
+		if err := os.WriteFile(tmp, []byte(b.String()), 0o644); err != nil {
 			return err
 		}
 		if err := os.Rename(tmp, p.OutPath); err != nil {
