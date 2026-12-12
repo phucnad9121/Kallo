@@ -179,6 +179,68 @@ export class VoiceSDK {
     }
   }
 
+  async hold(): Promise<void> {
+    await this.setHold(true);
+  }
+
+  async unhold(): Promise<void> {
+    await this.setHold(false);
+  }
+
+  protected async setHold(hold: boolean): Promise<void> {
+    if (!this.session || this.session.state !== SessionState.Established || !this.callInfo) {
+      throw new Error('Không có cuộc gọi đang kết nối');
+    }
+    await this.session.invite({
+      sessionDescriptionHandlerOptions: {
+        ...this.getSDHOptions(),
+        hold,
+      } as SessionDescriptionHandlerOptions,
+    });
+    this.setLocalTracksEnabled(!hold && !this.callInfo.muted);
+    this.callInfo.held = hold;
+    this.callInfo.state = hold ? 'held' : 'active';
+  }
+
+  mute(): void {
+    this.setLocalTracksEnabled(false);
+    if (this.callInfo) this.callInfo.muted = true;
+  }
+
+  unmute(): void {
+    this.setLocalTracksEnabled(!(this.callInfo?.held ?? false));
+    if (this.callInfo) this.callInfo.muted = false;
+  }
+
+  sendDTMF(tone: string): void {
+    if (!this.session || this.session.state !== SessionState.Established) return;
+    const sdh = this.session.sessionDescriptionHandler as SessionDescriptionHandler | undefined;
+    if (sdh && typeof sdh.sendDtmf === 'function') {
+      sdh.sendDtmf(tone);
+      return;
+    }
+    void this.session.info({
+      requestOptions: {
+        body: {
+          contentDisposition: 'render',
+          contentType: 'application/dtmf-relay',
+          content: `Signal=${tone}\r\nDuration=160`,
+        },
+      },
+    });
+  }
+
+  protected setLocalTracksEnabled(enabled: boolean): void {
+    const sdh = this.session?.sessionDescriptionHandler as SessionDescriptionHandler | undefined;
+    const pc = sdh?.peerConnection;
+    if (!pc) return;
+    for (const sender of pc.getSenders()) {
+      if (sender.track && sender.track.kind === 'audio') {
+        sender.track.enabled = enabled;
+      }
+    }
+  }
+
   protected handleIncomingInvite(invitation: Invitation): void {
     if (this.session) {
       void invitation.reject({ statusCode: 486, reasonPhrase: 'Busy Here' });
