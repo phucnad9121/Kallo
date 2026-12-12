@@ -33,9 +33,18 @@
 
       <!-- Right Form Panel -->
       <form @submit.prevent="onSubmit" class="md:col-span-7 p-8 flex flex-col justify-center space-y-5">
-        <div>
-          <h2 class="text-xl font-bold text-slate-900">Đăng nhập quản trị</h2>
-          <p class="text-xs text-slate-500 mt-1">Nhập tài khoản của bạn để truy cập bảng điều khiển</p>
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-xl font-bold text-slate-900">Đăng nhập hệ thống</h2>
+            <p class="text-xs text-slate-500 mt-1">Nhập tài khoản của bạn để truy cập tổng đài Kallo</p>
+          </div>
+          <RouterLink
+            to="/"
+            class="text-xs font-semibold text-slate-500 hover:text-[#16A34A] inline-flex items-center gap-1.5 transition"
+          >
+            <i class="fa-solid fa-arrow-left text-[11px]"></i>
+            <span>Trang chủ</span>
+          </RouterLink>
         </div>
 
         <div class="space-y-4">
@@ -58,7 +67,7 @@
 
 <script setup lang="ts">
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { RouterLink, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import BaseInput from '../components/ui/BaseInput.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -75,7 +84,7 @@ async function onSubmit() {
   error.value = '';
   try {
     await auth.login(email.value, password.value);
-    await router.push('/');
+    await router.push('/app');
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Đăng nhập thất bại';
   } finally {
