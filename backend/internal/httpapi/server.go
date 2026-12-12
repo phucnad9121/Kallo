@@ -26,7 +26,9 @@ type Server struct {
 	tokens      *auth.TokenManager
 	provisioner *provisioning.PJSIPProvisioner
 	queueSyncer QueueSyncer
+	queuePauser QueuePauser
 	hub         *realtime.Hub
+	presence    *realtime.PresenceService
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -51,6 +53,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerQueueRoutes()
 	s.registerCallRoutes()
 	s.registerStatsRoutes()
+	s.registerAgentStatusRoutes()
 	return s
 }
 
@@ -61,6 +64,8 @@ func WithTokenManager(tm *auth.TokenManager) Option        { return func(s *Serv
 func WithProvisioner(p *provisioning.PJSIPProvisioner) Option { return func(s *Server) { s.provisioner = p } }
 func WithQueueSyncer(q QueueSyncer) Option                    { return func(s *Server) { s.queueSyncer = q } }
 func WithHub(h *realtime.Hub) Option                          { return func(s *Server) { s.hub = h } }
+func WithPresence(p *realtime.PresenceService) Option         { return func(s *Server) { s.presence = p } }
+func WithQueuePauser(qp QueuePauser) Option                   { return func(s *Server) { s.queuePauser = qp } }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(w, r)

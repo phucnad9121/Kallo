@@ -71,3 +71,27 @@ func (c *Controller) ReloadPJSIP(ctx context.Context) error {
 	}
 	return nil
 }
+
+// QueuePause tạm dừng hoặc mở lại nhận cuộc gọi trong tất cả hàng đợi cho máy nhánh agent.
+func (c *Controller) QueuePause(ctx context.Context, extension string, paused bool, reason string) error {
+	pausedStr := "false"
+	if paused {
+		pausedStr = "true"
+	}
+	fields := map[string]string{
+		"Action":    "QueuePause",
+		"Interface": "PJSIP/" + extension,
+		"Paused":    pausedStr,
+	}
+	if reason != "" {
+		fields["Reason"] = reason
+	}
+	resp, err := c.sender.SendAction(ctx, fields)
+	if err != nil {
+		return err
+	}
+	if resp["Response"] != "Success" {
+		return fmt.Errorf("queue pause failed: %s", resp["Message"])
+	}
+	return nil
+}
