@@ -5,7 +5,8 @@ import type { CallInfo } from '../../../sdk/src/types';
 import { apiFetch } from '../api/client';
 
 const DEFAULT_WS_SERVER =
-  (import.meta.env.VITE_SIP_WS_URL as string | undefined) || 'ws://localhost:8088/ws';
+  (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_SIP_WS_URL ||
+  'ws://localhost:8088/ws';
 
 export const useSoftphoneStore = defineStore('softphone', () => {
   const sdk = new VoiceSDK();
@@ -151,7 +152,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     if (!clean) return;
     errorMsg.value = '';
     try {
-      await sdk.transfer(clean);
+      await sdk.blindTransfer(clean);
     } catch (e) {
       errorMsg.value = e instanceof Error ? e.message : String(e);
       throw e;
