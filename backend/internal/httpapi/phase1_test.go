@@ -48,13 +48,13 @@ func TestPhase1CorePBXEndpoints(t *testing.T) {
 	spy := &fakeSpyCtrl{}
 
 	now := time.Now().UTC()
-	_, _ = store.SaveCallLog(domain.CallLog{
-		TenantID: "t1", LinkedID: "c1", Caller: "0901", Callee: "101",
-		Disposition: "ANSWERED", Duration: 40, BillSec: 30, EndedAt: now, // wait=10s <= 20s
+	_, _ = store.UpsertCallLog(domain.CallLog{
+		ID: "c1", TenantID: "t1", LinkedID: "l1", Caller: "0901", Callee: "101",
+		Disposition: "ANSWERED", Duration: 40, Billsec: 30, EndedAt: now, // wait=10s <= 20s
 	})
-	_, _ = store.SaveCallLog(domain.CallLog{
-		TenantID: "t1", LinkedID: "c2", Caller: "0902", Callee: "102",
-		Disposition: "NO_ANSWER", Duration: 25, BillSec: 0, EndedAt: now.Add(-time.Minute),
+	_, _ = store.UpsertCallLog(domain.CallLog{
+		ID: "c2", TenantID: "t1", LinkedID: "l2", Caller: "0902", Callee: "102",
+		Disposition: "NO_ANSWER", Duration: 25, Billsec: 0, EndedAt: now.Add(-time.Minute),
 	})
 
 	srv := NewServer(nil, WithStore(store), WithTokenManager(tm), WithBlacklistSyncer(blSync), WithSpyController(spy))

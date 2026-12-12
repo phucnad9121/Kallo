@@ -130,7 +130,7 @@ func (s *Server) handleSLAStats(w http.ResponseWriter, r *http.Request) {
 	res := SLAStat{ThresholdSeconds: threshold, TotalCalls: len(calls)}
 	waitSum := 0
 	for _, call := range calls {
-		wait := call.Duration - call.BillSec
+		wait := call.Duration - call.Billsec
 		if wait < 0 {
 			wait = 0
 		}
