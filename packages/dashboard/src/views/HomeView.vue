@@ -41,18 +41,18 @@
 
             <div class="flex flex-wrap items-center gap-2.5">
               <RouterLink
-                to="/calls"
+                to="/app/calls"
                 class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-[#15803D] hover:bg-green-50 text-xs font-bold shadow-xs transition"
               >
                 <i class="fa-solid fa-microphone-lines"></i>
                 <span>Nghe lại & phân tích AI</span>
               </RouterLink>
               <RouterLink
-                to="/stats"
+                to="/app/workspace"
                 class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-white/40 text-white hover:bg-white/10 text-xs font-semibold transition"
               >
-                <i class="fa-solid fa-chart-column"></i>
-                <span>Xem thống kê</span>
+                <i class="fa-solid fa-headset"></i>
+                <span>Mở Bàn làm việc</span>
               </RouterLink>
             </div>
           </div>
@@ -177,7 +177,7 @@ const setupSteps = computed(() => [
     title: 'Tạo máy nhánh',
     desc: 'Tạo và cấp phát tài khoản PJSIP cho agent.',
     cta: 'Tạo máy nhánh',
-    to: '/extensions',
+    to: '/app/settings?tab=extensions',
     done: extCount.value > 0,
     active: extCount.value === 0,
   },
@@ -186,7 +186,7 @@ const setupSteps = computed(() => [
     title: 'Tạo hàng đợi',
     desc: 'Gom agent vào nhóm để phân phối cuộc gọi tự động.',
     cta: 'Mở hàng đợi',
-    to: '/queues',
+    to: '/app/settings?tab=queues',
     done: queueCount.value > 0,
     active: extCount.value > 0 && queueCount.value === 0,
   },
@@ -195,17 +195,17 @@ const setupSteps = computed(() => [
     title: 'Cấu hình IVR',
     desc: 'Thiết lập lời chào và phím bấm chuyển tới hàng đợi.',
     cta: 'Mở IVR',
-    to: '/ivr',
+    to: '/app/settings?tab=ivr',
     done: false,
     active: extCount.value > 0 && queueCount.value > 0,
   },
 ]);
 
 const quickLinks = [
-  { to: '/realtime', title: 'Giám sát Real-time', desc: 'Cuộc gọi & trạng thái agent', icon: 'fa-solid fa-tower-broadcast' },
-  { to: '/extensions', title: 'Quản lý Máy nhánh', desc: 'Tạo và cấp phát PJSIP', icon: 'fa-solid fa-phone-volume' },
-  { to: '/calls', title: 'Lịch sử & Ghi âm', desc: 'Nghe lại & xem phân tích AI', icon: 'fa-solid fa-microphone-lines' },
-  { to: '/stats', title: 'Báo cáo thống kê', desc: 'Hiệu suất ngày và agent', icon: 'fa-solid fa-chart-column' },
+  { to: '/app/workspace', title: 'Bàn làm việc Agent', desc: 'Softphone, hồ sơ khách & Screen Pop', icon: 'fa-solid fa-headset' },
+  { to: '/app/calls', title: 'Lịch sử & Ghi âm AI', desc: 'Nghe lại & xem phân tích AI', icon: 'fa-solid fa-microphone-lines' },
+  { to: '/app/analytics', title: 'Giám sát & Thống kê', desc: 'Cuộc gọi realtime và hiệu suất', icon: 'fa-solid fa-chart-column' },
+  { to: '/app/settings', title: 'Cài đặt tổng đài', desc: 'Máy nhánh, hàng đợi & kịch bản IVR', icon: 'fa-solid fa-sliders' },
 ];
 
 async function loadSummary() {
