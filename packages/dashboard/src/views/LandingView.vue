@@ -28,6 +28,7 @@
         <nav class="hidden md:flex items-center gap-1 text-[13px] font-medium text-stone-600">
           <a href="#platform" class="px-3.5 py-1.5 rounded-full hover:text-[#0A0A0A] hover:bg-stone-100 transition">Nền tảng</a>
           <a href="#bento" class="px-3.5 py-1.5 rounded-full hover:text-[#0A0A0A] hover:bg-stone-100 transition">Tính năng</a>
+          <a href="#sdk" class="px-3.5 py-1.5 rounded-full hover:text-[#0A0A0A] hover:bg-stone-100 transition">Webphone SDK</a>
           <a href="#studio" class="px-3.5 py-1.5 rounded-full hover:text-[#0A0A0A] hover:bg-stone-100 transition">Quy trình</a>
           <a href="#cases" class="px-3.5 py-1.5 rounded-full hover:text-[#0A0A0A] hover:bg-stone-100 transition">Ngành nghề</a>
           <a href="#pricing" class="px-3.5 py-1.5 rounded-full hover:text-[#0A0A0A] hover:bg-stone-100 transition">Bảng giá</a>
@@ -455,6 +456,131 @@
         </div>
       </section>
 
+      <!-- SECTION 04.5: LIVE WEBPHONE SDK EMBED (widget thật, nhúng bằng 1 thẻ) -->
+      <section id="sdk" class="py-24 px-6 bg-[#FDFCFC] border-b border-stone-200/80">
+        <div class="max-w-[1240px] mx-auto grid gap-12 lg:grid-cols-12 items-start">
+          <!-- Left: Giải thích + mã nhúng -->
+          <div class="lg:col-span-5 space-y-7">
+            <div class="scroll-reveal space-y-3">
+              <div class="text-xs font-semibold uppercase tracking-[0.16em] text-stone-400">Webphone SDK</div>
+              <h2 class="text-3xl sm:text-4xl font-light tracking-[-0.03em] text-[#0A0A0A] leading-tight">
+                Nhúng tổng đài vào <strong class="font-semibold">bất kỳ website nào</strong> chỉ với một thẻ script.
+              </h2>
+              <p class="text-sm text-stone-500 leading-relaxed">
+                Widget bên cạnh là <strong class="text-[#0A0A0A]">SDK thật đang chạy</strong> trên chính trang này — bọc trong Shadow DOM nên
+                CSS của trang chủ không ảnh hưởng. Nhập máy nhánh <span class="font-mono">101</span> /
+                <span class="font-mono">102</span> (xem mật khẩu bằng <span class="font-mono">mingw32-make creds</span>) để gọi thử ngay.
+              </p>
+            </div>
+
+            <!-- Code tabs -->
+            <div class="scroll-reveal rounded-3xl bg-[#0A0A0A] text-stone-200 overflow-hidden border border-stone-800">
+              <div class="flex items-center justify-between px-4 py-2.5 border-b border-white/10">
+                <div class="flex items-center gap-1">
+                  <button
+                    v-for="t in sdkCodeTabs"
+                    :key="t.id"
+                    type="button"
+                    @click="sdkCodeTab = t.id"
+                    class="px-3 py-1 rounded-full text-[11px] font-semibold transition"
+                    :class="sdkCodeTab === t.id ? 'bg-white text-[#0A0A0A]' : 'text-stone-400 hover:text-white'"
+                  >
+                    {{ t.label }}
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  @click="copySdkCode"
+                  class="text-[11px] font-semibold text-stone-400 hover:text-white inline-flex items-center gap-1.5 transition"
+                >
+                  <i :class="sdkCopied ? 'fa-solid fa-check' : 'fa-regular fa-copy'"></i>
+                  <span>{{ sdkCopied ? 'Đã chép' : 'Sao chép' }}</span>
+                </button>
+              </div>
+              <pre class="px-5 py-4 text-[12px] leading-relaxed font-mono overflow-x-auto"><code>{{ currentSdkCode }}</code></pre>
+            </div>
+
+            <ul class="scroll-reveal space-y-3 text-sm">
+              <li v-for="s in sdkSteps" :key="s.title" class="flex items-start gap-3">
+                <span class="w-8 h-8 rounded-xl bg-[#F5F5F4] border border-stone-200 text-[#0A0A0A] flex items-center justify-center text-xs shrink-0">
+                  <i :class="s.icon"></i>
+                </span>
+                <div>
+                  <div class="font-semibold text-[#0A0A0A]">{{ s.title }}</div>
+                  <div class="text-xs text-stone-500 mt-0.5">{{ s.desc }}</div>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Right: Khung trình duyệt giả lập website khách hàng + widget SDK thật -->
+          <div class="lg:col-span-7">
+            <div class="scroll-reveal rounded-[28px] bg-white border border-stone-200/90 shadow-[0_24px_70px_rgba(10,10,10,0.08)] overflow-hidden">
+              <div class="flex items-center gap-3 px-4 py-3 border-b border-stone-100 bg-[#FAFAF9]">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-stone-300"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-stone-300"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-stone-300"></span>
+                </div>
+                <div class="flex-1 flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-stone-200 text-[11px] font-mono text-stone-500">
+                  <i class="fa-solid fa-lock text-[10px]"></i>
+                  <span>crm.doanhnghiep.vn/khach-hang</span>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold" :class="sdkRegistered ? 'bg-emerald-50 text-emerald-700' : 'bg-stone-100 text-stone-500'">
+                  <span class="w-1.5 h-1.5 rounded-full" :class="sdkRegistered ? 'bg-emerald-500' : 'bg-stone-400'"></span>
+                  {{ sdkRegistered ? 'SDK online' : 'SDK sẵn sàng' }}
+                </span>
+              </div>
+
+              <div class="grid md:grid-cols-12">
+                <!-- Website khách hàng giả lập -->
+                <div class="md:col-span-6 p-5 space-y-3 border-b md:border-b-0 md:border-r border-stone-100">
+                  <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-400">CRM của doanh nghiệp</div>
+                  <div
+                    v-for="r in sdkDemoRows"
+                    :key="r.phone"
+                    class="p-3 rounded-2xl bg-[#FAFAF9] border border-stone-200/70 flex items-center justify-between gap-2"
+                  >
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold text-[#0A0A0A] truncate">{{ r.name }}</div>
+                      <div class="text-[11px] font-mono text-stone-500">{{ r.phone }}</div>
+                    </div>
+                    <button
+                      type="button"
+                      @click="sdkQuickCall(r.phone)"
+                      class="px-3 py-1.5 rounded-full bg-[#0A0A0A] hover:bg-stone-800 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 transition shrink-0"
+                    >
+                      <i class="fa-solid fa-phone text-[10px]"></i>
+                      <span>Gọi</span>
+                    </button>
+                  </div>
+
+                  <!-- Nhật ký sự kiện SDK thật -->
+                  <div class="rounded-2xl bg-[#0A0A0A] text-stone-300 p-3 font-mono text-[10.5px] leading-relaxed h-32 overflow-auto">
+                    <div class="text-stone-500 mb-1">// sự kiện phát ra từ &lt;voice-widget&gt;</div>
+                    <div v-for="(ev, i) in sdkEvents" :key="i">
+                      <span class="text-stone-500">{{ ev.at }}</span>
+                      <span class="text-emerald-400"> {{ ev.name }}</span>
+                      <span class="text-stone-400"> {{ ev.detail }}</span>
+                    </div>
+                    <div v-if="!sdkEvents.length" class="text-stone-500">Chưa có sự kiện — hãy kết nối máy nhánh.</div>
+                  </div>
+                </div>
+
+                <!-- Widget SDK thật -->
+                <div class="md:col-span-6 p-5 bg-[#FAFAF9] flex items-center justify-center">
+                  <voice-widget
+                    ref="sdkWidgetEl"
+                    inline
+                    :server="sdkServer"
+                  ></voice-widget>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- SECTION 05: DARK EDITORIAL SCROLLYTELLING STUDIO (ElevenLabs Signature Dark Contrast Band) -->
       <section id="studio" class="py-24 px-6 bg-[#0A0A0A] text-white">
         <div class="max-w-[1240px] mx-auto space-y-14">
@@ -808,6 +934,7 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import { registerVoiceWidget } from '../../../sdk/src/widget';
 import {
   handleMagneticLeave,
   handleMagneticMove,
@@ -952,6 +1079,137 @@ function setChapterRef(el: unknown, idx: number) {
   if (el instanceof HTMLElement) chapterEls[idx] = el;
 }
 
+// --- Webphone SDK nhúng thật trên landing ---
+registerVoiceWidget();
+
+const sdkServer =
+  (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_SIP_WS_URL || 'ws://localhost:8088/ws';
+const sdkWidgetEl = ref<HTMLElement | null>(null);
+const sdkRegistered = ref(false);
+const sdkEvents = ref<{ at: string; name: string; detail: string }[]>([]);
+const sdkCodeTab = ref<'html' | 'js' | 'events'>('html');
+const sdkCopied = ref(false);
+
+const sdkCodeTabs: { id: 'html' | 'js' | 'events'; label: string }[] = [
+  { id: 'html', label: 'HTML' },
+  { id: 'js', label: 'JavaScript API' },
+  { id: 'events', label: 'Sự kiện' },
+];
+
+const sdkCodeMap: Record<'html' | 'js' | 'events', string> = {
+  html: `<!-- 1. Nhúng SDK -->
+<script src="https://cdn.kallo.vn/voice-sdk.iife.js"><\/script>
+
+<!-- 2. Đặt widget vào trang -->
+<voice-widget
+  server="wss://pbx.doanhnghiep.vn/ws"
+  extension="101"
+  password="••••••">
+</voice-widget>`,
+  js: `const { VoiceSDK } = window.KalloVoiceSDK;
+
+const phone = new VoiceSDK({
+  server: 'wss://pbx.doanhnghiep.vn/ws',
+  extension: '101',
+  password: '••••••',
+});
+
+await phone.register();
+await phone.call('102');   // gọi đi
+phone.mute();              // tắt mic
+await phone.blindTransfer('103');`,
+  events: `const w = document.querySelector('voice-widget');
+
+w.addEventListener('incomingCall', (e) => {
+  const call = e.detail[0];
+  // Screen Pop: mở hồ sơ khách theo số gọi đến
+  openCustomer(call.remoteNumber);
+});
+
+w.addEventListener('callEnded', (e) => {
+  saveNote(e.detail[0].id);
+});`,
+};
+
+const currentSdkCode = computed(() => sdkCodeMap[sdkCodeTab.value]);
+
+const sdkSteps = [
+  { icon: 'fa-solid fa-code', title: 'Một file IIFE duy nhất', desc: 'Không cần build, không phụ thuộc framework của website.' },
+  { icon: 'fa-solid fa-layer-group', title: 'Shadow DOM cách ly', desc: 'Giao diện widget không bị CSS trang chủ làm vỡ.' },
+  { icon: 'fa-solid fa-bolt', title: 'Sự kiện công khai', desc: 'Bắt incomingCall, callStarted, callEnded để làm Screen Pop.' },
+];
+
+const sdkDemoRows = [
+  { name: 'Trần Thu Hà · Nha khoa An Tâm', phone: '102' },
+  { name: 'Echo kiểm tra micro / loa', phone: '600' },
+  { name: 'Tổng đài IVR · Phím 1 Sales', phone: '1900' },
+];
+
+async function copySdkCode() {
+  await navigator.clipboard?.writeText(currentSdkCode.value).catch(() => undefined);
+  sdkCopied.value = true;
+  setTimeout(() => (sdkCopied.value = false), 1800);
+}
+
+function logSdkEvent(name: string, payload: unknown) {
+  const at = new Date().toLocaleTimeString('vi-VN', { hour12: false });
+  let detail = '';
+  try {
+    detail = JSON.stringify(payload);
+  } catch {
+    detail = String(payload);
+  }
+  if (detail.length > 70) detail = detail.slice(0, 70) + '…';
+  sdkEvents.value = [...sdkEvents.value, { at, name, detail }].slice(-8);
+}
+
+type WidgetSdk = { call: (n: string) => Promise<void> } | undefined;
+
+function getWidgetSdk(): WidgetSdk {
+  const el = sdkWidgetEl.value as unknown as {
+    sdk?: WidgetSdk;
+    _instance?: { exposed?: { sdk?: WidgetSdk } };
+  } | null;
+  return el?.sdk || el?._instance?.exposed?.sdk;
+}
+
+async function sdkQuickCall(num: string) {
+  if (!sdkRegistered.value) {
+    logSdkEvent('error', 'Hãy kết nối máy nhánh trên widget trước khi gọi');
+    return;
+  }
+  try {
+    await getWidgetSdk()?.call(num);
+  } catch (e) {
+    logSdkEvent('error', e instanceof Error ? e.message : String(e));
+  }
+}
+
+const sdkEventNames = ['registered', 'unregistered', 'incomingCall', 'callStarted', 'callEnded', 'error'];
+const sdkListeners: [string, EventListener][] = [];
+
+function attachSdkListeners() {
+  const el = sdkWidgetEl.value;
+  if (!el) return;
+  for (const name of sdkEventNames) {
+    const fn: EventListener = (e) => {
+      const detail = (e as CustomEvent).detail;
+      const payload = Array.isArray(detail) ? detail[0] : detail;
+      if (name === 'registered') sdkRegistered.value = true;
+      if (name === 'unregistered') sdkRegistered.value = false;
+      logSdkEvent(name, payload);
+    };
+    el.addEventListener(name, fn);
+    sdkListeners.push([name, fn]);
+  }
+}
+
+function detachSdkListeners() {
+  const el = sdkWidgetEl.value;
+  for (const [name, fn] of sdkListeners) el?.removeEventListener(name, fn);
+  sdkListeners.length = 0;
+}
+
 const useCases = [
   {
     icon: 'fa-solid fa-bag-shopping',
@@ -1037,6 +1295,7 @@ let revealObserver: IntersectionObserver | null = null;
 let chapterObserver: IntersectionObserver | null = null;
 
 onMounted(() => {
+  attachSdkListeners();
   revealObserver = new IntersectionObserver(
     (entries) => {
       for (const entry of entries) {
@@ -1065,6 +1324,7 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
+  detachSdkListeners();
   stopDemo();
   revealObserver?.disconnect();
   chapterObserver?.disconnect();

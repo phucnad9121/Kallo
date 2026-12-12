@@ -446,6 +446,19 @@ defineExpose({ sdk });
   z-index: 9999;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
+/* Chế độ nhúng trong trang (thuộc tính inline): nằm trong luồng nội dung thay vì nổi góc màn hình */
+:host([inline]) {
+  position: relative;
+  right: auto;
+  bottom: auto;
+  z-index: auto;
+  display: block;
+}
+:host([inline]) .kallo-wrap {
+  width: 100%;
+  max-width: 340px;
+  margin: 0 auto;
+}
 * { box-sizing: border-box; }
 
 /* Nút thu gọn nổi */
