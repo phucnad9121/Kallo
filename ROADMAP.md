@@ -62,26 +62,26 @@ Danh sách các hạng mục cần hoàn thành theo từng khối chức năng 
 - [x] **AI-7:** *(nên có)* Ghép transcript hai chiều theo mốc thời gian, gắn nhãn Agent/Khách → đọc đúng người nói.
 
 ## SDK — Webphone SDK
-- [ ] **SDK-1:** Khung package và build IIFE ra một file → nhúng một thẻ `<script>` vào trang trống không lỗi.
-- [ ] **SDK-2:** Đăng ký/hủy đăng ký, sự kiện `registered`, `error` → trạng thái đúng khi sai mật khẩu.
-- [ ] **SDK-3:** Gọi đi, nhận, nghe, cúp, phát âm thanh từ xa → hai tab gọi nhau có tiếng.
-- [ ] **SDK-4:** Hold, unhold, mute, DTMF → kiểm tra trên hai tab.
-- [ ] **SDK-5:** Blind transfer → A gọi B, B chuyển sang C thì C đổ chuông.
-- [ ] **SDK-6:** Tự nối lại WebSocket và đăng ký lại → ngắt mạng rồi bật lại, tự đăng ký.
-- [ ] **SDK-7:** Widget Web Component (Vue `defineCustomElement`, Shadow DOM): bàn phím và trạng thái → CSS trang chủ không ảnh hưởng widget.
-- [ ] **SDK-8:** Popup cuộc gọi đến và các sự kiện công khai cho trang chủ → trang chủ bắt được `incomingCall`.
-- [ ] **SDK-9:** Tài liệu API (một trang) và `sdk.d.ts` khớp mã thật → trình biên dịch TypeScript pass.
+- [x] **SDK-1:** Khung package và build IIFE ra một file → nhúng một thẻ `<script>` vào trang trống không lỗi.
+- [x] **SDK-2:** Đăng ký/hủy đăng ký, sự kiện `registered`, `error` → trạng thái đúng khi sai mật khẩu.
+- [x] **SDK-3:** Gọi đi, nhận, nghe, cúp, phát âm thanh từ xa → hai tab gọi nhau có tiếng.
+- [x] **SDK-4:** Hold, unhold, mute, DTMF → kiểm tra trên hai tab.
+- [x] **SDK-5:** Blind transfer → A gọi B, B chuyển sang C thì C đổ chuông.
+- [x] **SDK-6:** Tự nối lại WebSocket và đăng ký lại → ngắt mạng rồi bật lại, tự đăng ký.
+- [x] **SDK-7:** Widget Web Component (Vue `defineCustomElement`, Shadow DOM): bàn phím và trạng thái → CSS trang chủ không ảnh hưởng widget.
+- [x] **SDK-8:** Popup cuộc gọi đến và các sự kiện công khai cho trang chủ → trang chủ bắt được `incomingCall`.
+- [x] **SDK-9:** Tài liệu API (một trang) và `sdk.d.ts` khớp mã thật → trình biên dịch TypeScript pass.
 
 ## DSH — Dashboard (Vue)
-- [ ] **DSH-1:** Khung: router, Pinia, Tailwind, client API sinh từ OpenAPI, đăng nhập → vào được trang sau đăng nhập.
-- [ ] **DSH-2:** Trang extension: danh sách, tạo, xóa → thao tác thấy kết quả thật.
-- [ ] **DSH-3:** Trang queue và thành viên → thêm/bớt được.
-- [ ] **DSH-4:** Lịch sử cuộc gọi: bảng, lọc, phân trang → khớp dữ liệu.
-- [ ] **DSH-5:** Chi tiết cuộc gọi và trình phát ghi âm → tua được.
-- [ ] **DSH-6:** Bảng thời gian thực (agent, cuộc gọi đang diễn ra) → đổi trạng thái không cần tải lại.
-- [ ] **DSH-7:** Hiển thị AI: transcript đồng bộ với audio, tóm tắt, cảm xúc, điểm → bấm vào câu thì tua tới đúng đoạn.
-- [ ] **DSH-8:** Biểu đồ thống kê → khớp `API-9`.
-- [ ] **DSH-9:** *(tùy chọn)* Cấu hình IVR đơn giản → đổi lời chào và phím rẽ nhánh.
+- [x] **DSH-1:** Khung: router, Pinia, Tailwind, client API sinh từ OpenAPI, đăng nhập → vào được trang sau đăng nhập.
+- [x] **DSH-2:** Trang extension: danh sách, tạo, xóa → thao tác thấy kết quả thật.
+- [x] **DSH-3:** Trang queue và thành viên → thêm/bớt được.
+- [x] **DSH-4:** Lịch sử cuộc gọi: bảng, lọc, phân trang → khớp dữ liệu.
+- [x] **DSH-5:** Chi tiết cuộc gọi và trình phát ghi âm → tua được.
+- [x] **DSH-6:** Bảng thời gian thực (agent, cuộc gọi đang diễn ra) → đổi trạng thái không cần tải lại.
+- [x] **DSH-7:** Hiển thị AI: transcript đồng bộ với audio, tóm tắt, cảm xúc, điểm → bấm vào câu thì tua tới đúng đoạn.
+- [x] **DSH-8:** Biểu đồ thống kê → khớp `API-9`.
+- [x] **DSH-9:** *(tùy chọn)* Cấu hình IVR đơn giản → đổi lời chào và phím rẽ nhánh.
 
 ## CRM — Trang demo
 - [ ] **CRM-1:** Trang demo và danh sách khách mẫu, nhúng SDK bằng một thẻ `<script>` → widget hiện lên.
