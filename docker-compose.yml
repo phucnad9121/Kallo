@@ -121,7 +121,7 @@ services:
 
   # ---------------------------------------------------------- Cache / hàng đợi
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: kallo-redis
     restart: unless-stopped
     environment:
