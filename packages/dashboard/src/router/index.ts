@@ -29,6 +29,7 @@ const router = createRouter({
         { path: 'realtime', redirect: { name: 'analytics', query: { tab: 'live' } } },
         { path: 'stats', redirect: { name: 'analytics', query: { tab: 'stats' } } },
         { path: 'extensions', redirect: { name: 'settings', query: { tab: 'extensions' } } },
+        { path: 'agents', redirect: { name: 'settings', query: { tab: 'agents' } } },
         { path: 'queues', redirect: { name: 'settings', query: { tab: 'queues' } } },
         { path: 'ivr', redirect: { name: 'settings', query: { tab: 'ivr' } } },
       ],

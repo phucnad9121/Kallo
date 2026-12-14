@@ -18,6 +18,7 @@
         :placeholder="placeholder"
         :required="required"
         :maxlength="maxlength"
+        :autocomplete="autocomplete"
         @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
         class="w-full py-1 bg-transparent text-sm text-[#0A0A0A] placeholder:text-stone-400 focus:outline-none"
       />
@@ -34,6 +35,8 @@ defineProps<{
   icon?: string;
   required?: boolean;
   maxlength?: number;
+  // Ví dụ "new-password" cho form tạo tài khoản, để trình duyệt không tự điền mật khẩu đã lưu.
+  autocomplete?: string;
 }>();
 
 defineEmits<{

@@ -76,6 +76,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerBlacklistRoutes()
 	s.registerChanSpyRoutes()
 	s.registerVoiceTokenRoutes()
+	s.registerAgentRoutes()
 	return s
 }
 

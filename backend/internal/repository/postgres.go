@@ -56,6 +56,88 @@ func (p *PostgresStore) AgentExtension(tenantID, userID string) (string, error) 
 	return ext, err
 }
 
+func (p *PostgresStore) ListAgents(tenantID string) []domain.Agent {
+	rows, err := p.db.Query(
+		`SELECT a.id, a.tenant_id, COALESCE(a.user_id, ''), a.name, COALESCE(u.email, ''), COALESCE(u.role, ''), a.extension
+		 FROM agents a LEFT JOIN users u ON u.id = a.user_id
+		 WHERE a.tenant_id = $1 ORDER BY a.extension`, tenantID)
+	if err != nil {
+		return []domain.Agent{}
+	}
+	defer rows.Close()
+	out := []domain.Agent{}
+	for rows.Next() {
+		var a domain.Agent
+		if rows.Scan(&a.ID, &a.TenantID, &a.UserID, &a.Name, &a.Email, &a.Role, &a.Extension) == nil {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func (p *PostgresStore) CreateAgent(u domain.User, a domain.Agent) error {
+	tx, err := p.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck // rollback sau commit là vô hại
+	if _, err := tx.Exec(
+		`INSERT INTO users (id, tenant_id, email, password_hash, role) VALUES ($1, $2, $3, $4, $5)`,
+		u.ID, u.TenantID, u.Email, u.PasswordHash, u.Role,
+	); err != nil {
+		return dupToConflict(err)
+	}
+	if _, err := tx.Exec(
+		`INSERT INTO agents (id, tenant_id, user_id, name, extension) VALUES ($1, $2, $3, $4, $5)`,
+		a.ID, a.TenantID, a.UserID, a.Name, a.Extension,
+	); err != nil {
+		return dupToConflict(err)
+	}
+	return tx.Commit()
+}
+
+func (p *PostgresStore) UpdateAgent(tenantID, id, name, extension string) error {
+	res, err := p.db.Exec(
+		`UPDATE agents SET name = $3, extension = $4 WHERE tenant_id = $1 AND id = $2`,
+		tenantID, id, name, extension,
+	)
+	if err != nil {
+		return dupToConflict(err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (p *PostgresStore) DeleteAgent(tenantID, id string) error {
+	tx, err := p.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback() //nolint:errcheck
+	var userID sql.NullString
+	err = tx.QueryRow(`DELETE FROM agents WHERE tenant_id = $1 AND id = $2 RETURNING user_id`, tenantID, id).Scan(&userID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
+		return err
+	}
+	if userID.Valid {
+		if _, err := tx.Exec(`DELETE FROM users WHERE tenant_id = $1 AND id = $2`, tenantID, userID.String); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func dupToConflict(err error) error {
+	if err != nil && strings.Contains(err.Error(), "duplicate key") {
+		return ErrConflict
+	}
+	return err
+}
+
 func (p *PostgresStore) ListExtensions(tenantID string) []domain.Extension {
 	rows, err := p.db.Query(
 		`SELECT id, tenant_id, number, display_name, password, active
