@@ -12,6 +12,11 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
+    # Phiên bản lớn của Postgres đổi định dạng dữ liệu: phải chuyển bằng tay
+    # (make backup -> volume mới -> make restore), không để bot tự nâng.
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
 
   # Cập nhật phiên bản các action trong .github/workflows/
   - package-ecosystem: "github-actions"
