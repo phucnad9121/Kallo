@@ -8,7 +8,7 @@ else
 BASH_BIN := bash
 endif
 
-.PHONY: up down restart logs ps cli smoke smoke-restart ext-gen creds reload verify docs-lint gen
+.PHONY: up down restart logs ps cli smoke smoke-restart ext-gen creds reload backup restore verify docs-lint gen
 
 up: ext-gen     ## Bật toàn bộ hạ tầng (tự sinh máy nhánh nếu chưa có)
 	docker compose up -d
@@ -37,6 +37,14 @@ creds:          ## In mật khẩu các máy nhánh để đăng nhập softphon
 reload:         ## Khởi động lại Asterisk để nạp cấu hình, đợi tới khi healthy
 	docker compose restart asterisk
 	docker compose up -d --wait --wait-timeout 90 asterisk
+
+backup:         ## Sao lưu ngay PostgreSQL + file ghi âm vào thư mục backups/
+	docker compose run --rm backup sh /opt/backup/backup.sh
+
+restore:        ## Khôi phục bản sao lưu: make restore NAME=20261214-020000 (dừng backend trong lúc chạy)
+	docker compose stop backend
+	docker compose run --rm backup sh /opt/backup/restore.sh $(NAME)
+	docker compose up -d --wait --wait-timeout 90 backend
 
 smoke:          ## Kiểm tra nhanh hạ tầng + viễn thông
 	$(BASH_BIN) scripts/verify-infra.sh
