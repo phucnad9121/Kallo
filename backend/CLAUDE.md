@@ -1,0 +1,16 @@
+# Quy tắc tầng Backend Go (`backend/`)
+
+## Cấu trúc chính
+- `cmd/api/main.go`: điểm khởi động dịch vụ hợp nhất (Postgres, AMI, Realtime Hub, AI Worker, HTTP API).
+- `internal/ami/`: parser AMI, client tự nối lại có backoff, `CallTracker` theo `Linkedid`, lệnh `Originate`/`Hangup`/`PJSIPReload`/`QueuePause`.
+- `internal/httpapi/`: REST API, JWT/RBAC, CORS, `loginLimiter` (HTTP 429), phát ghi âm hỗ trợ `Range`.
+- `internal/realtime/`: WebSocket Hub phân phòng theo tenant, Redis Presence có TTL.
+- `internal/ai/`: hàng đợi job, Groq Whisper STT, LLM JSON rubric, ghép transcript 2 chiều.
+- `internal/contracts/events.gen.go`: **file tự sinh**, không sửa tay — cập nhật `contracts/` rồi chạy `mingw32-make gen`.
+
+## Lệnh chạy kiểm thử trên Windows (không cần cài Go cục bộ)
+```powershell
+docker run --rm -v "d:/Kallo:/src" -w /src/backend golang:1.23-alpine go test ./...
+```
+- Giữ tương thích Go 1.23 (`pgx/v5@v5.7.2`, `x/crypto@v0.32.0`).
+- Sau khi sửa code Go: build lại container bằng `docker compose up -d --build backend` và chạy `node scripts/verify-e2e.mjs`.

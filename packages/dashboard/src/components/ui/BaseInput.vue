@@ -1,12 +1,17 @@
 <template>
   <div class="space-y-1.5">
-    <label v-if="label" class="block text-xs font-medium text-slate-600">{{ label }}</label>
-    <div class="relative">
-      <i
+    <label v-if="label" class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 pl-0.5">
+      {{ label }}
+    </label>
+    <div
+      class="group flex items-center gap-2.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/90 px-3 py-1.5 hover:border-stone-300 focus-within:bg-white focus-within:border-[#0A0A0A] focus-within:ring-4 focus-within:ring-stone-900/5 transition"
+    >
+      <span
         v-if="icon"
-        :class="icon"
-        class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none"
-      ></i>
+        class="w-7 h-7 rounded-xl bg-white border border-stone-200/80 text-stone-400 group-focus-within:bg-[#0A0A0A] group-focus-within:border-[#0A0A0A] group-focus-within:text-white flex items-center justify-center text-xs shrink-0 transition"
+      >
+        <i :class="icon"></i>
+      </span>
       <input
         :type="type || 'text'"
         :value="modelValue"
@@ -14,8 +19,7 @@
         :required="required"
         :maxlength="maxlength"
         @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
-        class="w-full py-2 rounded-xl bg-white border border-slate-200 text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#16A34A] focus:ring-2 focus:ring-green-100 transition"
-        :class="icon ? 'pl-9 pr-3.5' : 'px-3.5'"
+        class="w-full py-1 bg-transparent text-sm text-[#0A0A0A] placeholder:text-stone-400 focus:outline-none"
       />
     </div>
   </div>

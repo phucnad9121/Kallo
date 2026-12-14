@@ -1,34 +1,39 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import AppLayout from '../layouts/AppLayout.vue';
+import LandingView from '../views/LandingView.vue';
 import LoginView from '../views/LoginView.vue';
 import HomeView from '../views/HomeView.vue';
-import ExtensionsView from '../views/ExtensionsView.vue';
-import QueuesView from '../views/QueuesView.vue';
+import WorkspaceView from '../views/WorkspaceView.vue';
 import CallsView from '../views/CallsView.vue';
 import CallDetailView from '../views/CallDetailView.vue';
-import RealtimeView from '../views/RealtimeView.vue';
-import StatsView from '../views/StatsView.vue';
-import IvrView from '../views/IvrView.vue';
+import AnalyticsView from '../views/AnalyticsView.vue';
+import SettingsView from '../views/SettingsView.vue';
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
+    { path: '/', name: 'landing', component: LandingView, meta: { public: true } },
     { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
     {
-      path: '/',
+      path: '/app',
       component: AppLayout,
       children: [
         { path: '', name: 'home', component: HomeView },
-        { path: 'realtime', name: 'realtime', component: RealtimeView },
-        { path: 'extensions', name: 'extensions', component: ExtensionsView },
-        { path: 'queues', name: 'queues', component: QueuesView },
+        { path: 'workspace', name: 'workspace', component: WorkspaceView },
         { path: 'calls', name: 'calls', component: CallsView },
         { path: 'calls/:id', name: 'call-detail', component: CallDetailView },
-        { path: 'stats', name: 'stats', component: StatsView },
-        { path: 'ivr', name: 'ivr', component: IvrView },
+        { path: 'analytics', name: 'analytics', component: AnalyticsView },
+        { path: 'settings', name: 'settings', component: SettingsView },
+        // Giữ đường dẫn rút gọn chuyển hướng sạch về trang hợp nhất
+        { path: 'realtime', redirect: { name: 'analytics', query: { tab: 'live' } } },
+        { path: 'stats', redirect: { name: 'analytics', query: { tab: 'stats' } } },
+        { path: 'extensions', redirect: { name: 'settings', query: { tab: 'extensions' } } },
+        { path: 'queues', redirect: { name: 'settings', query: { tab: 'queues' } } },
+        { path: 'ivr', redirect: { name: 'settings', query: { tab: 'ivr' } } },
       ],
     },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 });
 

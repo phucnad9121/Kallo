@@ -11,14 +11,16 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ}
+      AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
     # Asterisk không đọc biến TZ mà đọc file /etc/localtime (trong image là giờ UTC).
+    # Ghi mật khẩu AMI từ .env ra manager_secret.conf (quyền 600) cho manager.conf nạp.
     # Ta trỏ file đó về đúng múi giờ, đặt umask 0022 và quyền 755 cho thư mục recordings
     # để container khác (backend Go chạy UID khác) đọc được file ghi âm, rồi chạy tiếp
     # entrypoint gốc của image.
     entrypoint:
       - "sh"
       - "-c"
-      - 'umask 0022 && chmod 755 /var/spool/asterisk/recordings && ln -sf "/usr/share/zoneinfo/$$TZ" /etc/localtime && exec /usr/local/bin/entrypoint.sh "$$@"'
+      - 'umask 0077 && printf "secret=%s\\n" "$$AMI_SECRET" > /etc/asterisk/manager_secret.conf && chown asterisk /etc/asterisk/manager_secret.conf && umask 0022 && chmod 755 /var/spool/asterisk/recordings && ln -sf "/usr/share/zoneinfo/$$TZ" /etc/localtime && exec /usr/local/bin/entrypoint.sh "$$@"'
       - "kallo-entrypoint"
     # Đã đổi entrypoint thì phải ghi lại CMD gốc của image (giữ nguyên, không sửa).
     # -f: chạy ở tiền cảnh (container cần vậy), -vvv/-ddd: mức log, -U asterisk: hạ quyền từ root xuống user này.
@@ -38,6 +40,7 @@ services:
       - ./infra/asterisk/conf/manager.conf:/etc/asterisk/manager.conf:ro
       - ./infra/asterisk/conf/extensions.conf:/etc/asterisk/extensions.conf:ro
       - ./infra/asterisk/conf/queues.conf:/etc/asterisk/queues.conf:ro
+      - ./infra/asterisk/conf/voicemail.conf:/etc/asterisk/voicemail.conf:ro
       # Máy nhánh động do backend Go sinh ra (pjsip.conf #tryinclude thư mục này).
       - pjsip_generated:/etc/asterisk/pjsip_generated:ro
       # File âm thanh tự thu. Trong dialplan gọi bằng tên "custom/<tên-file>".
@@ -92,7 +95,7 @@ services:
 
   # ------------------------------------------------------------ Cơ sở dữ liệu
   postgres:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     container_name: kallo-postgres
     restart: unless-stopped
     environment:
@@ -118,7 +121,7 @@ services:
 
   # ---------------------------------------------------------- Cache / hàng đợi
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     container_name: kallo-redis
     restart: unless-stopped
     environment:
@@ -159,7 +162,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
       AMI_ADDR: asterisk:5038
       AMI_USER: kallo
-      AMI_SECRET: kallo_ami_dev_only
+      AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
       RECORDINGS_DIR: /var/spool/asterisk/recordings
       PJSIP_GENERATED_OUT: /etc/asterisk/pjsip_generated/extensions.conf
       GROQ_API_KEY: ${GROQ_API_KEY:-}
@@ -177,6 +180,26 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    networks:
+      - kallo-net
+
+  # -------------------------------------------------------- Giao diện Web (Vue)
+  web:
+    build:
+      context: ./packages
+      dockerfile: dashboard/Dockerfile
+    container_name: kallo-web
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5173:80"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:80/"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
     networks:
       - kallo-net
 

@@ -1,0 +1,68 @@
+# Kiến trúc hệ thống Kallo (AI Cloud Contact Center)
+
+Kallo là nền tảng tổng đài ảo WebRTC đa tenant tích hợp giám sát thời gian thực và phân tích cuộc gọi bằng AI (STT + LLM), tổ chức theo 5 tầng độc lập nối nhau qua hợp đồng (`contracts/`).
+
+## 1. Sơ đồ tổng thể
+
+```mermaid
+flowchart LR
+  subgraph Client["Trình duyệt (WebRTC + HTTP/WS)"]
+    SDK["Webphone SDK (<voice-widget> IIFE)"]
+    DSH["Dashboard Vue 3"]
+    CRM["Trang CRM Demo"]
+  end
+
+  subgraph Edge["Viễn thông (Docker)"]
+    AST["Asterisk 20 (PJSIP WS/RTP/IVR/Queue/MixMonitor)"]
+    TURN["Coturn (STUN/TURN 3478, UDP 49160-49200)"]
+  end
+
+  subgraph Core["Backend Go (127.0.0.1:8080)"]
+    API["Core HTTP API + JWT/RBAC + RateLimit"]
+    ADP["AMI Adapter + Call Tracker + Provisioning"]
+    RT["Realtime WS Hub + Redis Presence"]
+    AI["AI Worker (Groq Whisper STT + LLM)"]
+  end
+
+  subgraph Data["Lưu trữ dùng chung"]
+    PG["PostgreSQL 16 (CDR, Users, Ext, Queues, Insights)"]
+    RD["Redis 7 (Presence TTL)"]
+    VOL["Volume recordings & pjsip_generated"]
+  end
+
+  CRM --> SDK
+  SDK <-->|"SIP over WS :8088 + RTP/ICE"| AST
+  SDK -.->|"TURN Relay (Wi-Fi/4G)"| TURN
+  DSH <-->|"REST /api/v1 + WS /ws"| API
+  API --> RT
+  ADP <-->|"AMI :5038 (nội bộ)"| AST
+  ADP -->|"CallEnded / Presence"| API
+  ADP -->|"Sự kiện miền"| RT
+  API --> PG
+  RT --> RD
+  AST -->|"Ghi WAV 2 chiều"| VOL
+  VOL -->|"Đọc Range + STT"| API
+  AI -->|"Groq API"| PG
+```
+
+## 2. Trách nhiệm từng tầng
+
+| Tầng | Thư mục | Công nghệ | Trách nhiệm chính |
+| --- | --- | --- | --- |
+| Hạ tầng & Viễn thông | `infra/`, `docker-compose.yml` | Asterisk 20, Coturn, Postgres, Redis | Định tuyến SIP/WebRTC, IVR `1900`, Queue `sales`/`support`, ghi âm `MixMonitor` 2 chiều (`<id>.wav`, `-in.wav`, `-out.wav`), TURN relay. |
+| Hợp đồng | `contracts/`, `scripts/gen-contracts.mjs` | JSON Schema, OpenAPI 3, `.d.ts` | Nguồn chân lý duy nhất cho sự kiện miền/WS, REST API và API công khai của SDK; `mingw32-make gen` sinh mã Go & TypeScript. |
+| Backend Core | `backend/` | Go 1.23, `pgx/v5`, WebSocket | AMI client/tracker, provisioning PJSIP nóng, REST API (JWT + RBAC + CORS + rate-limit), phát audio HTTP `Range`, WS Hub, Redis Presence, AI Pipeline. |
+| Webphone SDK | `packages/sdk/` | TypeScript, `sip.js`, Vue 3 Custom Element | Thư viện WebRTC + widget `<voice-widget>` bọc Shadow DOM, đóng gói 1 file IIFE (`dist/voice-sdk.iife.js`) nhúng bằng 1 thẻ `<script>`. |
+| Dashboard & CRM | `packages/dashboard/`, `demo/` | Vue 3, Pinia, Tailwind, Font Awesome | Quản trị máy nhánh/hàng đợi/IVR, giám sát realtime, lịch sử CDR + nghe lại + AI insight, biểu đồ thống kê, trang CRM demo Screen Pop & Click-to-Call. |
+
+## 3. Luồng dữ liệu chính
+
+1. **Cuộc gọi WebRTC:** `<voice-widget>` đăng ký SIP qua `ws://localhost:8088/ws` → Asterisk định tuyến `_1XX` bằng `${PJSIP_DIAL_CONTACTS(${EXTEN})}` (đổ chuông mọi tab), `600` (echo) hoặc `1900` (IVR → Queue).
+2. **Ghi âm → CDR → Realtime:** `MixMonitor` ghi 3 file WAV vào volume `recordings` → AMI báo `Hangup` → `CallTracker` gom theo `Linkedid` phát `CallEnded` → Backend lưu CDR chống trùng vào Postgres, đẩy `call.ended` lên WebSocket `/ws` và đẩy job sang AI Worker.
+3. **Phân tích AI:** AI Worker đọc file WAV trong volume dùng chung → gọi Groq Whisper STT (`whisper-large-v3-turbo`) tạo transcript có mốc thời gian → gọi LLM tạo JSON tóm tắt/cảm xúc/điểm → lưu `call_ai_insights` → phát sự kiện `call.ai_done`.
+
+## 4. Quy tắc an toàn & vận hành
+
+- Cổng nhạy cảm (`5038` AMI, `5432` Postgres, `6379` Redis, `8080` Backend) chỉ gắn `127.0.0.1` trong phát triển; AMI chặn `0.0.0.0/0` trong `manager.conf`.
+- Không commit `.env`, `pjsip_dev_extensions.conf` hay API key vào git.
+- Kiểm tra toàn hệ thống bằng `mingw32-make verify`, `node scripts/verify-e2e.mjs`, `scripts/verify-turn-relay.sh`, `scripts/verify-security.sh`.

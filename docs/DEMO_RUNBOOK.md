@@ -1,0 +1,45 @@
+# Kịch bản Demo thiết bị thật (Wi-Fi / 4G) & Video dự phòng
+
+Tài liệu hướng dẫn trình diễn hệ thống Kallo từ đầu đến cuối trên máy thật, mạng Wi-Fi / 4G (qua Coturn TURN relay) và chuẩn bị video dự phòng trước buổi bảo vệ.
+
+## 1. Chuẩn bị trước khi demo (5 phút)
+
+1. Khởi động toàn bộ hạ tầng:
+   ```bash
+   mingw32-make up
+   mingw32-make verify
+   node scripts/verify-e2e.mjs
+   ```
+2. Khởi chạy Dashboard & CRM Demo:
+   - Dashboard Vue: `cd packages/dashboard && npm run dev` (http://localhost:5173)
+   - CRM Demo (tại thư mục gốc `D:\Kallo`): `npx serve -l 3000 .` (http://localhost:3000/demo/crm-demo.html)
+3. Xem mật khẩu máy nhánh `101`, `102`: `mingw32-make creds`.
+
+## 2. Kịch bản chạy demo chính (7 bước — khoảng 5 phút)
+
+1. **Đăng nhập Dashboard (http://localhost:5173):** dùng `admin@kallo.local`, cho xem trang Tổng quan (tổng CDR, máy nhánh, hàng đợi, trạng thái Realtime Gateway).
+2. **Cấp phát máy nhánh nóng (Provisioning):** vào mục **Máy nhánh** → tạo máy nhánh mới (ví dụ `105`) → mở tab CRM mới đăng nhập `105` ngay lập tức (không cần khởi động lại Asterisk).
+3. **Nhúng Webphone SDK & Screen Pop (CRM Demo):**
+   - Mở 2 tab http://localhost:3000/demo/crm-demo.html: Tab A đăng nhập `101`, Tab B đăng nhập `102`.
+   - Từ Tab A bấm nút **Gọi nhanh** sang `102`.
+   - Tab B lập tức đổ chuông + bật **Screen Pop** hiển thị hồ sơ khách hàng *Nguyễn Minh Quân (VIP)*.
+   - Nhấc máy, nói 10–15 giây tiếng Việt (có thể thử Giữ máy / Tắt mic), sau đó cúp máy.
+4. **IVR & Hàng đợi (Queue):** gọi `1900` → nghe lời chào → bấm phím `1` để rẽ vào hàng đợi `sales`.
+5. **Giám sát Realtime:** mở mục **Giám sát** trên Dashboard, đổi trạng thái agent (`Sẵn sàng` / `Nghỉ`), thấy cập nhật tức thì qua WebSocket + đồng bộ `QueuePause` trên Asterisk.
+6. **Lịch sử, Ghi âm & AI phân tích:** mở **Lịch sử cuộc gọi** → chọn cuộc gọi vừa thực hiện → nghe lại audio (tua thanh thời gian bằng HTTP `Range`) → bấm **Phân tích AI** → xem Transcript tiếng Việt có mốc thời gian, tóm tắt, cảm xúc và điểm chấm.
+7. **Thống kê:** mở mục **Thống kê** xem biểu đồ theo ngày và hiệu suất theo agent.
+
+## 3. Kiểm thử trên thiết bị thật (Wi-Fi ↔ 4G qua Coturn)
+
+- **Điều kiện mạng:** cần IP công khai / VPS chạy HTTPS + WSS (trình duyệt di động chỉ cấp quyền Micro trên HTTPS) và mở cổng UDP `3478`, `49160-49200` cho Coturn.
+- **Cấu hình `.env`:** đặt `TURN_EXTERNAL_IP=<IP_PUBLIC>` và khởi động lại `coturn`.
+- **Thử nghiệm:**
+  1. Thiết bị 1 dùng Wi-Fi đăng nhập `101`; thiết bị 2 dùng 4G đăng nhập `102`.
+  2. Khởi tạo `VoiceSDK` với `iceTransportPolicy: 'relay'` và `iceServers` trỏ tới `turn:<IP_PUBLIC>:3478`.
+  3. Gọi giữa `101` và `102`, xác nhận nghe rõ 2 chiều và log `docker logs kallo-coturn` ghi nhận phiên `CHANNEL_BIND`.
+
+## 4. Checklist quay video dự phòng (OBS / Win+G)
+
+- Độ phân giải `1920x1080`, 30fps, bật thu âm micro + âm thanh hệ thống để nghe rõ giọng gọi 2 chiều.
+- Quay đủ 7 bước ở Mục 2 trong 1 clip liền mạch 3–5 phút, xuất file `.mp4` lưu cục bộ ngoài repo (không commit video nặng vào git).
+- Kiểm tra lại video trước buổi trình bày: âm thanh rõ, không lộ `.env` hay `GROQ_API_KEY` trên màn hình.

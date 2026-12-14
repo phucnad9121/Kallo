@@ -15,7 +15,7 @@ Danh sách các hạng mục cần hoàn thành theo từng khối chức năng 
 - [x] **TEL-3:** Dialplan nội bộ `_1XX` và số `600` echo → `dialplan show` thấy mẫu quay số.
 - [x] **TEL-4:** `[thử]` Client Node tự viết đăng ký qua WebSocket → `101`, `102` nhận `200 OK`, sai mật khẩu bị từ chối, xong thì xóa client.
 - [x] **TEL-5:** Ghi âm bằng `MixMonitor`, đặt tên theo quy ước, ghi riêng từng chiều → gọi xong có file hợp lệ trong volume.
-- [ ] **TEL-6:** Coturn thật: `turnserver.conf`, thông tin đăng nhập, `external-ip`, khai báo trong `rtp.conf` → ép `relay` vẫn nghe được tiếng *(rủi ro cao)*.
+- [x] **TEL-6:** Coturn thật: `turnserver.conf`, thông tin đăng nhập, `external-ip`, khai báo trong `rtp.conf` → ép `relay` vẫn nghe được tiếng *(rủi ro cao)*.
 - [x] **TEL-7:** IVR một lời chào với DTMF → bấm `1` rẽ vào queue, bấm số khác phát lại.
 - [x] **TEL-8:** Queue: `queues.conf`, thành viên động, chiến lược đổ chuông → khách vào queue thì agent rảnh đổ chuông.
 - [x] **TEL-9:** Ghi lại bộ sự kiện AMI mẫu cho 6 kịch bản (nội bộ thành công, nhỡ máy, từ chối, IVR → queue → nghe, hold/transfer, cúp giữa chừng) → 6 file trong `testdata`, không chứa mật khẩu.
@@ -84,15 +84,51 @@ Danh sách các hạng mục cần hoàn thành theo từng khối chức năng 
 - [x] **DSH-9:** *(tùy chọn)* Cấu hình IVR đơn giản → đổi lời chào và phím rẽ nhánh.
 
 ## CRM — Trang demo
-- [ ] **CRM-1:** Trang demo và danh sách khách mẫu, nhúng SDK bằng một thẻ `<script>` → widget hiện lên.
-- [ ] **CRM-2:** Popup thông tin khách theo số gọi đến → đúng hồ sơ.
-- [ ] **CRM-3:** Nút gọi nhanh cạnh mỗi khách → bấm thì gọi đi.
+- [x] **CRM-1:** Trang demo và danh sách khách mẫu, nhúng SDK bằng một thẻ `<script>` → widget hiện lên.
+- [x] **CRM-2:** Popup thông tin khách theo số gọi đến → đúng hồ sơ.
+- [x] **CRM-3:** Nút gọi nhanh cạnh mỗi khách → bấm thì gọi đi.
 
 ## Xuyên suốt
-- [ ] **E2E-1:** Bài kiểm tra xuyên suốt: đăng ký, gọi nhau, rồi có CDR, có sự kiện WebSocket, có file ghi âm.
-- [ ] **E2E-2:** Kịch bản demo trên thiết bị thật (Wi-Fi và 4G) và video quay dự phòng.
-- [ ] **SEC-1:** Bảo mật cơ bản: AMI chỉ trong mạng nội bộ, không bí mật trong repo, CORS, giới hạn thử đăng nhập.
-- [ ] **DOC-1:** `ARCHITECTURE.md` (≤ 120 dòng) và `CLAUDE.md` của từng tầng.
+- [x] **E2E-1:** Bài kiểm tra xuyên suốt: đăng ký, gọi nhau, rồi có CDR, có sự kiện WebSocket, có file ghi âm.
+- [x] **E2E-2:** Kịch bản demo trên thiết bị thật (Wi-Fi và 4G) và video quay dự phòng.
+- [x] **SEC-1:** Bảo mật cơ bản: AMI chỉ trong mạng nội bộ, không bí mật trong repo, CORS, giới hạn thử đăng nhập.
+- [x] **DOC-1:** `ARCHITECTURE.md` (≤ 120 dòng) và `CLAUDE.md` của từng tầng.
+
+---
+
+# Lộ trình hoàn thiện vận hành thực tế (Production — 5 Phase)
+
+Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy cục bộ** đến **phụ thuộc hạ tầng công khai, nhà mạng và kiểm thử tải**.
+
+## Phase 1 — Tính năng tổng đài cốt lõi (làm ngay trên local)
+- [ ] **P1-1:** Giờ làm việc (Business Hours) & ngoài giờ phát thông báo tự động rẽ vào hộp thư thoại (Voicemail).
+- [ ] **P1-2:** Danh sách cuộc gọi nhỡ & yêu cầu gọi lại tự động (Missed-call Callback) hiển thị trên Bàn làm việc Agent.
+- [ ] **P1-3:** Danh sách chặn số (Blacklist) kiểm tra ngay tại dialplan trước khi đổ chuông.
+- [ ] **P1-4:** Đo SLA của hàng đợi (tỉ lệ nghe máy trong ngưỡng `T` giây, thời gian chờ trung bình, tỉ lệ bỏ ngang) và hiển thị trên Thống kê.
+- [ ] **P1-5:** Supervisor nghe lén & nhắc bài (`ChanSpy` chế độ Listen / Whisper) trực tiếp từ màn hình Giám sát.
+
+## Phase 2 — Bảo mật, Vận hành & Quyền riêng tư dữ liệu
+- [ ] **P2-1:** Loại bỏ toàn bộ mật khẩu dev cố định (AMI, Postgres, Redis, Admin, TURN) — bắt buộc nạp từ secrets/biến môi trường và kiểm tra khi khởi động.
+- [ ] **P2-2:** Chống dò mật khẩu SIP (Fail2ban / giới hạn đăng nhập PJSIP, tường lửa cổng) bảo vệ máy chủ khi mở ra internet.
+- [ ] **P2-3:** Sao lưu & khôi phục tự động (Backup/Restore) PostgreSQL + volume ghi âm, kèm chính sách tự động xóa file ghi âm quá hạn (Retention Policy).
+- [ ] **P2-4:** Log tập trung, giám sát sức khỏe dịch vụ và cảnh báo tức thì khi Asterisk hoặc AMI Adapter ngắt kết nối; quy trình triển khai lặp lại (`deploy` production).
+- [ ] **P2-5:** Quyền riêng tư dữ liệu cuộc gọi: phát thông báo ghi âm đầu cuộc gọi, bật/tắt gửi audio sang AI bên ngoài theo tenant và che thông tin nhạy cảm (PII).
+
+## Phase 3 — Multi-tenant thật, Token SDK & Chiến dịch gọi ra
+- [ ] **P3-1:** Multi-tenant thật ở tầng Asterisk: tách riêng context dialplan, hàng đợi, lời chào IVR và máy nhánh theo từng doanh nghiệp (không chỉ dừng ở cột `tenant_id` trong DB).
+- [ ] **P3-2:** Cấp phát `voice-token` ngắn hạn từ Backend cho `<voice-widget>` / `VoiceSDK` thay vì truyền trực tiếp mật khẩu SIP xuống trình duyệt.
+- [ ] **P3-3:** Chiến dịch gọi ra tự động (Outbound Campaign): nhập danh sách khách hàng, phân bổ cho Agent, theo dõi tiến độ, tỉ lệ kết nối và hẹn gọi lại.
+
+## Phase 4 — Hạ tầng HTTPS/WSS & Chất lượng cuộc gọi ngoài đời (cần tên miền + VPS)
+- [ ] **P4-1:** Chuyển `ws://localhost` sang `wss://` và `https://` với tên miền & chứng chỉ TLS thật (Nginx/Caddy + Let's Encrypt) để Safari và điện thoại di động cấp quyền micro.
+- [ ] **P4-2:** Cấu hình Coturn với `external-ip` công khai chuẩn trên VPS, mở đúng dải cổng UDP/TLS.
+- [ ] **P4-3:** Kiểm thử thực chiến ngoài đời: mạng yếu, mất gói (packet loss), chuyển mạng Wi-Fi ↔ 4G giữa cuộc gọi, tai nghe Bluetooth và mở nhiều tab song song.
+
+## Phase 5 — Đường dây thật (SIP Trunk), Kiểm thử tải & Tối ưu chi phí AI
+- [ ] **P5-1:** Đấu nối SIP Trunk thật (Viettel / VNPT / FPT) cho đầu số 1900 / 024 / 028 gọi vào & gọi ra số điện thoại thật theo kiến trúc cắm-rút trong `pjsip.conf`.
+- [ ] **P5-2:** Rà soát tuân thủ quy định pháp lý hiện hành về VoIP, đầu số và thông báo ghi âm cuộc gọi.
+- [ ] **P5-3:** Kiểm thử tải (Load Test bằng `sipp` / kịch bản đồng thời) xác định ngưỡng cuộc gọi đồng thời thực tế của 1 node Asterisk + Backend.
+- [ ] **P5-4:** Đo độ chính xác STT tiếng Việt trên ghi âm điện thoại PSTN thật (8 kHz) và tính toán chi phí AI thực tế trên mỗi phút / cuộc gọi.
 
 ---
 
