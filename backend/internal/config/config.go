@@ -33,7 +33,7 @@ func Load() Config {
 		AdminPassword:     envOr("ADMIN_PASSWORD", "admin123"),
 		AMIAddr:           envOr("AMI_ADDR", "127.0.0.1:5038"),
 		AMIUser:           envOr("AMI_USER", "kallo"),
-		AMISecret:         envOr("AMI_SECRET", "kallo_ami_dev_only"),
+		AMISecret:         envOr("AMI_SECRET", ""),
 		RecordingsDir:     envOr("RECORDINGS_DIR", "/var/spool/asterisk/recordings"),
 		PJSIPGeneratedOut: envOr("PJSIP_GENERATED_OUT", "/etc/asterisk/pjsip_generated/extensions.conf"),
 		GroqAPIKey:        os.Getenv("GROQ_API_KEY"),
