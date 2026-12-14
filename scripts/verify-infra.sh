@@ -96,7 +96,7 @@ rc=$?; check A5 "websocket: $(grep -Eo '(Not )?Running' <<<"$m" | head -1); $(gr
 
 # A6: AMI bật và đăng nhập thật được từ máy chủ
 s=$(ast "manager show settings")
-secret=$(sed -n 's/^secret=//p' infra/asterisk/conf/manager.conf | tr -d '\r')
+secret=$(sed -n 's/^AMI_SECRET=//p' .env | tr -d '\r')
 login=$(timeout 10 bash -c '
   exec 3<>/dev/tcp/127.0.0.1/5038 || exit 1
   printf "Action: Login\r\nUsername: kallo\r\nSecret: %s\r\n\r\nAction: Logoff\r\n\r\n" "$1" >&3

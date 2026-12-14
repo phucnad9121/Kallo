@@ -11,14 +11,16 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ}
+      AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
     # Asterisk không đọc biến TZ mà đọc file /etc/localtime (trong image là giờ UTC).
+    # Ghi mật khẩu AMI từ .env ra manager_secret.conf (quyền 600) cho manager.conf nạp.
     # Ta trỏ file đó về đúng múi giờ, đặt umask 0022 và quyền 755 cho thư mục recordings
     # để container khác (backend Go chạy UID khác) đọc được file ghi âm, rồi chạy tiếp
     # entrypoint gốc của image.
     entrypoint:
       - "sh"
       - "-c"
-      - 'umask 0022 && chmod 755 /var/spool/asterisk/recordings && ln -sf "/usr/share/zoneinfo/$$TZ" /etc/localtime && exec /usr/local/bin/entrypoint.sh "$$@"'
+      - 'umask 0077 && printf "secret=%s\\n" "$$AMI_SECRET" > /etc/asterisk/manager_secret.conf && chown asterisk /etc/asterisk/manager_secret.conf && umask 0022 && chmod 755 /var/spool/asterisk/recordings && ln -sf "/usr/share/zoneinfo/$$TZ" /etc/localtime && exec /usr/local/bin/entrypoint.sh "$$@"'
       - "kallo-entrypoint"
     # Đã đổi entrypoint thì phải ghi lại CMD gốc của image (giữ nguyên, không sửa).
     # -f: chạy ở tiền cảnh (container cần vậy), -vvv/-ddd: mức log, -U asterisk: hạ quyền từ root xuống user này.
@@ -160,7 +162,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
       AMI_ADDR: asterisk:5038
       AMI_USER: kallo
-      AMI_SECRET: kallo_ami_dev_only
+      AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
       RECORDINGS_DIR: /var/spool/asterisk/recordings
       PJSIP_GENERATED_OUT: /etc/asterisk/pjsip_generated/extensions.conf
       GROQ_API_KEY: ${GROQ_API_KEY:-}
