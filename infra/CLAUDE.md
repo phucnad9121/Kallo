@@ -4,6 +4,7 @@
 - `infra/asterisk/conf/`: cấu hình Asterisk 20 (`pjsip.conf`, `extensions.conf`, `queues.conf`, `manager.conf`, `rtp.conf`, `http.conf`, `modules.conf`).
 - `infra/asterisk/sounds/`: file âm thanh IVR (`ivr-greeting.wav`, 8 kHz mono PCM).
 - `infra/backup/`: sao lưu PostgreSQL + ghi âm hằng ngày vào `backups/` (service `backup`), khôi phục bằng `mingw32-make restore NAME=...`.
+- `infra/fail2ban/jail.d/asterisk.local`: jail chặn IP dò mật khẩu SIP (profile `security`, chỉ bật trên máy chủ Linux).
 - `infra/coturn/turnserver.conf`: cấu hình Coturn STUN/TURN (không chứa mật khẩu; truyền qua `.env` trong `docker-compose.yml`).
 
 ## Quy tắc bắt buộc
