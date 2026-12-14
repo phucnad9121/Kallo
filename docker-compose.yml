@@ -104,7 +104,8 @@ services:
 
   # ------------------------------------------------------------ Cơ sở dữ liệu
   postgres:
-    image: postgres:19-alpine
+    # &pg_image: đặt tên cho giá trị này để service backup dùng lại đúng image (*pg_image).
+    image: &pg_image postgres:19-alpine
     container_name: kallo-postgres
     restart: unless-stopped
     environment:
@@ -209,6 +210,37 @@ services:
       interval: 15s
       timeout: 5s
       retries: 3
+    networks:
+      - kallo-net
+
+  # ------------------------------------------------- Sao lưu & lưu giữ dữ liệu
+  # Mỗi ngày lúc BACKUP_HOUR: xóa ghi âm quá hạn, dump PostgreSQL + nén ghi âm vào ./backups,
+  # giữ BACKUP_KEEP bản mới nhất. Chạy ngay: make backup. Khôi phục: make restore NAME=...
+  backup:
+    # Luôn cùng image với service postgres: pg_dump khác phiên bản sinh ra bản sao lưu
+    # mà server không khôi phục được (ví dụ tham số transaction_timeout chỉ có từ bản 17).
+    image: *pg_image
+    container_name: kallo-backup
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      TZ: ${TZ}
+      # pg_dump/pg_restore đọc thông tin kết nối từ các biến PG* này.
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?thiếu POSTGRES_PASSWORD trong .env}
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+      RECORDING_RETENTION_DAYS: ${RECORDING_RETENTION_DAYS:-0}
+    command: ["sh", "/opt/backup/schedule.sh"]
+    volumes:
+      - ./infra/backup:/opt/backup:ro
+      - ./backups:/backups
+      # Ghi được (không ":ro") vì retention cần xóa file ghi âm quá hạn và restore cần ghi lại.
+      - recordings:/recordings
     networks:
       - kallo-net
 
