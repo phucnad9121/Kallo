@@ -4,12 +4,9 @@
       <!-- Left Monochrome Brand Panel -->
       <div class="md:col-span-5 bg-[#0A0A0A] text-white p-8 flex flex-col justify-between">
         <div class="space-y-4">
-          <div class="w-11 h-11 rounded-2xl bg-white/10 flex items-center justify-center text-xl">
-            <i class="fa-solid fa-wave-square"></i>
-          </div>
           <div>
-            <h1 class="text-2xl font-bold tracking-tight">Kallo</h1>
-            <p class="text-xs text-stone-400 mt-1">AI Cloud Contact Center</p>
+            <h1><BrandLogo on-dark class="h-10" /></h1>
+            <p class="text-xs text-stone-400 mt-2">AI Cloud Contact Center</p>
           </div>
         </div>
 
@@ -66,6 +63,7 @@
 </template>
 
 <script setup lang="ts">
+import BrandLogo from '../components/ui/BrandLogo.vue';
 import { ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
