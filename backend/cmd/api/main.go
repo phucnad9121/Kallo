@@ -164,12 +164,19 @@ func main() {
 			httpapi.WithQueuePauser(amiCtrl),
 			httpapi.WithBlacklistSyncer(amiCtrl),
 			httpapi.WithSpyController(amiCtrl),
+			httpapi.WithVoiceTokens(cfg.VoiceWSURL, cfg.VoiceTokenTTL, amiCtrl),
 		)
+		// Token của lần chạy trước không còn được theo dõi để thu hồi: xóa hết, trình duyệt sẽ xin lại.
+		if err := amiCtrl.DBDelTree(ctx, "kallo/auth"); err != nil {
+			logger.Warn("revoke old voice tokens failed", "error", err)
+		}
 	}
 
+	apiSrv := httpapi.NewServer(logger, opts...)
+	go apiSrv.RunVoiceTokenRevoker(ctx)
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,
-		Handler:           httpapi.NewServer(logger, opts...),
+		Handler:           apiSrv,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 

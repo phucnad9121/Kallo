@@ -104,7 +104,7 @@ while read -r pw; do
   [ -z "$f" ] || { ok=1; ev+="mật khẩu lộ trong: $f; "; }
 done < <(sed -n 's/^password=//p' "$DEV" 2>/dev/null | tr -d '\r')
 [ $n -ge 2 ] || { ok=1; ev+="chỉ tìm thấy $n mật khẩu; "; }
-[ "$(sed -n 's/^password=//p' "$DEV.example" | tr -d '\r')" = DOI_MAT_KHAU ] || { ok=1; ev+=".example không dùng DOI_MAT_KHAU; "; }
+[ "$(sed -n 's/^password=//p' "$DEV.example" | tr -d '\r' | sort -u)" = DOI_MAT_KHAU ] || { ok=1; ev+=".example không dùng DOI_MAT_KHAU; "; }
 [ $ok = 0 ] && ev+="$n mật khẩu không xuất hiện trong file nào của git"
 check B11 "$ev" $ok
 

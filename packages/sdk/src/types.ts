@@ -1,6 +1,10 @@
 export type {
   IceServerConfig,
   VoiceSDKConfig,
+  VoiceSDKPasswordConfig,
+  VoiceSDKTokenConfig,
+  VoiceToken,
+  VoiceTokenProvider,
   CallDirection,
   CallState,
   CallInfo,

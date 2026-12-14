@@ -15,10 +15,25 @@ import type {
   VoiceSDKConfig,
   VoiceSDKEventName,
   VoiceSDKListener,
+  VoiceToken,
 } from './types';
+
+/** Thông tin đăng ký SIP đã xác định (từ mật khẩu cố định hoặc từ voice-token). */
+interface SipCredentials {
+  server: string;
+  extension: string;
+  password: string;
+}
+
+// Làm mới token khi đã dùng 80% thời hạn còn lại (backend cấp mật khẩu mới khi còn < 25%).
+const TOKEN_REFRESH_RATIO = 0.8;
+// Không làm mới dày hơn mức này, kể cả khi đồng hồ máy khách lệch.
+const TOKEN_REFRESH_MIN_MS = 30_000;
 
 export class VoiceSDK {
   protected config: VoiceSDKConfig | null = null;
+  protected sip: SipCredentials | null = null;
+  protected tokenTimer: ReturnType<typeof setTimeout> | null = null;
   protected emitter = new TypedEventEmitter();
   protected ua: UserAgent | null = null;
   protected registerer: Registerer | null = null;
@@ -29,6 +44,7 @@ export class VoiceSDK {
   protected reconnectAttempt = 0;
   protected reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   protected onlineHandler: (() => void) | null = null;
+  protected retryingAuth = false;
 
   constructor(config?: VoiceSDKConfig) {
     if (config) this.init(config);
@@ -36,6 +52,46 @@ export class VoiceSDK {
 
   init(config: VoiceSDKConfig): void {
     this.config = { autoReconnect: true, ...config };
+    this.sip = config.tokenProvider
+      ? null
+      : { server: config.server, extension: config.extension, password: config.password };
+  }
+
+  /** Lấy voice-token mới, cập nhật mật khẩu cho các lần đăng ký sau và hẹn lần làm mới kế tiếp. */
+  protected async refreshToken(): Promise<SipCredentials> {
+    const provider = this.config?.tokenProvider;
+    if (!provider) throw new Error('VoiceSDK không dùng voice-token');
+    let tok: VoiceToken;
+    try {
+      tok = await provider();
+    } catch (err) {
+      this.emitter.emit('error', {
+        code: 'TOKEN_ERROR',
+        message: `Không lấy được voice-token: ${err instanceof Error ? err.message : String(err)}`,
+        cause: err,
+      });
+      throw err;
+    }
+    this.sip = { server: tok.server, extension: tok.extension, password: tok.password };
+    // SIP.js đọc mật khẩu từ configuration mỗi khi bị thách thức (401), nên đổi tại chỗ là đủ.
+    if (this.ua) this.ua.configuration.authorizationPassword = tok.password;
+    this.scheduleTokenRefresh(new Date(tok.expires_at).getTime() - Date.now());
+    return this.sip;
+  }
+
+  protected scheduleTokenRefresh(remainingMs: number): void {
+    if (this.tokenTimer) clearTimeout(this.tokenTimer);
+    const delay = Math.max(TOKEN_REFRESH_MIN_MS, remainingMs * TOKEN_REFRESH_RATIO);
+    this.tokenTimer = setTimeout(async () => {
+      if (this.destroyed) return;
+      try {
+        await this.refreshToken();
+        // Đăng ký lại ngay bằng mật khẩu mới để Asterisk không giữ phiên của token cũ.
+        await this.registerer?.register();
+      } catch {
+        this.scheduleTokenRefresh(0);
+      }
+    }, delay);
   }
 
   protected getPeerConfig(): RTCConfiguration {
@@ -57,7 +113,8 @@ export class VoiceSDK {
 
   async register(): Promise<void> {
     if (!this.config) throw new Error('VoiceSDK chưa được init()');
-    const { server, extension, password, displayName } = this.config;
+    const { server, extension, password } = this.sip ?? (await this.refreshToken());
+    const { displayName } = this.config;
     const domain = new URL(server).hostname;
     const uri = UserAgent.makeURI(`sip:${extension}@${domain}`);
     if (!uri) throw new Error(`SIP URI không hợp lệ: sip:${extension}@${domain}`);
@@ -89,14 +146,35 @@ export class VoiceSDK {
       }
     });
 
-    await new Promise<void>((resolve, reject) => {
+    try {
+      await this.sendRegister();
+    } catch (err) {
+      // Voice-token có thể vừa bị tab khác thay: xin token mới và thử lại đúng một lần.
+      if (!this.config.tokenProvider || !(err instanceof AuthRejected)) throw err;
+      await this.refreshToken();
+      await this.sendRegister();
+    }
+  }
+
+  protected sendRegister(): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
       this.registerer!
         .register({
           requestDelegate: {
-            onAccept: () => resolve(),
+            onAccept: () => {
+              this.retryingAuth = false;
+              resolve();
+            },
             onReject: (res) => {
               const code = res.message.statusCode || 401;
               const reason = res.message.reasonPhrase || 'Authentication failed';
+              if ((code === 401 || code === 403) && this.config?.tokenProvider && !this.retryingAuth) {
+                // Để register() tự xin token mới; chỉ báo lỗi nếu lần thử lại cũng thất bại.
+                this.retryingAuth = true;
+                reject(new AuthRejected(code));
+                return;
+              }
+              this.retryingAuth = false;
               this.emitter.emit('error', {
                 code: code === 401 || code === 403 ? 'AUTH_FAILED' : `SIP_${code}`,
                 message: `Đăng ký thất bại (${code}): ${reason}`,
@@ -117,6 +195,10 @@ export class VoiceSDK {
   }
 
   async unregister(): Promise<void> {
+    if (this.tokenTimer) {
+      clearTimeout(this.tokenTimer);
+      this.tokenTimer = null;
+    }
     if (this.session) {
       await this.hangup().catch(() => undefined);
     }
@@ -133,9 +215,9 @@ export class VoiceSDK {
   }
 
   async call(targetNumber: string): Promise<void> {
-    if (!this.ua || !this.config) throw new Error('Chưa đăng ký VoiceSDK');
+    if (!this.ua || !this.sip) throw new Error('Chưa đăng ký VoiceSDK');
     if (this.session) throw new Error('Đang có cuộc gọi hoạt động');
-    const domain = new URL(this.config.server).hostname;
+    const domain = new URL(this.sip.server).hostname;
     const target = UserAgent.makeURI(`sip:${targetNumber}@${domain}`);
     if (!target) throw new Error(`Số đích không hợp lệ: ${targetNumber}`);
 
@@ -245,10 +327,10 @@ export class VoiceSDK {
   }
 
   async blindTransfer(targetNumber: string): Promise<void> {
-    if (!this.session || this.session.state !== SessionState.Established || !this.config) {
+    if (!this.session || this.session.state !== SessionState.Established || !this.sip) {
       throw new Error('Không có cuộc gọi đang kết nối để chuyển máy');
     }
-    const domain = new URL(this.config.server).hostname;
+    const domain = new URL(this.sip.server).hostname;
     const target = UserAgent.makeURI(`sip:${targetNumber}@${domain}`);
     if (!target) throw new Error(`Số đích chuyển máy không hợp lệ: ${targetNumber}`);
     await this.session.refer(target);
@@ -356,7 +438,7 @@ export class VoiceSDK {
           await this.registerer.register();
         }
         this.reconnectAttempt = 0;
-        this.emitter.emit('reconnected', { extension: this.config.extension });
+        this.emitter.emit('reconnected', { extension: this.sip?.extension ?? '' });
       } catch {
         this.scheduleReconnect();
       }
@@ -377,6 +459,10 @@ export class VoiceSDK {
 
   async destroy(): Promise<void> {
     this.destroyed = true;
+    if (this.tokenTimer) {
+      clearTimeout(this.tokenTimer);
+      this.tokenTimer = null;
+    }
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -392,5 +478,12 @@ export class VoiceSDK {
       this.remoteAudio = null;
     }
     this.emitter.clear();
+  }
+}
+
+/** Asterisk từ chối xác thực (401/403); register() dùng để biết khi nào nên xin token mới. */
+class AuthRejected extends Error {
+  constructor(readonly code: number) {
+    super(`Register rejected: ${code}`);
   }
 }

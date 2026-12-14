@@ -343,28 +343,10 @@
                 icon="fa-solid fa-phone"
                 required
               />
-              <BaseInput
-                v-model="passInput"
-                label="Mật khẩu máy nhánh"
-                type="password"
-                placeholder="Nhập mật khẩu PJSIP"
-                icon="fa-solid fa-lock"
-                required
-              />
-
-              <div>
-                <button
-                  type="button"
-                  @click="showAdvanced = !showAdvanced"
-                  class="text-[11px] font-semibold text-slate-500 hover:text-[#0A0A0A] inline-flex items-center gap-1"
-                >
-                  <i :class="showAdvanced ? 'fa-solid fa-chevron-down' : 'fa-solid fa-chevron-right'" class="text-[9px]"></i>
-                  <span>Cấu hình máy chủ SIP nâng cao</span>
-                </button>
-                <div v-if="showAdvanced" class="mt-2">
-                  <BaseInput v-model="serverInput" placeholder="ws://localhost:8088/ws" icon="fa-solid fa-server" />
-                </div>
-              </div>
+              <p class="text-[11px] text-slate-500 leading-relaxed">
+                <i class="fa-solid fa-shield-halved mr-1"></i>
+                Không cần mật khẩu: hệ thống cấp khóa tạm thời cho máy nhánh khi bạn kết nối.
+              </p>
 
               <BaseButton
                 type="submit"
@@ -615,9 +597,6 @@ const recentCalls = ref<CallLog[]>([]);
 const pendingCallbacks = ref<CallbackItem[]>([]);
 
 const extInput = ref(sp.extension || '101');
-const passInput = ref('');
-const serverInput = ref(sp.server);
-const showAdvanced = ref(false);
 const dialNumber = ref('');
 const showTransfer = ref(false);
 const transferTo = ref('');
@@ -715,7 +694,7 @@ function addNote() {
 }
 
 async function onConnectSoftphone() {
-  await sp.connect(extInput.value, passInput.value, serverInput.value).catch(() => undefined);
+  await sp.connect(extInput.value).catch(() => undefined);
 }
 
 async function callNumber(num: string) {

@@ -44,6 +44,18 @@ func (p *PostgresStore) FindUserByEmail(email string) (domain.User, error) {
 	return u, err
 }
 
+func (p *PostgresStore) AgentExtension(tenantID, userID string) (string, error) {
+	var ext string
+	err := p.db.QueryRow(
+		`SELECT extension FROM agents WHERE tenant_id = $1 AND user_id = $2 ORDER BY created_at LIMIT 1`,
+		tenantID, userID,
+	).Scan(&ext)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return ext, err
+}
+
 func (p *PostgresStore) ListExtensions(tenantID string) []domain.Extension {
 	rows, err := p.db.Query(
 		`SELECT id, tenant_id, number, display_name, password, active

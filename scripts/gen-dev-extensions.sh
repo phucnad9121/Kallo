@@ -21,7 +21,8 @@ done
 
 if [ $show = 1 ]; then
   [ -f "$OUT" ] || { echo "Chưa có máy nhánh nào, hãy chạy: make ext-gen" >&2; exit 1; }
-  awk -F= '{ sub(/\r$/, "") } $1=="username" { u=$2 } $1=="password" { print u "  " $2 }' "$OUT"
+  # Bỏ qua khối dự phòng [tok-...]: mật khẩu của nó không dùng để đăng nhập.
+  awk -F= '{ sub(/\r$/, "") } /^\[/ { skip = ($0 ~ /^\[tok-/) } !skip && $1=="username" { u=$2 } !skip && $1=="password" { print u "  " $2 }' "$OUT"
   exit 0
 fi
 
@@ -29,15 +30,37 @@ fi
 # rmdir chỉ xóa được thư mục rỗng nên không thể xóa nhầm dữ liệu.
 [ ! -d "$OUT" ] || rmdir "$OUT"
 
-if [ -e "$OUT" ] && [ $force = 0 ]; then
-  echo "$OUT: đã có, bỏ qua (dùng --force để sinh lại)"
-  exit 0
-fi
-
 random_password() {
   if command -v openssl >/dev/null; then openssl rand -hex 10
   else od -An -N10 -tx1 /dev/urandom | tr -d ' \n'; fi
 }
+
+# Khối auth dự phòng cho voice-token: Asterisk tìm "tok-<số>" trong AstDB trước (token backend
+# cấp, xem sorcery.conf); không có thì dùng khối này, mật khẩu ngẫu nhiên không ai biết, nên
+# đăng nhập bằng token cũ/đã thu hồi luôn thất bại mà mật khẩu cố định vẫn dùng được.
+token_fallback() {
+  cat <<CONF
+
+[tok-$1]
+type=auth
+auth_type=digest
+username=$1
+password=$(random_password)$(random_password)
+CONF
+}
+
+if [ -e "$OUT" ] && [ $force = 0 ]; then
+  if grep -q '^\[tok-' "$OUT"; then
+    echo "$OUT: đã có, bỏ qua (dùng --force để sinh lại)"
+    exit 0
+  fi
+  # File cũ chưa hỗ trợ voice-token: bổ sung mà giữ nguyên mật khẩu hiện có.
+  upgraded=$(sed -n 's/^\[\([0-9]*\)\](webrtc-endpoint-template).*/\1/p' "$OUT" | tr -d '\r')
+  sed -i -E 's/^auth=([0-9]+)\r?$/auth=\1,tok-\1/' "$OUT"
+  for e in $upgraded; do token_fallback "$e" >> "$OUT"; done
+  echo "$OUT: đã bổ sung auth voice-token cho: $(echo $upgraded)"
+  exit 0
+fi
 
 umask 077 # file tạo ra chỉ chủ sở hữu đọc được
 {
@@ -51,7 +74,7 @@ umask 077 # file tạo ra chỉ chủ sở hữu đọc được
 [$e](webrtc-endpoint-template)
 type=endpoint
 aors=$e
-auth=$e
+auth=$e,tok-$e
 callerid="Ext $e" <$e>
 
 [$e]
@@ -65,6 +88,7 @@ auth_type=digest
 username=$e
 password=$pw
 CONF
+    token_fallback "$e"
   done
 } > "$OUT.tmp"
 mv "$OUT.tmp" "$OUT"

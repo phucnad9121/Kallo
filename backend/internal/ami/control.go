@@ -3,6 +3,7 @@ package ami
 import (
 	"context"
 	"fmt"
+	"strings"
 )
 
 // ActionSender là giao diện gửi lệnh AMI (được Client hiện thực).
@@ -157,6 +158,22 @@ func (c *Controller) DBDel(ctx context.Context, family, key string) error {
 	}
 	if resp["Response"] == "Error" {
 		return fmt.Errorf("dbdel failed: %s", resp["Message"])
+	}
+	return nil
+}
+
+// DBDelTree xóa cả một family trong AstDB (ví dụ thu hồi mọi voice-token khi backend khởi động).
+func (c *Controller) DBDelTree(ctx context.Context, family string) error {
+	resp, err := c.sender.SendAction(ctx, map[string]string{
+		"Action": "DBDelTree",
+		"Family": family,
+	})
+	if err != nil {
+		return err
+	}
+	// Family chưa tồn tại cũng trả Error "Database entry not found": coi như đã sạch.
+	if resp["Response"] == "Error" && !strings.Contains(resp["Message"], "not found") {
+		return fmt.Errorf("dbdeltree failed: %s", resp["Message"])
 	}
 	return nil
 }
