@@ -27,6 +27,7 @@ export function createApiClient(opts: ApiClientOptions) {
     deleteExtension: <T = unknown>(id: string, body?: unknown) => request<T>("DELETE", `/extensions/${encodeURIComponent(id)}`, body),
     getCallRecording: <T = unknown>(id: string) => request<T>("GET", `/calls/${encodeURIComponent(id)}/recording`),
     getHealth: <T = unknown>() => request<T>("GET", "/health"),
+    issueVoiceToken: <T = unknown>(body?: unknown) => request<T>("POST", "/voice-token", body),
     listCalls: <T = unknown>() => request<T>("GET", "/calls"),
     listExtensions: <T = unknown>() => request<T>("GET", "/extensions"),
     listQueues: <T = unknown>() => request<T>("GET", "/queues"),

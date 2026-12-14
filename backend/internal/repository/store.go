@@ -17,6 +17,8 @@ var (
 type Store interface {
 	FindUserByEmail(email string) (domain.User, error)
 	SaveUser(u domain.User) error
+	// AgentExtension trả số máy nhánh được gán cho user (bảng agents), ErrNotFound nếu chưa gán.
+	AgentExtension(tenantID, userID string) (string, error)
 
 	ListExtensions(tenantID string) []domain.Extension
 	CreateExtension(ext domain.Extension) error
@@ -36,6 +38,7 @@ type Store interface {
 type MemoryStore struct {
 	mu         sync.RWMutex
 	users      map[string]domain.User
+	agentExt   map[string]string // tenantID/userID -> máy nhánh
 	extensions map[string]domain.Extension
 	queues     map[string]domain.Queue
 	callsByID  map[string]domain.CallLog
@@ -45,11 +48,28 @@ type MemoryStore struct {
 func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
 		users:      make(map[string]domain.User),
+		agentExt:   make(map[string]string),
 		extensions: make(map[string]domain.Extension),
 		queues:     make(map[string]domain.Queue),
 		callsByID:  make(map[string]domain.CallLog),
 		callsByLnk: make(map[string]string),
 	}
+}
+
+// SetAgentExtension gán máy nhánh cho user (dùng trong test và chế độ không có Postgres).
+func (m *MemoryStore) SetAgentExtension(tenantID, userID, ext string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.agentExt[tenantID+"/"+userID] = ext
+}
+
+func (m *MemoryStore) AgentExtension(tenantID, userID string) (string, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if ext, ok := m.agentExt[tenantID+"/"+userID]; ok {
+		return ext, nil
+	}
+	return "", ErrNotFound
 }
 
 func (m *MemoryStore) SaveUser(u domain.User) error {

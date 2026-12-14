@@ -36,6 +36,8 @@ services:
       # ":ro" = chỉ đọc: container không sửa được file trên máy thật.
       - ./infra/asterisk/conf/modules.conf:/etc/asterisk/modules.conf:ro
       - ./infra/asterisk/conf/pjsip.conf:/etc/asterisk/pjsip.conf:ro
+      # Cho PJSIP đọc auth voice-token từ AstDB trước file cấu hình.
+      - ./infra/asterisk/conf/sorcery.conf:/etc/asterisk/sorcery.conf:ro
       # Máy nhánh + mật khẩu, được pjsip.conf #include. File này do "make ext-gen" sinh ra và
       # PHẢI có trước khi bật: nếu thiếu, Docker tạo một thư mục trùng tên và Asterisk không
       # khởi động được ("not a directory"). "make up" tự lo việc này.
@@ -176,6 +178,9 @@ services:
       MIGRATIONS_DIR: /app/migrations
       JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
       AMI_ADDR: asterisk:5038
+      # Voice-token: địa chỉ WebSocket SIP trình duyệt dùng và thời hạn mỗi token (tối thiểu 1m).
+      VOICE_WS_URL: ${VOICE_WS_URL:-ws://localhost:8088/ws}
+      VOICE_TOKEN_TTL: ${VOICE_TOKEN_TTL:-1h}
       AMI_USER: kallo
       AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
       RECORDINGS_DIR: /var/spool/asterisk/recordings

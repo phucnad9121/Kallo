@@ -5,9 +5,10 @@
 ; endpoint: kế thừa toàn bộ thiết lập từ template trong pjsip.conf.
 [101](webrtc-endpoint-template)
 type=endpoint
-; aors/auth: trỏ tới khối aor và auth bên dưới.
+; aors/auth: trỏ tới khối aor và auth bên dưới. Hai auth: mật khẩu cố định (softphone khi
+; phát triển) và voice-token tạm thời backend cấp cho trình duyệt (POST /api/v1/voice-token).
 aors=101
-auth=101
+auth=101,tok-101
 ; callerid: tên và số hiện trên máy người nhận.
 callerid="Ext 101" <101>
 
@@ -22,6 +23,14 @@ remove_existing=yes
 [101]
 type=auth
 ; digest: mật khẩu không gửi thẳng qua mạng mà chỉ gửi chuỗi băm.
+auth_type=digest
+username=101
+password=DOI_MAT_KHAU
+
+; Dự phòng voice-token: Asterisk tìm "tok-101" trong AstDB trước (xem sorcery.conf). Không có
+; token thì dùng khối này: script sinh mật khẩu ngẫu nhiên không ai biết, token cũ luôn bị từ chối.
+[tok-101]
+type=auth
 auth_type=digest
 username=101
 password=DOI_MAT_KHAU

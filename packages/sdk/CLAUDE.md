@@ -9,4 +9,5 @@
 1. **Khớp hợp đồng:** mọi sự kiện (`registered`, `incomingCall`, `callStarted`, `callEnded`, `error`,...) và phương thức công khai phải khớp `contracts/sdk.d.ts`.
 2. **SIP 180 Ringing:** luôn gửi `invitation.progress()` khi nhận `INVITE` đến để bên gọi biết đang đổ chuông.
 3. **Giao diện widget:** giữ bảng màu trắng + `#16A34A`, bo tròn gọn, tách biệt hoàn toàn bằng Shadow DOM.
-4. **Build & kiểm tra:** chạy `npm run build` và `npm test` trong `packages/sdk/` sau mọi thay đổi; file xuất ra `dist/voice-sdk.iife.js`.
+4. **Voice-token:** trình duyệt không nhận mật khẩu SIP cố định; dùng `tokenProvider` (SDK) hoặc `token-url` (widget). Backend cấp qua `POST /api/v1/voice-token`, Asterisk đọc từ AstDB (`infra/asterisk/conf/sorcery.conf`).
+5. **Build & kiểm tra:** chạy `npm run build` và `npm test` trong `packages/sdk/` sau mọi thay đổi; file xuất ra `dist/voice-sdk.iife.js`.

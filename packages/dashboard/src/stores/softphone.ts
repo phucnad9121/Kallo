@@ -1,17 +1,14 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { VoiceSDK } from '../../../sdk/src/voice-sdk';
-import type { CallInfo } from '../../../sdk/src/types';
+import type { CallInfo, VoiceToken } from '../../../sdk/src/types';
 import { apiFetch } from '../api/client';
-
-const DEFAULT_WS_SERVER =
-  (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_SIP_WS_URL ||
-  'ws://localhost:8088/ws';
 
 export const useSoftphoneStore = defineStore('softphone', () => {
   const sdk = new VoiceSDK();
 
-  const server = ref(localStorage.getItem('kallo_sip_server') || DEFAULT_WS_SERVER);
+  // Địa chỉ WebSocket SIP do backend trả kèm voice-token (biến VOICE_WS_URL).
+  const server = ref('');
   const extension = ref(localStorage.getItem('kallo_sip_ext') || '');
   const regStatus = ref<'idle' | 'connecting' | 'registered' | 'error'>('idle');
   const agentStatus = ref<'available' | 'break'>('available');
@@ -78,17 +75,25 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     errorMsg.value = err.message;
   });
 
-  async function connect(ext: string, password: string, customServer?: string) {
+  // Mật khẩu SIP không bao giờ đi qua trình duyệt: backend cấp voice-token ngắn hạn,
+  // SDK tự xin lại khi sắp hết hạn. Agent luôn nhận máy nhánh được gán cho mình.
+  async function fetchVoiceToken(): Promise<VoiceToken> {
+    const tok = await apiFetch<VoiceToken>('/voice-token', {
+      method: 'POST',
+      body: JSON.stringify(extension.value ? { extension: extension.value } : {}),
+    });
+    server.value = tok.server;
+    return tok;
+  }
+
+  async function connect(ext: string) {
     errorMsg.value = '';
     regStatus.value = 'connecting';
-    const wsUrl = (customServer || server.value || DEFAULT_WS_SERVER).trim();
-    server.value = wsUrl;
     extension.value = ext.trim();
-    localStorage.setItem('kallo_sip_server', wsUrl);
     localStorage.setItem('kallo_sip_ext', extension.value);
 
     try {
-      sdk.init({ server: wsUrl, extension: extension.value, password });
+      sdk.init({ tokenProvider: fetchVoiceToken });
       await sdk.register();
     } catch (e) {
       regStatus.value = 'error';

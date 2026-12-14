@@ -83,7 +83,7 @@
             />
           </div>
         </label>
-        <label class="kallo-field">
+        <label v-if="!tokenUrl" class="kallo-field">
           <span class="kallo-label">Mật khẩu</span>
           <div class="kallo-input-wrap">
             <i class="fa-solid fa-lock kallo-input-ico"></i>
@@ -224,12 +224,15 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { VoiceSDK } from './voice-sdk';
-import type { CallInfo } from './types';
+import type { CallInfo, VoiceToken } from './types';
 
 const props = defineProps<{
   server?: string;
   extension?: string;
   password?: string;
+  // token-url: endpoint trả VoiceToken (POST). Có thuộc tính này thì widget không hỏi mật khẩu.
+  tokenUrl?: string;
+  // token: Bearer gửi kèm khi gọi token-url (ví dụ JWT đăng nhập của trang nhúng).
   token?: string;
 }>();
 
@@ -351,12 +354,30 @@ async function doRegister() {
   errorMsg.value = '';
   connecting.value = true;
   try {
-    sdk.init({ server: formServer.value, extension: formExt.value, password: formPass.value });
+    if (props.tokenUrl) {
+      sdk.init({ tokenProvider: fetchVoiceToken });
+    } else {
+      sdk.init({ server: formServer.value, extension: formExt.value, password: formPass.value });
+    }
     await sdk.register();
   } catch (e) {
     connecting.value = false;
     errorMsg.value = e instanceof Error ? e.message : String(e);
   }
+}
+
+async function fetchVoiceToken(): Promise<VoiceToken> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (props.token) headers.Authorization = `Bearer ${props.token}`;
+  const res = await fetch(props.tokenUrl!, {
+    method: 'POST',
+    headers,
+    // Để trống máy nhánh thì backend dùng máy nhánh được gán cho người dùng.
+    body: JSON.stringify(formExt.value ? { extension: formExt.value } : {}),
+    cache: 'no-store',
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()) as VoiceToken;
 }
 
 async function doUnregister() {
@@ -436,7 +457,7 @@ function ensureFontAwesomeInDocument() {
 
 onMounted(() => {
   ensureFontAwesomeInDocument();
-  if (props.server && props.extension && props.password) {
+  if (props.tokenUrl || (props.server && props.extension && props.password)) {
     void doRegister();
   }
 });
