@@ -3,7 +3,14 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"sync"
+)
+
+// Định dạng Asterisk GotoIfTime hiểu được: giờ "HH:MM", ngày "mon-fri" hoặc "mon&wed&fri".
+var (
+	reHHMM = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
+	reDays = regexp.MustCompile(`^(mon|tue|wed|thu|fri|sat|sun)([-&](mon|tue|wed|thu|fri|sat|sun))*$`)
 )
 
 // BusinessHours cấu hình khung giờ làm việc và hộp thư thoại ngoài giờ theo tenant.
@@ -74,6 +81,10 @@ func (s *Server) handlePutBusinessHours(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, "days, start_time, end_time are required")
 		return
 	}
+	if !reHHMM.MatchString(req.StartTime) || !reHHMM.MatchString(req.EndTime) || !reDays.MatchString(req.Days) {
+		writeError(w, http.StatusBadRequest, "start_time/end_time must be HH:MM, days like mon-fri or mon&wed")
+		return
+	}
 	if req.VoicemailBox == "" {
 		req.VoicemailBox = "1900@default"
 	}
@@ -81,5 +92,22 @@ func (s *Server) handlePutBusinessHours(w http.ResponseWriter, r *http.Request) 
 		req.Timezone = "Asia/Ho_Chi_Minh"
 	}
 	s.bhStore.set(c.TenantID, req)
+	// Đồng bộ sang AstDB family "pbx" để dialplan [sub-business-hours] áp dụng ngay.
+	if s.blSyncer != nil {
+		enabled := "0"
+		if req.Enabled {
+			enabled = "1"
+		}
+		for k, v := range map[string]string{
+			"bh_times":   req.StartTime + "-" + req.EndTime,
+			"bh_days":    req.Days,
+			"bh_enabled": enabled,
+		} {
+			if err := s.blSyncer.DBPut(r.Context(), "pbx", k, v); err != nil {
+				writeError(w, http.StatusBadGateway, "sync business hours to asterisk failed")
+				return
+			}
+		}
+	}
 	writeJSON(w, http.StatusOK, req)
 }
