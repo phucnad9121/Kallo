@@ -28,7 +28,7 @@
 - Bảng màu chuẩn (đồng bộ Landing Page & Dashboard): nền trắng sứ `#FDFCFC` / `#FFFFFF`, bề mặt đá ấm `#F5F5F4`, màu nhấn chính đen tuyền `#0A0A0A` (viền mảnh `stone-200`, chấm trạng thái xanh ngọc `emerald-500` chỉ dùng cho Online/Đã nghe).
 - Chỉ sử dụng icon **Font Awesome** (`@fortawesome/fontawesome-free`, cú pháp `<i class="fa-solid ...">`), không dùng emoji hay ký tự mũi tên thô.
 - Bố cục Sidebar trái + Topbar gọn gàng, mọi khung/card/nút/input bo tròn mềm (`rounded-3xl`/`rounded-2xl`, nút `rounded-full`).
-- Ưu tiên đóng gói và tái sử dụng các component trong `packages/dashboard/src/components/ui/` (`BaseCard`, `BaseButton`, `BaseBadge`, `BaseInput`, `BaseSelect`, `PageHeader`, `MetricTile`, `EmptyState`).
+- Ưu tiên đóng gói và tái sử dụng các component trong `packages/dashboard/src/components/ui/` (`BaseCard`, `BaseButton`, `BaseBadge`, `BaseInput`, `BaseSelect`, `PageHeader`, `MetricTile`, `EmptyState`, `BrandLogo`).
 
 ## Quy tắc commit (Conventional Commits)
 - Định dạng 1 dòng bằng tiếng Việt: `<loại>(<phạm vi>): <mô tả ngắn>`

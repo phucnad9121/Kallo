@@ -2,7 +2,7 @@
 
 ## Công nghệ & Cấu trúc
 - Vue 3 (`<script setup lang="ts">`), Vue Router, Pinia, Tailwind CSS, `@fortawesome/fontawesome-free`.
-- `src/components/ui/`: các component tái sử dụng (`BaseCard`, `BaseButton`, `BaseBadge`, `BaseInput`, `BaseSelect`, `PageHeader`, `StatCard`).
+- `src/components/ui/`: các component tái sử dụng (`BaseCard`, `BaseButton`, `BaseBadge`, `BaseInput`, `BaseSelect`, `PageHeader`, `StatCard`, `BrandLogo`).
 - `src/views/`: `HomeView`, `MonitorView`, `ExtensionsView`, `QueuesView`, `CallsView`, `CallDetailView`, `StatsView`, `IvrView`, `LoginView`.
 - `packages/shared/contracts/`: client API và kiểu sự kiện tự sinh từ `mingw32-make gen` (không sửa tay).
 
@@ -10,4 +10,5 @@
 1. **Bảng màu:** nền trắng sứ `#FDFCFC` / `#FFFFFF`, bề mặt `#F5F5F4`, màu nhấn chính đen tuyền `#0A0A0A` (chấm trạng thái `emerald-500` cho Online/Hoạt động).
 2. **Icon:** chỉ sử dụng Font Awesome (`<i class="fa-solid ...">`), không dùng emoji hay ký tự mũi tên thô.
 3. **Tái sử dụng:** mọi thẻ, nút, badge, input, select phải dùng component trong `src/components/ui/`, bo tròn mềm (`rounded-2xl`/`rounded-3xl`, nút `rounded-full`).
-4. **Chạy & kiểm tra:** hệ thống chạy trực tiếp trong Docker qua dịch vụ `web` (`kallo-web`, cổng `5173`) — không cần chạy `npm run dev` thủ công; trước khi commit chạy `npx vue-tsc --noEmit` và `docker compose up -d --build web`.
+4. **Logo & ảnh:** logo luôn dùng `<BrandLogo>` (`variant="mark"` chỉ biểu tượng, `on-dark` cho nền tối), không dùng icon thay logo. Ảnh thương hiệu trong `src/assets/brand/` và favicon/icon trong `public/` đều sinh từ `src/assets/brand/source/` bằng `python scripts/gen-brand-assets.py`, không sửa tay. Ảnh khác đặt theo loại trong `src/assets/images/` (`illustrations/`, `backgrounds/`, `avatars/`, `screenshots/`), import trong component để Vite gắn hash; chỉ file cần đường dẫn cố định mới đặt ở `public/`.
+5. **Chạy & kiểm tra:** hệ thống chạy trực tiếp trong Docker qua dịch vụ `web` (`kallo-web`, cổng `5173`) — không cần chạy `npm run dev` thủ công; trước khi commit chạy `npx vue-tsc --noEmit` và `docker compose up -d --build web`.

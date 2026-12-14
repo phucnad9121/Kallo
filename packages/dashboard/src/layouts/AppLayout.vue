@@ -5,13 +5,8 @@
       <!-- Brand -->
       <div class="h-14 px-5 flex items-center justify-between border-b border-stone-200/70">
         <RouterLink to="/app" class="flex items-center gap-2.5">
-          <span class="w-8 h-8 rounded-xl bg-[#0A0A0A] text-white flex items-center justify-center text-sm">
-            <i class="fa-solid fa-wave-square"></i>
-          </span>
-          <div class="leading-tight">
-            <div class="text-sm font-bold tracking-tight text-[#0A0A0A]">Kallo</div>
-            <div class="text-[10px] text-stone-400 font-medium">Voice &amp; CRM</div>
-          </div>
+          <BrandLogo class="h-7" />
+          <span class="text-[10px] text-stone-400 font-medium border-l border-stone-200 pl-2.5">Voice &amp; CRM</span>
         </RouterLink>
         <RouterLink
           to="/"
@@ -186,6 +181,7 @@
 </template>
 
 <script setup lang="ts">
+import BrandLogo from '../components/ui/BrandLogo.vue';
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
