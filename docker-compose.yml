@@ -45,6 +45,7 @@ services:
       - ./infra/asterisk/conf/http.conf:/etc/asterisk/http.conf:ro
       - ./infra/asterisk/conf/rtp.conf:/etc/asterisk/rtp.conf:ro
       - ./infra/asterisk/conf/manager.conf:/etc/asterisk/manager.conf:ro
+      - ./infra/asterisk/conf/logger.conf:/etc/asterisk/logger.conf:ro
       - ./infra/asterisk/conf/extensions.conf:/etc/asterisk/extensions.conf:ro
       - ./infra/asterisk/conf/queues.conf:/etc/asterisk/queues.conf:ro
       - ./infra/asterisk/conf/voicemail.conf:/etc/asterisk/voicemail.conf:ro
@@ -54,6 +55,8 @@ services:
       - ./infra/asterisk/sounds:/var/lib/asterisk/sounds/custom:ro
       # Nơi lưu ghi âm cuộc gọi. Entrypoint của image tự chown cho user asterisk.
       - recordings:/var/spool/asterisk/recordings
+      # Log Asterisk (có file security), chia sẻ chỉ-đọc cho fail2ban.
+      - asterisk_logs:/var/log/asterisk
     ports:
       # "127.0.0.1:" = chỉ máy này truy cập được, mạng LAN không vào được.
       - "127.0.0.1:5038:5038"           # AMI: backend Go điều khiển Asterisk
@@ -212,11 +215,33 @@ services:
     networks:
       - kallo-net
 
+  # ------------------------------------------------- Chống dò mật khẩu SIP
+  # Chỉ bật khi chạy trên máy chủ Linux mở cổng SIP ra internet:
+  #   docker compose --profile security up -d fail2ban
+  # Trên Docker Desktop (Windows/Mac) không có tác dụng vì Asterisk chỉ thấy IP gateway.
+  fail2ban:
+    image: crazymax/fail2ban:1.1.1
+    container_name: kallo-fail2ban
+    profiles: ["security"]
+    restart: unless-stopped
+    # Phải dùng mạng của máy chủ và quyền NET_ADMIN để sửa iptables của máy chủ.
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      TZ: ${TZ}
+    volumes:
+      # Image đọc cấu hình jail trong /data/jail.d
+      - ./infra/fail2ban/jail.d:/data/jail.d:ro
+      - asterisk_logs:/var/log/asterisk:ro
+
 volumes:
   pgdata:
   redisdata:
   recordings:
   pjsip_generated:
+  asterisk_logs:
 
 networks:
   kallo-net:

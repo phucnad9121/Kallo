@@ -20,6 +20,9 @@ cat > "$OUT" <<EOF
 [viettel-trunk](viettel-trunk-template)
 type=endpoint
 aors=viettel-trunk
+; Trunk không có mật khẩu nên chỉ nhận SIP từ IP Viettel, mọi IP khác bị từ chối.
+deny=0.0.0.0/0.0.0.0
+permit=${MATCH}
 
 [viettel-trunk]
 type=aor

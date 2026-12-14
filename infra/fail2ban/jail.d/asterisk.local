@@ -1,0 +1,17 @@
+# Chặn IP dò mật khẩu SIP dựa trên log bảo mật của Asterisk.
+[asterisk]
+enabled = true
+# Bộ lọc có sẵn của fail2ban: bắt SecurityEvent InvalidAccountID, InvalidPassword,
+# ChallengeResponseFailed, FailedACL.
+filter = asterisk
+logpath = /var/log/asterisk/security
+# Sai 5 lần trong 10 phút -> chặn 1 giờ.
+maxretry = 5
+findtime = 10m
+bantime = 1h
+# Chặn mọi cổng. Chain DOCKER-USER áp dụng cho lưu lượng đi vào container
+# (cổng do Docker publish không đi qua chain INPUT).
+banaction = iptables-allports[chain=DOCKER-USER]
+# Không bao giờ chặn mạng nội bộ: trên Docker Desktop mọi gói tin đến Asterisk đều
+# mang IP gateway nội bộ, chặn nó là tự khóa mình. Thêm IP văn phòng/Viettel nếu cần.
+ignoreip = 127.0.0.0/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
