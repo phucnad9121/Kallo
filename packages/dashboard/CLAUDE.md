@@ -3,7 +3,7 @@
 ## Công nghệ & Cấu trúc
 - Vue 3 (`<script setup lang="ts">`), Vue Router, Pinia, Tailwind CSS, `@fortawesome/fontawesome-free`.
 - `src/components/ui/`: các component tái sử dụng (`BaseCard`, `BaseButton`, `BaseBadge`, `BaseInput`, `BaseSelect`, `PageHeader`, `StatCard`, `BrandLogo`).
-- `src/views/`: `HomeView`, `MonitorView`, `ExtensionsView`, `QueuesView`, `CallsView`, `CallDetailView`, `StatsView`, `IvrView`, `LoginView`.
+- `src/views/`: `HomeView`, `MonitorView`, `ExtensionsView`, `QueuesView`, `CallsView`, `CallDetailView`, `StatsView`, `IvrView`, `LoginView`, `AgentsView` (tab Nhân viên trong Cài đặt: tài khoản + gán máy nhánh).
 - `packages/shared/contracts/`: client API và kiểu sự kiện tự sinh từ `mingw32-make gen` (không sửa tay).
 
 ## Quy tắc giao diện (đồng bộ với `CLAUDE.md` gốc & Landing Page)

@@ -75,6 +75,17 @@ func (v *voiceTokenStore) issue(ctx context.Context, tenantID, ext string) (Voic
 	return VoiceToken{Server: v.server, Extension: ext, Password: e.password, ExpiresAt: e.expiresAt}, nil
 }
 
+// revoke thu hồi ngay token của một máy nhánh (đổi người dùng / xóa nhân viên).
+func (v *voiceTokenStore) revoke(ctx context.Context, tenantID, ext string) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if err := v.syncer.DBDel(ctx, voiceTokenFamily, "tok-"+ext); err != nil {
+		return err
+	}
+	delete(v.byExt, tenantID+"/"+ext)
+	return nil
+}
+
 // revokeExpired xóa token hết hạn khỏi AstDB; trả số token đã thu hồi.
 func (v *voiceTokenStore) revokeExpired(ctx context.Context) int {
 	v.mu.Lock()

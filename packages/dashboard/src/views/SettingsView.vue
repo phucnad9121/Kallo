@@ -17,6 +17,7 @@
     </div>
 
     <ExtensionsView v-if="tab === 'extensions'" />
+    <AgentsView v-else-if="tab === 'agents'" />
     <QueuesView v-else-if="tab === 'queues'" />
     <IvrView v-else-if="tab === 'ivr'" />
     <BlacklistView v-else />
@@ -30,11 +31,14 @@ import ExtensionsView from './ExtensionsView.vue';
 import QueuesView from './QueuesView.vue';
 import IvrView from './IvrView.vue';
 import BlacklistView from './BlacklistView.vue';
+import AgentsView from './AgentsView.vue';
 
-type TabId = 'extensions' | 'queues' | 'ivr' | 'blacklist';
+type TabId = 'extensions' | 'agents' | 'queues' | 'ivr' | 'blacklist';
+const TAB_IDS: TabId[] = ['extensions', 'agents', 'queues', 'ivr', 'blacklist'];
 
 const tabs: { id: TabId; label: string; icon: string }[] = [
   { id: 'extensions', label: 'Máy nhánh (Extensions)', icon: 'fa-solid fa-phone-volume' },
+  { id: 'agents', label: 'Nhân viên', icon: 'fa-solid fa-id-badge' },
   { id: 'queues', label: 'Hàng đợi (Queues)', icon: 'fa-solid fa-users-line' },
   { id: 'ivr', label: 'Kịch bản IVR', icon: 'fa-solid fa-sitemap' },
   { id: 'blacklist', label: 'Chặn số (Blacklist)', icon: 'fa-solid fa-ban' },
@@ -42,12 +46,12 @@ const tabs: { id: TabId; label: string; icon: string }[] = [
 
 const route = useRoute();
 const initialTab = (route.query.tab as TabId) || 'extensions';
-const tab = ref<TabId>(['extensions', 'queues', 'ivr', 'blacklist'].includes(initialTab) ? initialTab : 'extensions');
+const tab = ref<TabId>(TAB_IDS.includes(initialTab) ? initialTab : 'extensions');
 
 watch(
   () => route.query.tab,
   (val) => {
-    if (val === 'extensions' || val === 'queues' || val === 'ivr' || val === 'blacklist') tab.value = val;
+    if (TAB_IDS.includes(val as TabId)) tab.value = val as TabId;
   }
 );
 </script>

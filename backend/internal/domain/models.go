@@ -10,6 +10,17 @@ type User struct {
 	Role         string `json:"role"` // admin | supervisor | agent
 }
 
+// Agent là hồ sơ nhân viên tổng đài: tài khoản đăng nhập (users) gắn với một máy nhánh.
+type Agent struct {
+	ID        string `json:"id"`
+	TenantID  string `json:"tenant_id"`
+	UserID    string `json:"user_id"`
+	Name      string `json:"name"`
+	Email     string `json:"email"`
+	Role      string `json:"role"` // agent | supervisor
+	Extension string `json:"extension"`
+}
+
 type Extension struct {
 	ID          string `json:"id"`
 	TenantID    string `json:"tenant_id"`

@@ -19,6 +19,14 @@ type Store interface {
 	SaveUser(u domain.User) error
 	// AgentExtension trả số máy nhánh được gán cho user (bảng agents), ErrNotFound nếu chưa gán.
 	AgentExtension(tenantID, userID string) (string, error)
+	ListAgents(tenantID string) []domain.Agent
+	// CreateAgent tạo tài khoản đăng nhập và hồ sơ nhân viên cùng lúc; ErrConflict nếu trùng
+	// email hoặc máy nhánh đã gán cho người khác.
+	CreateAgent(u domain.User, a domain.Agent) error
+	// UpdateAgent đổi tên/máy nhánh; ErrNotFound, ErrConflict (máy nhánh đã có người dùng).
+	UpdateAgent(tenantID, id, name, extension string) error
+	// DeleteAgent xóa hồ sơ nhân viên và tài khoản đăng nhập của họ.
+	DeleteAgent(tenantID, id string) error
 
 	ListExtensions(tenantID string) []domain.Extension
 	CreateExtension(ext domain.Extension) error
@@ -38,7 +46,8 @@ type Store interface {
 type MemoryStore struct {
 	mu         sync.RWMutex
 	users      map[string]domain.User
-	agentExt   map[string]string // tenantID/userID -> máy nhánh
+	agentExt   map[string]string       // tenantID/userID -> máy nhánh (SetAgentExtension)
+	agents     map[string]domain.Agent // id -> hồ sơ nhân viên
 	extensions map[string]domain.Extension
 	queues     map[string]domain.Queue
 	callsByID  map[string]domain.CallLog
@@ -49,6 +58,7 @@ func NewMemoryStore() *MemoryStore {
 	return &MemoryStore{
 		users:      make(map[string]domain.User),
 		agentExt:   make(map[string]string),
+		agents:     make(map[string]domain.Agent),
 		extensions: make(map[string]domain.Extension),
 		queues:     make(map[string]domain.Queue),
 		callsByID:  make(map[string]domain.CallLog),
@@ -69,7 +79,73 @@ func (m *MemoryStore) AgentExtension(tenantID, userID string) (string, error) {
 	if ext, ok := m.agentExt[tenantID+"/"+userID]; ok {
 		return ext, nil
 	}
+	for _, a := range m.agents {
+		if a.TenantID == tenantID && a.UserID == userID {
+			return a.Extension, nil
+		}
+	}
 	return "", ErrNotFound
+}
+
+func (m *MemoryStore) ListAgents(tenantID string) []domain.Agent {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := []domain.Agent{}
+	for _, a := range m.agents {
+		if a.TenantID == tenantID {
+			out = append(out, a)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Extension < out[j].Extension })
+	return out
+}
+
+// extTaken: máy nhánh đã gán cho nhân viên khác (bỏ qua exceptID).
+func (m *MemoryStore) extTaken(tenantID, ext, exceptID string) bool {
+	for _, a := range m.agents {
+		if a.TenantID == tenantID && a.Extension == ext && a.ID != exceptID {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *MemoryStore) CreateAgent(u domain.User, a domain.Agent) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if _, ok := m.users[u.Email]; ok || m.extTaken(a.TenantID, a.Extension, "") {
+		return ErrConflict
+	}
+	m.users[u.Email] = u
+	m.agents[a.ID] = a
+	return nil
+}
+
+func (m *MemoryStore) UpdateAgent(tenantID, id, name, extension string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	a, ok := m.agents[id]
+	if !ok || a.TenantID != tenantID {
+		return ErrNotFound
+	}
+	if m.extTaken(tenantID, extension, id) {
+		return ErrConflict
+	}
+	a.Name, a.Extension = name, extension
+	m.agents[id] = a
+	return nil
+}
+
+func (m *MemoryStore) DeleteAgent(tenantID, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	a, ok := m.agents[id]
+	if !ok || a.TenantID != tenantID {
+		return ErrNotFound
+	}
+	delete(m.agents, id)
+	delete(m.users, a.Email)
+	return nil
 }
 
 func (m *MemoryStore) SaveUser(u domain.User) error {
