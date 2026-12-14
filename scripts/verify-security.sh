@@ -53,6 +53,25 @@ else
   row "SEC-1d" FAIL "thiếu loginLimiter hoặc HTTP 429 trong httpapi/server.go"
 fi
 
+# 5. Chống dò mật khẩu SIP: log bảo mật, giới hạn yêu cầu lạ, ẩn phiên bản, jail fail2ban
+settings=$(docker exec kallo-asterisk asterisk -rx "pjsip show settings" 2>/dev/null || true)
+if grep -Eq 'unidentified_request_count +: +5' <<<"$settings" && grep -Eq 'user_agent +: +Kallo PBX' <<<"$settings"; then
+  row "SEC-2a" PASS "PJSIP global: unidentified_request_count=5, user_agent ẩn phiên bản Asterisk"
+else
+  row "SEC-2a" FAIL "PJSIP chưa nạp [global] chống dò quét (pjsip.conf)"
+fi
+if docker exec kallo-asterisk test -f /var/log/asterisk/security 2>/dev/null; then
+  row "SEC-2b" PASS "Asterisk ghi log bảo mật /var/log/asterisk/security (logger.conf)"
+else
+  row "SEC-2b" FAIL "thiếu log bảo mật /var/log/asterisk/security"
+fi
+if grep -q '^logpath = /var/log/asterisk/security' infra/fail2ban/jail.d/asterisk.local \
+  && grep -q 'chain=DOCKER-USER' infra/fail2ban/jail.d/asterisk.local; then
+  row "SEC-2c" PASS "jail fail2ban [asterisk] đọc log bảo mật, chặn qua chain DOCKER-USER"
+else
+  row "SEC-2c" FAIL "thiếu hoặc sai infra/fail2ban/jail.d/asterisk.local"
+fi
+
 echo
 if [ "$FAILS" -eq 0 ]; then
   echo "KẾT QUẢ BẢO MẬT: TẤT CẢ PASS"
