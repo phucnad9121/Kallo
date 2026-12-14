@@ -119,7 +119,9 @@ services:
       # mật khẩu của database đã tồn tại.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?thiếu POSTGRES_PASSWORD trong .env}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # Từ Postgres 18, image lưu dữ liệu ở thư mục con theo phiên bản (/var/lib/postgresql/19/...)
+      # nên mount cả /var/lib/postgresql. Lần nâng phiên bản lớn sau có thể dùng pg_upgrade --link.
+      - postgres_data:/var/lib/postgresql
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
@@ -269,7 +271,10 @@ services:
       - asterisk_logs:/var/log/asterisk:ro
 
 volumes:
+  # Dữ liệu Postgres 16 cũ (đã chuyển sang postgres_data). Giữ lại để quay về nếu cần;
+  # xóa khi chắc chắn không dùng nữa: docker volume rm kallo_pgdata
   pgdata:
+  postgres_data:
   redisdata:
   recordings:
   pjsip_generated:

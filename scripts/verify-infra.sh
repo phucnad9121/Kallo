@@ -53,7 +53,7 @@ if [ "${1:-}" = --restart ]; then
   p=$(psql_ "SELECT v FROM _smoke_marker WHERE v='$mark'")
   r=$(dc exec -T redis redis-cli get _smoke_marker)
   f=$(dc exec -T asterisk cat $REC/.smoke-marker)
-  for pair in "pgdata:$p" "redisdata:$r" "recordings:$f"; do
+  for pair in "postgres_data:$p" "redisdata:$r" "recordings:$f"; do
     [ "${pair#*:}" = "$mark" ] || A11_RESULT+="mất dữ liệu ${pair%%:*}; "
   done
   # Dọn dữ liệu mẫu
@@ -137,7 +137,7 @@ l=$(dc logs --no-log-prefix coturn | grep -Ei 'listener opened on' | grep -v '12
 
 # A11: chỉ có khi chạy --restart
 if [ "${1:-}" = --restart ]; then
-  [ -z "$A11_RESULT" ]; check A11 "${A11_RESULT:-down/up xong, dữ liệu pgdata/redisdata/recordings còn nguyên}" $?
+  [ -z "$A11_RESULT" ]; check A11 "${A11_RESULT:-down/up xong, dữ liệu postgres_data/redisdata/recordings còn nguyên}" $?
 fi
 
 # A12: không lộ bí mật; cổng nhạy cảm chỉ mở ở 127.0.0.1
