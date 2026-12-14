@@ -86,6 +86,18 @@ func TestPhase1CorePBXEndpoints(t *testing.T) {
 	if rr.Code != http.StatusOK || !bytes.Contains(rr.Body.Bytes(), []byte("mon-sat")) {
 		t.Fatalf("business-hours GET unexpected: %d %s", rr.Code, rr.Body.String())
 	}
+	if blSync.puts["pbx/bh_times"] != "08:30-17:30" || blSync.puts["pbx/bh_days"] != "mon-sat" || blSync.puts["pbx/bh_enabled"] != "1" {
+		t.Fatalf("business-hours AstDB sync unexpected: %+v", blSync.puts)
+	}
+	for _, bad := range []BusinessHours{
+		{Days: "mon-fri", StartTime: "8h", EndTime: "17:30"},
+		{Days: "monday", StartTime: "08:00", EndTime: "17:30"},
+		{Days: "mon-fri", StartTime: "08:00", EndTime: "25:00"},
+	} {
+		if rr = doReq(http.MethodPut, "/api/v1/pbx/business-hours", adminTok, bad); rr.Code != http.StatusBadRequest {
+			t.Fatalf("business-hours %+v expected 400, got %d", bad, rr.Code)
+		}
+	}
 
 	// 2. Callbacks
 	rr = doReq(http.MethodGet, "/api/v1/callbacks?status=pending", agentTok, nil)
