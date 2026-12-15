@@ -197,23 +197,19 @@ const mobileMenu = ref(false);
 
 const navGroups = [
   {
-    title: 'Vận hành',
+    title: 'Vận hành chính',
     items: [
-      { to: '/app', label: 'Tổng quan', icon: 'fa-solid fa-house', exact: true },
-      { to: '/app/workspace', label: 'Bàn làm việc', icon: 'fa-solid fa-headset', exact: false },
-      { to: '/app/calls', label: 'Lịch sử & AI', icon: 'fa-solid fa-microphone-lines', exact: false },
+      { to: '/app', label: 'Bảng điều khiển', icon: 'fa-solid fa-house', exact: true },
+      { to: '/app/calls', label: 'Lịch sử cuộc gọi', icon: 'fa-solid fa-clock-rotate-left', exact: false },
+      { to: '/app/workspace', label: 'Khách hàng & Softphone', icon: 'fa-solid fa-address-book', exact: false },
+      { to: '/app/analytics', label: 'Báo cáo & Giám sát', icon: 'fa-solid fa-chart-column', exact: false },
+      { to: '/app/campaigns', label: 'Chiến dịch gọi ra', icon: 'fa-solid fa-bullhorn', exact: false },
     ],
   },
   {
-    title: 'Điều hành',
+    title: 'Cấu hình tổng đài',
     items: [
-      { to: '/app/analytics', label: 'Giám sát & Thống kê', icon: 'fa-solid fa-chart-column', exact: false },
-    ],
-  },
-  {
-    title: 'Cấu hình',
-    items: [
-      { to: '/app/settings', label: 'Cài đặt tổng đài', icon: 'fa-solid fa-sliders', exact: false },
+      { to: '/app/settings', label: 'Cài đặt hệ thống', icon: 'fa-solid fa-sliders', exact: false },
     ],
   },
 ];
@@ -221,11 +217,12 @@ const navGroups = [
 const flatNav = navGroups.flatMap((g) => g.items);
 
 const currentTitle = computed(() => {
-  if (route.path === '/app') return 'Tổng quan';
-  if (route.path.startsWith('/app/workspace')) return 'Bàn làm việc Agent';
+  if (route.path === '/app') return 'Bảng điều khiển';
+  if (route.path.startsWith('/app/workspace')) return 'Khách hàng & Softphone';
   if (route.path.startsWith('/app/calls/')) return 'Chi tiết cuộc gọi & AI';
-  if (route.path.startsWith('/app/calls')) return 'Lịch sử cuộc gọi & AI';
-  if (route.path.startsWith('/app/analytics')) return 'Giám sát & Thống kê';
+  if (route.path.startsWith('/app/calls')) return 'Lịch sử cuộc gọi (CDR)';
+  if (route.path.startsWith('/app/analytics')) return 'Báo cáo & Giám sát';
+  if (route.path.startsWith('/app/campaigns')) return 'Chiến dịch gọi ra';
   if (route.path.startsWith('/app/settings')) return 'Cài đặt tổng đài';
   return 'Bảng điều khiển';
 });
