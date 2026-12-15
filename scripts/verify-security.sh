@@ -34,7 +34,7 @@ else
 fi
 
 # 3. Kiểm tra CORS preflight trên API đang chạy
-cors_headers=$(curl -sS -i -X OPTIONS http://127.0.0.1:8080/api/v1/auth/login \
+cors_headers=$(curl -sS -i -X OPTIONS http://127.0.0.1:8081/api/v1/auth/login \
   -H "Origin: http://localhost:5173" \
   -H "Access-Control-Request-Method: POST" 2>/dev/null || true)
 if echo "$cors_headers" | grep -qi '204 No Content' && \
