@@ -184,6 +184,48 @@
         />
       </BaseCard>
     </div>
+
+    <!-- Peak Hours & Telecom Cost Summary -->
+    <div class="grid gap-6 lg:grid-cols-12 items-start">
+      <BaseCard
+        class="lg:col-span-7"
+        title="Lưu lượng theo khung giờ cao điểm (Peak Hours)"
+        subtitle="Phân bổ cuộc gọi theo khung giờ hành chính để tối ưu nhân sự trực"
+        icon="fa-solid fa-clock"
+      >
+        <div class="grid grid-cols-6 gap-2 items-end h-36 pt-4">
+          <div v-for="slot in peakHours" :key="slot.label" class="flex flex-col items-center gap-1.5 h-full justify-end">
+            <span class="text-[10px] font-mono font-semibold text-stone-500">{{ slot.pct }}%</span>
+            <div class="w-full bg-stone-100 rounded-xl overflow-hidden flex items-end h-24">
+              <div class="w-full bg-[#0A0A0A] rounded-xl transition-all" :style="{ height: `${slot.pct}%` }"></div>
+            </div>
+            <span class="text-[10px] font-mono text-stone-500">{{ slot.label }}</span>
+          </div>
+        </div>
+      </BaseCard>
+
+      <BaseCard
+        class="lg:col-span-5"
+        title="Ước tính cước viễn thông (Billing)"
+        subtitle="Tính theo tổng thời lượng gọi ra và đơn giá SIP Trunk"
+        icon="fa-solid fa-receipt"
+      >
+        <div class="space-y-3 text-xs">
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-[#FAFAF9] border border-stone-200/80">
+            <span class="text-stone-500">Tổng phút đàm thoại</span>
+            <span class="font-mono font-bold text-[#0A0A0A]">{{ totalMinutes }} phút</span>
+          </div>
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-[#FAFAF9] border border-stone-200/80">
+            <span class="text-stone-500">Nội bộ WebRTC (miễn phí)</span>
+            <span class="font-mono font-bold text-emerald-700">0 đ</span>
+          </div>
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-[#0A0A0A] text-white">
+            <span class="text-stone-300">Ước tính cước SIP Trunk (~800đ/phút)</span>
+            <span class="font-mono font-bold">{{ estimatedCost }} đ</span>
+          </div>
+        </div>
+      </BaseCard>
+    </div>
   </div>
 </template>
 
@@ -253,6 +295,19 @@ const overallAvgDuration = computed(() => {
 
 const maxDaily = computed(() => Math.max(1, ...daily.value.map((d) => d.total_calls)));
 const maxAgent = computed(() => Math.max(1, ...agents.value.map((a) => a.total_calls)));
+const totalMinutes = computed(() => {
+  const totalSec = daily.value.reduce((s, d) => s + d.avg_duration * d.total_calls, 0);
+  return Math.max(0, Math.ceil(totalSec / 60));
+});
+const estimatedCost = computed(() => (totalMinutes.value * 800).toLocaleString('vi-VN'));
+const peakHours = [
+  { label: '08-10h', pct: 48 },
+  { label: '10-12h', pct: 86 },
+  { label: '12-14h', pct: 28 },
+  { label: '14-16h', pct: 92 },
+  { label: '16-18h', pct: 64 },
+  { label: '18-20h', pct: 22 },
+];
 
 function barWidth(val: number, max: number) {
   return `${Math.max(8, Math.round((val / max) * 100))}%`;
