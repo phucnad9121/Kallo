@@ -24,7 +24,7 @@ const props = defineProps<{
 }>();
 
 const sizeClass = computed(() =>
-  props.size === 'sm' ? 'px-3.5 py-1.5 text-xs' : 'px-4 py-2 text-[13px]'
+  props.size === 'sm' ? 'px-4 py-2 text-[13px]' : 'px-5 py-2.5 text-sm'
 );
 
 const variantClass = computed(() => {

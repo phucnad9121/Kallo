@@ -85,10 +85,10 @@
       </div>
     </header>
 
-    <!-- Body: Dual-Rail Left Nav + Floating White Content Sheet -->
-    <div class="flex-1 flex gap-3 px-3 pb-4 min-h-0">
+    <!-- Body: Dual-Rail Left Nav + Full-Height Floating White Content Sheet -->
+    <div class="flex-1 flex gap-3.5 px-4 pb-4 min-h-[calc(100vh-3.5rem)]">
       <!-- RAIL 1: Circular Icon Rail (Desktop) -->
-      <aside class="hidden lg:flex flex-col items-center gap-2.5 pt-1 w-12 shrink-0">
+      <aside class="hidden lg:flex flex-col items-center gap-3 pt-1 w-12 shrink-0 sticky top-14 h-[calc(100vh-4.5rem)]">
         <RouterLink
           v-for="mod in iconModules"
           :key="mod.id"
@@ -101,64 +101,64 @@
               : 'bg-white text-slate-500 hover:text-[#16A34A] hover:bg-[#ECFDF5]'
           "
         >
-          <i :class="mod.icon" class="text-sm"></i>
+          <i :class="mod.icon" class="text-[15px]"></i>
         </RouterLink>
 
-        <div class="mt-auto">
+        <div class="mt-auto pb-1">
           <RouterLink
             to="/"
             title="Về trang giới thiệu"
             class="w-10 h-10 rounded-full bg-white text-slate-400 hover:text-[#16A34A] flex items-center justify-center shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition"
           >
-            <i class="fa-solid fa-globe text-sm"></i>
+            <i class="fa-solid fa-globe text-[15px]"></i>
           </RouterLink>
         </div>
       </aside>
 
-      <!-- RAIL 2: Contextual Floating White Sub-Menu Panel (Collapsible) -->
+      <!-- RAIL 2: Contextual Floating White Sub-Menu Panel (CHỈ hiện khi phân hệ có mục con, kéo xuống tận chân trang) -->
       <aside
-        v-if="!subCollapsed"
-        class="hidden lg:flex flex-col w-56 shrink-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] py-4 relative self-start sticky top-16 max-h-[calc(100vh-5rem)] overflow-y-auto"
+        v-if="hasSubMenu && !subCollapsed"
+        class="hidden lg:flex flex-col w-60 shrink-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] py-4 relative sticky top-14 h-[calc(100vh-4.5rem)]"
       >
-        <div class="px-4 pb-2.5 text-[11px] font-bold uppercase tracking-wider text-[#16A34A]">
+        <div class="px-4 pb-3 text-xs font-bold uppercase tracking-wider text-[#16A34A] shrink-0">
           {{ activeSubHeader }}
         </div>
 
-        <nav class="space-y-4">
+        <nav class="flex-1 overflow-y-auto overflow-x-hidden space-y-4">
           <div v-for="grp in activeSubGroups" :key="grp.title || 'main'" class="space-y-0.5">
-            <div v-if="grp.title" class="px-4 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+            <div v-if="grp.title" class="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               {{ grp.title }}
             </div>
             <RouterLink
               v-for="link in grp.items"
               :key="link.to"
               :to="link.to"
-              class="flex items-center gap-2.5 px-4 py-2 text-[13px] transition border-l-[3px]"
+              class="flex items-center gap-2.5 px-4 py-2.5 text-sm transition border-l-[3px]"
               :class="
                 isSubLinkActive(link)
                   ? 'bg-[#ECFDF5] border-[#16A34A] text-[#16A34A] font-semibold'
                   : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-normal'
               "
             >
-              <i :class="link.icon" class="w-4 text-center text-xs opacity-80"></i>
+              <i :class="link.icon" class="w-4 text-center text-xs opacity-85 shrink-0"></i>
               <span class="truncate">{{ link.label }}</span>
             </RouterLink>
           </div>
         </nav>
 
-        <!-- Collapse Chevron Pill on Right Edge (Ommicom signature) -->
+        <!-- Collapse Chevron Pill on Right Edge -->
         <button
           type="button"
           @click="subCollapsed = true"
           title="Thu gọn menu phụ"
-          class="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-9 rounded-full bg-white border border-slate-200 text-slate-400 hover:text-[#16A34A] hover:border-[#16A34A] flex items-center justify-center shadow-2xs transition"
+          class="absolute -right-2.5 top-1/2 -translate-y-1/2 w-5 h-9 rounded-full bg-white border border-slate-200 text-slate-400 hover:text-[#16A34A] hover:border-[#16A34A] flex items-center justify-center shadow-2xs transition z-10"
         >
           <i class="fa-solid fa-chevron-left text-[9px]"></i>
         </button>
       </aside>
 
       <!-- Expand Button when Sub-Menu Collapsed -->
-      <div v-else class="hidden lg:flex items-start pt-3">
+      <div v-else-if="hasSubMenu && subCollapsed" class="hidden lg:flex items-start pt-3">
         <button
           type="button"
           @click="subCollapsed = false"
@@ -179,25 +179,29 @@
           :key="mod.id"
           :to="mod.to"
           @click="mobileOpen = false"
-          class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-[#ECFDF5] hover:text-[#16A34A]"
+          class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-[#ECFDF5] hover:text-[#16A34A]"
         >
           <i :class="mod.icon" class="w-4 text-center"></i>
           <span>{{ mod.label }}</span>
         </RouterLink>
       </div>
 
-      <!-- MAIN FLOATING WHITE SHEET -->
-      <main class="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-5 sm:p-6">
-        <!-- Ommicom Breadcrumb Trail -->
-        <div class="flex items-center gap-1.5 text-xs mb-2">
+      <!-- MAIN FLOATING WHITE SHEET (Full Viewport Height) -->
+      <main class="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6 sm:p-7 flex flex-col min-h-[calc(100vh-4.5rem)]">
+        <!-- Breadcrumb Trail -->
+        <div class="flex items-center gap-1.5 text-[13px] mb-2.5">
           <RouterLink to="/app" class="text-[#16A34A] hover:underline font-medium">Trang chủ</RouterLink>
-          <span class="text-slate-300">/</span>
-          <span class="text-[#16A34A] font-medium">{{ activeSubHeader }}</span>
+          <template v-if="hasSubMenu">
+            <span class="text-slate-300">/</span>
+            <span class="text-[#16A34A] font-medium">{{ activeSubHeader }}</span>
+          </template>
           <span class="text-slate-300">/</span>
           <span class="text-slate-700 font-medium">{{ currentTitle }}</span>
         </div>
 
-        <RouterView />
+        <div class="flex-1">
+          <RouterView />
+        </div>
       </main>
     </div>
 
@@ -276,9 +280,11 @@ const activeModuleId = computed(() => {
   return 'home';
 });
 
-const activeSubHeader = computed(() =>
-  activeModuleId.value === 'settings' ? 'CÀI ĐẶT TỔNG ĐÀI' : 'TỔNG ĐÀI KALLO'
-);
+const activeSubHeader = computed(() => {
+  if (activeModuleId.value === 'settings') return 'CÀI ĐẶT TỔNG ĐÀI';
+  if (activeModuleId.value === 'analytics') return 'BÁO CÁO & GIÁM SÁT';
+  return '';
+});
 
 interface SubLink {
   to: string;
@@ -327,20 +333,21 @@ const activeSubGroups = computed<{ title?: string; items: SubLink[] }[]>(() => {
     ];
   }
 
-  return [
-    {
-      items: [
-        { to: '/app', label: 'Bảng điều khiển', icon: 'fa-solid fa-house', matchPath: '/app' },
-        { to: '/app/workspace', label: 'Khách hàng & Softphone', icon: 'fa-solid fa-address-book', matchPath: '/app/workspace' },
-        { to: '/app/calls', label: 'Lịch sử cuộc gọi', icon: 'fa-solid fa-clock-rotate-left', matchPath: '/app/calls' },
-        { to: '/app/analytics?tab=live', label: 'Giám sát trực tiếp', icon: 'fa-solid fa-tower-broadcast', matchTab: 'live' },
-        { to: '/app/analytics?tab=stats', label: 'Báo cáo & Thống kê', icon: 'fa-solid fa-chart-column', matchTab: 'stats' },
-        { to: '/app/campaigns', label: 'Chiến dịch gọi ra', icon: 'fa-solid fa-bullhorn', matchPath: '/app/campaigns' },
-        { to: '/app/settings', label: 'Cài đặt tổng đài', icon: 'fa-solid fa-sliders', matchPath: '/app/settings' },
-      ],
-    },
-  ];
+  if (activeModuleId.value === 'analytics') {
+    return [
+      {
+        items: [
+          { to: '/app/analytics?tab=live', label: 'Giám sát trực tiếp', icon: 'fa-solid fa-tower-broadcast', matchTab: 'live' },
+          { to: '/app/analytics?tab=stats', label: 'Báo cáo & Thống kê', icon: 'fa-solid fa-chart-column', matchTab: 'stats' },
+        ],
+      },
+    ];
+  }
+
+  return [];
 });
+
+const hasSubMenu = computed(() => activeSubGroups.value.length > 0);
 
 function isSubLinkActive(link: SubLink) {
   if (activeModuleId.value === 'settings' && link.matchTab) {

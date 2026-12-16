@@ -62,37 +62,39 @@
         </div>
       </template>
 
-      <form @submit.prevent="applyFilter" class="flex flex-wrap gap-3 items-end">
+      <form @submit.prevent="applyFilter" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-12 items-end">
         <BaseInput
           v-model="caller"
           label="Số gọi (Caller)"
           placeholder="101"
           icon="fa-solid fa-phone"
-          class="w-44"
+          class="lg:col-span-3"
         />
         <BaseInput
           v-model="callee"
           label="Số nhận (Callee)"
           placeholder="102"
           icon="fa-solid fa-headset"
-          class="w-44"
+          class="lg:col-span-3"
         />
-        <BaseSelect v-model="disposition" label="Trạng thái" icon="fa-solid fa-signal" class="w-48">
+        <BaseSelect v-model="disposition" label="Trạng thái" icon="fa-solid fa-signal" class="lg:col-span-3">
           <option value="">Tất cả trạng thái</option>
           <option value="ANSWERED">ANSWERED</option>
           <option value="NO_ANSWER">NO_ANSWER</option>
           <option value="BUSY">BUSY</option>
           <option value="ABANDONED">ABANDONED</option>
         </BaseSelect>
-        <BaseButton type="submit" icon="fa-solid fa-magnifying-glass">Lọc dữ liệu</BaseButton>
-        <BaseButton
-          v-if="caller || callee || disposition"
-          variant="ghost"
-          icon="fa-solid fa-xmark"
-          @click="resetFilter"
-        >
-          Xóa lọc
-        </BaseButton>
+        <div class="lg:col-span-3 flex items-center gap-2">
+          <BaseButton type="submit" icon="fa-solid fa-magnifying-glass" class="flex-1">Lọc dữ liệu</BaseButton>
+          <BaseButton
+            v-if="caller || callee || disposition"
+            variant="ghost"
+            icon="fa-solid fa-xmark"
+            @click="resetFilter"
+          >
+            Xóa
+          </BaseButton>
+        </div>
       </form>
     </BaseCard>
 
