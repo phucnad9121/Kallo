@@ -11,9 +11,9 @@
     </PageHeader>
 
     <div class="grid gap-4 sm:grid-cols-3">
-      <MetricTile hero label="Tổng nhân viên" :value="items.length" hint="Có tài khoản đăng nhập" icon="fa-solid fa-users" />
-      <MetricTile label="Agent" :value="countRole('agent')" hint="Nghe gọi tại Bàn làm việc" icon="fa-solid fa-headset" />
-      <MetricTile label="Supervisor" :value="countRole('supervisor')" hint="Giám sát, nghe lén, nhắc bài" icon="fa-solid fa-user-shield" />
+      <MetricTile hero label="Tổng nhân viên" :value="items.length" icon="fa-solid fa-users" />
+      <MetricTile label="Agent" :value="countRole('agent')" icon="fa-solid fa-headset" />
+      <MetricTile label="Supervisor" :value="countRole('supervisor')" icon="fa-solid fa-user-shield" />
     </div>
 
     <div
@@ -26,7 +26,7 @@
 
     <div class="grid gap-6 lg:grid-cols-12 items-start">
       <div class="lg:col-span-4">
-        <BaseCard title="Thêm nhân viên" subtitle="Nhân viên đăng nhập bằng email này" icon="fa-solid fa-user-plus">
+        <BaseCard title="Thêm nhân viên" icon="fa-solid fa-user-plus">
           <form @submit.prevent="onCreate" class="space-y-4">
             <BaseInput v-model="form.name" label="Họ tên" placeholder="Ví dụ: Nguyễn Minh Quân" icon="fa-solid fa-user" required />
             <!-- Không cho trình duyệt tự điền email/mật khẩu admin đang đăng nhập vào tài khoản mới. -->
@@ -70,7 +70,7 @@
       <div class="lg:col-span-8">
         <BaseCard
           title="Danh sách nhân viên"
-          :subtitle="`${items.length} nhân viên · đổi máy nhánh sẽ ngắt ngay phiên đang dùng máy nhánh cũ`"
+          :subtitle="`${items.length} nhân viên`"
           icon="fa-solid fa-list"
           no-padding
         >

@@ -1,23 +1,23 @@
 <template>
   <div
-    class="rounded-2xl p-5 flex items-center justify-between gap-4 transition border"
+    class="rounded-2xl p-5 sm:p-6 flex items-start justify-between gap-4 border transition h-full"
     :class="
       hero
-        ? 'bg-[#ECFDF5] border-[#86EFAC] text-slate-900'
-        : 'bg-white border-slate-200/80 text-slate-900'
+        ? 'bg-[#F0FDF4] border-[#BBF7D0] shadow-[var(--kallo-shadow-card)]'
+        : 'bg-white border-slate-200/85 shadow-[var(--kallo-shadow-card)]'
     "
   >
-    <div class="min-w-0">
+    <div class="min-w-0 flex flex-col justify-between h-full">
       <div class="text-[13px] font-medium" :class="hero ? 'text-[#15803D]' : 'text-slate-500'">
         {{ label }}
       </div>
       <div
-        class="text-3xl font-bold font-mono tracking-tight mt-1.5 leading-none"
+        class="text-[30px] sm:text-[34px] font-bold font-mono tracking-tight mt-2 leading-none"
         :class="hero ? 'text-[#15803D]' : 'text-slate-900'"
       >
         {{ value }}
       </div>
-      <div v-if="hint" class="text-xs mt-2 truncate text-slate-500">
+      <div v-if="hint" class="text-[13px] mt-2.5 text-slate-500 truncate">
         {{ hint }}
       </div>
     </div>

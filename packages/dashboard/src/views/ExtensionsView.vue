@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="space-y-6">
     <PageHeader
       title="Quản lý Máy nhánh (Extensions)"
@@ -18,19 +18,16 @@
         hero
         label="Tổng số máy nhánh"
         :value="items.length"
-        hint="Đã cấp phát trong cơ sở dữ liệu"
         icon="fa-solid fa-phone-volume"
       />
       <MetricTile
         label="Đang hoạt động"
         :value="activeCount"
-        hint="Sẵn sàng đăng ký WebRTC / SIP"
         icon="fa-solid fa-circle-check"
       />
       <MetricTile
         label="Đang tạm tắt"
         :value="items.length - activeCount"
-        hint="Không cho phép đăng ký mới"
         icon="fa-solid fa-circle-minus"
       />
     </div>
@@ -48,7 +45,6 @@
       <div class="lg:col-span-4">
         <BaseCard
           title="Cấp phát máy nhánh mới"
-          subtitle="Tự sinh cấu hình PJSIP & reload ngay"
           icon="fa-solid fa-plus"
         >
           <form @submit.prevent="onCreate" class="space-y-4">

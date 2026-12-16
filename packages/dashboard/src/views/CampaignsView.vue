@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="space-y-6">
     <PageHeader
       title="Chiến dịch gọi ra (Outbound Campaigns)"
@@ -14,10 +14,10 @@
 
     <!-- Bento KPI Strip -->
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <MetricTile hero label="Tổng chiến dịch" :value="campaigns.length" hint="Đang quản lý trong hệ thống" icon="fa-solid fa-bullhorn" />
-      <MetricTile label="Đang hoạt động" :value="runningCount" hint="Chiến dịch đang chạy gọi ra" icon="fa-solid fa-play" />
-      <MetricTile label="Tổng khách hàng" :value="totalContacts" hint="Số lượng số trong danh sách" icon="fa-solid fa-address-book" />
-      <MetricTile label="Đã kết nối" :value="totalDialed" :hint="`${connectRate}% tiến độ hoàn thành`" icon="fa-solid fa-phone-volume" />
+      <MetricTile hero label="Tổng chiến dịch" :value="campaigns.length" icon="fa-solid fa-bullhorn" />
+      <MetricTile label="Đang hoạt động" :value="runningCount" icon="fa-solid fa-play" />
+      <MetricTile label="Tổng khách hàng" :value="totalContacts" icon="fa-solid fa-address-book" />
+      <MetricTile label="Đã kết nối" :value="totalDialed" :hint="`${connectRate}% hoàn thành`" icon="fa-solid fa-phone-volume" />
     </div>
 
     <!-- Create Campaign Form -->

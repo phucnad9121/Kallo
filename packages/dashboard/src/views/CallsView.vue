@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="space-y-6">
     <PageHeader
       title="Lịch sử cuộc gọi (CDR)"
@@ -18,25 +18,21 @@
         hero
         label="Tổng cuộc gọi"
         :value="total"
-        hint="Khớp bộ lọc hiện tại"
         icon="fa-solid fa-clock-rotate-left"
       />
       <MetricTile
         label="Đã nghe máy"
         :value="answeredOnPage"
-        hint="Trên trang hiện tại"
         icon="fa-solid fa-phone-volume"
       />
       <MetricTile
         label="Nhỡ / Bận / Hủy"
         :value="missedOnPage"
-        hint="Trên trang hiện tại"
         icon="fa-solid fa-phone-slash"
       />
       <MetricTile
         label="Thời lượng TB"
         :value="`${avgDurationOnPage}s`"
-        hint="Trung bình trang hiện tại"
         icon="fa-solid fa-stopwatch"
       />
     </div>

@@ -1,85 +1,85 @@
 <template>
   <div class="min-h-screen flex flex-col bg-[#F4F6F8] text-slate-900">
-    <!-- Global Top Bar (Ommicom clean floating rail) -->
-    <header class="sticky top-0 z-30 h-14 bg-[#F4F6F8]/95 backdrop-blur px-4 flex items-center justify-between gap-4">
+    <!-- Global Top Bar (Unified Alignment & Focus States) -->
+    <header class="sticky top-0 z-30 h-16 bg-[#F4F6F8]/95 backdrop-blur px-4 flex items-center justify-between gap-4">
       <!-- Left: Brand Logo -->
       <div class="flex items-center gap-3 shrink-0">
         <button
           type="button"
-          class="lg:hidden w-9 h-9 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-600"
+          aria-label="Mở menu điều hướng"
+          class="lg:hidden w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:border-[#16A34A] hover:text-[#16A34A] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] transition"
           @click="mobileOpen = !mobileOpen"
         >
-          <i :class="mobileOpen ? 'fa-solid fa-xmark' : 'fa-solid fa-bars'" class="text-xs"></i>
+          <i :class="mobileOpen ? 'fa-solid fa-xmark' : 'fa-solid fa-bars'" class="text-sm"></i>
         </button>
-        <RouterLink to="/app" class="flex items-center gap-2">
+        <RouterLink to="/app" class="flex items-center gap-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A] rounded-lg">
           <BrandLogo class="h-7" />
         </RouterLink>
       </div>
 
       <!-- Center: Pill Global Search + Green Quick Action Circle -->
-      <div class="hidden md:flex items-center gap-2.5 flex-1 max-w-lg">
-        <div class="flex-1 flex items-center gap-2.5 bg-white border border-slate-200/90 rounded-full px-4 py-1.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] focus-within:border-[#16A34A] transition">
-          <i class="fa-solid fa-magnifying-glass text-xs text-slate-400"></i>
+      <div class="hidden md:flex items-center gap-2.5 flex-1 max-w-xl">
+        <div class="flex-1 h-10 flex items-center gap-2.5 bg-white border border-slate-200/90 rounded-full px-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] focus-within:border-[#16A34A] focus-within:ring-2 focus-within:ring-green-500/15 transition">
+          <i class="fa-solid fa-magnifying-glass text-sm text-slate-400"></i>
           <input
             v-model="globalSearch"
             type="text"
-            placeholder="Tìm kiếm trong Kallo..."
+            placeholder="Tìm kiếm cuộc gọi, máy nhánh, khách hàng..."
             @keyup.enter="onGlobalSearch"
-            class="w-full bg-transparent text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none"
+            class="w-full bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
           />
-          <i class="fa-solid fa-sliders text-xs text-slate-400"></i>
         </div>
 
         <RouterLink
           to="/app/workspace"
           title="Mở nhanh Bàn làm việc & Softphone"
-          class="w-9 h-9 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white flex items-center justify-center shadow-sm transition shrink-0"
+          class="w-10 h-10 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white flex items-center justify-center shadow-sm transition shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#16A34A]"
         >
           <i class="fa-solid fa-plus text-sm"></i>
         </RouterLink>
       </div>
 
-      <!-- Right: Softphone Pill + Gateway Status + User Pill -->
-      <div class="flex items-center gap-2 shrink-0">
+      <!-- Right: Softphone Pill + Gateway Status + User Pill (Uniform 40px height) -->
+      <div class="flex items-center gap-2.5 shrink-0">
         <RouterLink
           to="/app/workspace"
-          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-slate-200/90 hover:border-[#16A34A] text-xs font-medium text-slate-700 transition"
+          class="h-10 inline-flex items-center gap-2 px-4 rounded-full bg-white border border-slate-200/90 hover:border-[#16A34A] text-[13px] font-medium text-slate-700 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#16A34A]"
         >
           <span
-            class="w-2 h-2 rounded-full"
+            class="w-2 h-2 rounded-full shrink-0"
             :class="sp.isOnline ? 'bg-[#16A34A] animate-pulse' : 'bg-slate-300'"
           ></span>
           <span>{{ sp.isOnline ? `Ext ${sp.extension}` : 'Softphone' }}</span>
           <span
             v-if="sp.activeCall && sp.activeCall.state === 'active'"
-            class="font-mono text-[11px] font-bold text-[#16A34A]"
+            class="font-mono text-xs font-bold text-[#16A34A]"
           >
             {{ sp.formattedTimer }}
           </span>
         </RouterLink>
 
         <div
-          class="relative w-9 h-9 rounded-full bg-white border border-slate-200/90 flex items-center justify-center text-slate-600"
+          class="relative w-10 h-10 rounded-full bg-white border border-slate-200/90 flex items-center justify-center text-slate-600 shrink-0"
           :title="rt.connected ? 'Realtime Gateway Online' : 'Realtime Gateway Offline'"
         >
           <i class="fa-regular fa-bell text-sm"></i>
           <span
-            class="absolute -top-0.5 -right-0.5 px-1.5 min-w-[18px] h-[18px] rounded-full text-[10px] font-bold flex items-center justify-center text-white"
+            class="absolute -top-0.5 -right-0.5 px-1.5 min-w-[18px] h-[18px] rounded-full text-[11px] font-bold flex items-center justify-center text-white"
             :class="rt.connected ? 'bg-[#16A34A]' : 'bg-slate-400'"
           >
             {{ activeCallCount }}
           </span>
         </div>
 
-        <div class="hidden sm:flex items-center gap-2 pl-3 pr-1.5 py-1 rounded-full bg-white border border-slate-200/90 text-xs">
-          <i class="fa-solid fa-building text-slate-400 text-[11px]"></i>
-          <span class="font-medium text-slate-700 max-w-[140px] truncate">{{ auth.email }}</span>
+        <div class="hidden sm:flex h-10 items-center gap-2.5 pl-4 pr-2 rounded-full bg-white border border-slate-200/90 text-[13px]">
+          <i class="fa-solid fa-building text-slate-400 text-xs"></i>
+          <span class="font-medium text-slate-700 max-w-[160px] truncate">{{ auth.email }}</span>
           <button
             @click="onLogout"
             title="Đăng xuất"
-            class="w-6 h-6 rounded-full hover:bg-red-50 hover:text-red-600 text-slate-400 flex items-center justify-center transition"
+            class="w-7 h-7 rounded-full hover:bg-red-50 hover:text-red-600 text-slate-400 flex items-center justify-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
           >
-            <i class="fa-solid fa-right-from-bracket text-[11px]"></i>
+            <i class="fa-solid fa-right-from-bracket text-xs"></i>
           </button>
         </div>
       </div>
@@ -169,21 +169,41 @@
         </button>
       </div>
 
-      <!-- Mobile Drawer -->
+      <!-- Mobile Drawer (includes active sub-menu items for mobile/tablet) -->
       <div
         v-if="mobileOpen"
-        class="lg:hidden fixed inset-x-3 top-16 z-40 bg-white rounded-2xl border border-slate-200 shadow-xl p-3 space-y-1"
+        class="lg:hidden fixed inset-x-3 top-[68px] z-40 bg-white rounded-2xl border border-slate-200 shadow-xl p-4 space-y-3 max-h-[80vh] overflow-y-auto"
       >
-        <RouterLink
-          v-for="mod in iconModules"
-          :key="mod.id"
-          :to="mod.to"
-          @click="mobileOpen = false"
-          class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-slate-700 hover:bg-[#ECFDF5] hover:text-[#16A34A]"
-        >
-          <i :class="mod.icon" class="w-4 text-center"></i>
-          <span>{{ mod.label }}</span>
-        </RouterLink>
+        <div class="space-y-1">
+          <RouterLink
+            v-for="mod in iconModules"
+            :key="mod.id"
+            :to="mod.to"
+            @click="mobileOpen = false"
+            class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition"
+            :class="activeModuleId === mod.id ? 'bg-[#ECFDF5] text-[#16A34A] font-semibold' : 'text-slate-700 hover:bg-slate-50'"
+          >
+            <i :class="mod.icon" class="w-4 text-center"></i>
+            <span>{{ mod.label }}</span>
+          </RouterLink>
+        </div>
+
+        <div v-if="hasSubMenu" class="pt-3 border-t border-slate-100 space-y-2">
+          <div class="px-3 text-xs font-bold uppercase tracking-wider text-[#16A34A]">{{ activeSubHeader }}</div>
+          <div v-for="grp in activeSubGroups" :key="grp.title || 'm'" class="space-y-0.5">
+            <div v-if="grp.title" class="px-3 pt-1 text-[11px] font-semibold uppercase text-slate-400">{{ grp.title }}</div>
+            <RouterLink
+              v-for="link in grp.items"
+              :key="link.to"
+              :to="link.to"
+              @click="mobileOpen = false"
+              class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-sm text-slate-600 hover:bg-[#ECFDF5] hover:text-[#16A34A]"
+            >
+              <i :class="link.icon" class="w-4 text-center text-xs"></i>
+              <span>{{ link.label }}</span>
+            </RouterLink>
+          </div>
+        </div>
       </div>
 
       <!-- MAIN FLOATING WHITE SHEET (Full Viewport Height) -->

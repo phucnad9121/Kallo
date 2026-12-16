@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="space-y-6">
     <PageHeader
       title="Giám sát thời gian thực"
@@ -25,19 +25,16 @@
         hero
         label="Cuộc gọi đang hoạt động"
         :value="callList.length"
-        hint="Cập nhật tức thì từ Asterisk AMI"
         icon="fa-solid fa-phone-volume"
       />
       <MetricTile
         label="Agent sẵn sàng"
         :value="availableCount"
-        hint="Đang trực và nhận phân phối hàng đợi"
         icon="fa-solid fa-headset"
       />
       <MetricTile
         label="Agent tạm nghỉ / bận"
         :value="busyOrBreakCount"
-        hint="Tạm dừng nhận cuộc gọi mới"
         icon="fa-solid fa-mug-hot"
       />
     </div>
@@ -48,7 +45,6 @@
       <div class="lg:col-span-4 space-y-5">
         <BaseCard
           title="Điều khiển trạng thái Agent"
-          subtitle="Đồng bộ trực tiếp QueuePause sang Asterisk"
           icon="fa-solid fa-sliders"
         >
           <div class="space-y-4">

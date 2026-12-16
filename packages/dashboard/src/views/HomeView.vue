@@ -2,7 +2,7 @@
   <div class="space-y-5">
     <PageHeader
       title="Bảng điều khiển tổng quan"
-      :subtitle="`Xin chào ${auth.email} · Theo dõi nhanh lưu lượng cuộc gọi, máy nhánh và hàng đợi`"
+      :subtitle="auth.email"
     >
       <template #actions>
         <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" @click="loadSummary">
@@ -16,10 +16,10 @@
 
     <!-- 4 Crisp Straight-Aligned KPI Tiles -->
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <MetricTile hero label="Tổng cuộc gọi (CDR)" :value="callTotal" hint="Đã lưu trong hệ thống" icon="fa-solid fa-phone-volume" />
-      <MetricTile label="Máy nhánh" :value="extCount" hint="Đang cấu hình PJSIP" icon="fa-solid fa-hashtag" />
-      <MetricTile label="Hàng đợi" :value="queueCount" hint="Nhóm phân phối tự động" icon="fa-solid fa-users-line" />
-      <MetricTile label="Cuộc gọi đang trực" :value="liveCalls" hint="Cập nhật thời gian thực" icon="fa-solid fa-tower-broadcast" />
+      <MetricTile hero label="Tổng cuộc gọi (CDR)" :value="callTotal" icon="fa-solid fa-phone-volume" />
+      <MetricTile label="Máy nhánh" :value="extCount" icon="fa-solid fa-hashtag" />
+      <MetricTile label="Hàng đợi" :value="queueCount" icon="fa-solid fa-users-line" />
+      <MetricTile label="Cuộc gọi đang trực" :value="liveCalls" icon="fa-solid fa-tower-broadcast" />
     </div>
 
     <div class="grid gap-5 lg:grid-cols-12 items-start">
