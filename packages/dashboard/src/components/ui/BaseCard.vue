@@ -12,8 +12,8 @@
           <i :class="icon"></i>
         </span>
         <div class="min-w-0">
-          <h2 v-if="title" class="text-[13px] font-semibold text-slate-900 truncate">{{ title }}</h2>
-          <p v-if="subtitle" class="text-[11px] text-slate-500 truncate">{{ subtitle }}</p>
+          <h2 v-if="title" class="text-[15px] font-semibold text-slate-900 truncate">{{ title }}</h2>
+          <p v-if="subtitle" class="text-xs text-slate-500 mt-0.5 truncate">{{ subtitle }}</p>
         </div>
         <slot name="header" />
       </div>
