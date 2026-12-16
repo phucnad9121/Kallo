@@ -6,7 +6,7 @@
           type="button"
           @click="tab = 'live'"
           class="px-4 py-1.5 rounded-full text-xs font-semibold transition inline-flex items-center gap-2"
-          :class="tab === 'live' ? 'bg-[#0A0A0A] text-white shadow-2xs' : 'text-stone-600 hover:text-[#0A0A0A]'"
+          :class="tab === 'live' ? 'bg-[#16A34A] text-white shadow-2xs' : 'text-slate-600 hover:text-[#16A34A]'"
         >
           <i class="fa-solid fa-tower-broadcast"></i>
           <span>Giám sát trực tiếp</span>
@@ -15,7 +15,7 @@
           type="button"
           @click="tab = 'stats'"
           class="px-4 py-1.5 rounded-full text-xs font-semibold transition inline-flex items-center gap-2"
-          :class="tab === 'stats' ? 'bg-[#0A0A0A] text-white shadow-2xs' : 'text-stone-600 hover:text-[#0A0A0A]'"
+          :class="tab === 'stats' ? 'bg-[#16A34A] text-white shadow-2xs' : 'text-slate-600 hover:text-[#16A34A]'"
         >
           <i class="fa-solid fa-chart-column"></i>
           <span>Báo cáo & Biểu đồ</span>

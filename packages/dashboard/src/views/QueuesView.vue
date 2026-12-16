@@ -91,7 +91,7 @@
                 <span
                   v-for="m in q.members || []"
                   :key="m"
-                  class="inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-full bg-[#F5F5F4] border border-stone-200 text-xs font-mono font-semibold text-[#0A0A0A]"
+                  class="inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-full bg-[#ECFDF5] border border-stone-200 text-xs font-mono font-semibold text-[#0A0A0A]"
                 >
                   <i class="fa-solid fa-headset text-[11px]"></i>
                   <span>PJSIP/{{ m }}</span>

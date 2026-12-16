@@ -1,4 +1,4 @@
-<template>
+﻿<template>
   <div class="space-y-6">
     <PageHeader
       title="Chiến dịch gọi ra (Outbound Campaigns)"
@@ -41,7 +41,7 @@
             v-model="form.numbersRaw"
             rows="3"
             placeholder="101&#10;102&#10;0909123456"
-            class="w-full rounded-2xl bg-[#FAFAF9] border border-stone-200/90 px-4 py-2.5 text-sm font-mono text-[#0A0A0A] focus:outline-none focus:bg-white focus:border-[#0A0A0A]"
+            class="w-full rounded-2xl bg-[#FAFAF9] border border-stone-200/90 px-4 py-2.5 text-sm font-mono text-[#0A0A0A] focus:outline-none focus:bg-white focus:border-[#16A34A]"
           ></textarea>
         </div>
 
@@ -78,7 +78,7 @@
             </div>
             <div class="h-2.5 bg-stone-100 rounded-full overflow-hidden">
               <div
-                class="h-full bg-[#0A0A0A] rounded-full transition-all"
+                class="h-full bg-[#16A34A] rounded-full transition-all"
                 :style="{ width: `${progressPct(camp)}%` }"
               ></div>
             </div>
@@ -137,7 +137,7 @@
 
     <div
       v-if="notice"
-      class="text-xs text-[#0A0A0A] bg-[#F5F5F4] border border-stone-200 px-4 py-3 rounded-2xl flex items-center gap-2"
+      class="text-xs text-[#0A0A0A] bg-[#ECFDF5] border border-stone-200 px-4 py-3 rounded-2xl flex items-center gap-2"
     >
       <i class="fa-solid fa-circle-info"></i>
       <span>{{ notice }}</span>

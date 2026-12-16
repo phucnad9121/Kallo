@@ -1,33 +1,29 @@
 <template>
   <div
-    class="rounded-3xl p-5 flex items-center justify-between gap-4 transition border"
+    class="rounded-2xl p-4 flex items-center justify-between gap-3 transition border"
     :class="
       hero
-        ? 'bg-[#0A0A0A] border-[#0A0A0A] text-white shadow-[0_10px_30px_rgba(10,10,10,0.12)]'
-        : 'bg-white border-stone-200/90 shadow-[0_1px_3px_rgba(10,10,10,0.03)]'
+        ? 'bg-[#ECFDF5] border-[#86EFAC] text-slate-900'
+        : 'bg-white border-slate-200/80 text-slate-900'
     "
   >
     <div class="min-w-0">
-      <div class="text-xs font-medium" :class="hero ? 'text-stone-400' : 'text-stone-500'">
+      <div class="text-xs font-medium" :class="hero ? 'text-[#15803D]' : 'text-slate-500'">
         {{ label }}
       </div>
       <div
-        class="text-3xl font-bold font-mono tracking-tight mt-1.5 leading-none"
-        :class="hero ? 'text-white' : 'text-[#0A0A0A]'"
+        class="text-2xl font-bold font-mono tracking-tight mt-1 leading-none"
+        :class="hero ? 'text-[#15803D]' : 'text-slate-900'"
       >
         {{ value }}
       </div>
-      <div
-        v-if="hint"
-        class="text-[11px] mt-2 truncate"
-        :class="hero ? 'text-stone-400' : 'text-stone-400'"
-      >
+      <div v-if="hint" class="text-[11px] mt-1.5 truncate text-slate-500">
         {{ hint }}
       </div>
     </div>
     <div
-      class="w-11 h-11 rounded-2xl flex items-center justify-center text-base shrink-0"
-      :class="hero ? 'bg-white/10 text-white' : 'bg-[#F5F5F4] border border-stone-200/80 text-[#0A0A0A]'"
+      class="w-10 h-10 rounded-xl flex items-center justify-center text-sm shrink-0"
+      :class="hero ? 'bg-[#16A34A] text-white' : 'bg-[#F4F6F8] text-[#16A34A]'"
     >
       <i :class="icon"></i>
     </div>

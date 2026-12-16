@@ -125,7 +125,7 @@
             </div>
             <div class="h-3 bg-slate-200/70 rounded-full overflow-hidden">
               <div
-                class="h-full bg-[#0A0A0A] rounded-full transition-all"
+                class="h-full bg-[#16A34A] rounded-full transition-all"
                 :style="{ width: barWidth(d.total_calls, maxDaily) }"
               ></div>
             </div>
@@ -155,7 +155,7 @@
               <div class="flex items-center gap-2.5">
                 <span
                   class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-extrabold"
-                  :class="idx === 0 ? 'bg-[#0A0A0A] text-white' : 'bg-[#F5F5F4] text-[#0A0A0A]'"
+                  :class="idx === 0 ? 'bg-[#16A34A] text-white' : 'bg-[#ECFDF5] text-[#0A0A0A]'"
                 >
                   #{{ idx + 1 }}
                 </span>
@@ -170,7 +170,7 @@
             </div>
             <div class="h-2.5 bg-slate-200/70 rounded-full overflow-hidden">
               <div
-                class="h-full bg-[#0A0A0A] rounded-full transition-all"
+                class="h-full bg-[#16A34A] rounded-full transition-all"
                 :style="{ width: barWidth(a.total_calls, maxAgent) }"
               ></div>
             </div>
@@ -197,7 +197,7 @@
           <div v-for="slot in peakHours" :key="slot.label" class="flex flex-col items-center gap-1.5 h-full justify-end">
             <span class="text-[10px] font-mono font-semibold text-stone-500">{{ slot.pct }}%</span>
             <div class="w-full bg-stone-100 rounded-xl overflow-hidden flex items-end h-24">
-              <div class="w-full bg-[#0A0A0A] rounded-xl transition-all" :style="{ height: `${slot.pct}%` }"></div>
+              <div class="w-full bg-[#16A34A] rounded-xl transition-all" :style="{ height: `${slot.pct}%` }"></div>
             </div>
             <span class="text-[10px] font-mono text-stone-500">{{ slot.label }}</span>
           </div>
@@ -219,7 +219,7 @@
             <span class="text-stone-500">Nội bộ WebRTC (miễn phí)</span>
             <span class="font-mono font-bold text-emerald-700">0 đ</span>
           </div>
-          <div class="flex items-center justify-between p-3 rounded-2xl bg-[#0A0A0A] text-white">
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-[#16A34A] text-white">
             <span class="text-stone-300">Ước tính cước SIP Trunk (~800đ/phút)</span>
             <span class="font-mono font-bold">{{ estimatedCost }} đ</span>
           </div>

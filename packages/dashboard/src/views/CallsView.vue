@@ -53,7 +53,7 @@
             class="px-3 py-1 rounded-full text-xs font-semibold transition border"
             :class="
               disposition === tab.value
-                ? 'bg-[#0A0A0A] text-white border-[#0A0A0A]'
+                ? 'bg-[#16A34A] text-white border-[#16A34A]'
                 : 'bg-white text-slate-600 border-slate-200 hover:border-stone-400 hover:text-[#0A0A0A]'
             "
           >
@@ -133,7 +133,7 @@
               <td class="px-6 py-3.5 text-right">
                 <RouterLink
                   :to="'/app/calls/' + c.id"
-                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F5F5F4] hover:bg-[#0A0A0A] text-[#0A0A0A] hover:text-white text-xs font-semibold transition"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#ECFDF5] hover:bg-[#16A34A] text-[#0A0A0A] hover:text-white text-xs font-semibold transition"
                 >
                   <i class="fa-solid fa-circle-play"></i>
                   <span>Xem & Nghe</span>
