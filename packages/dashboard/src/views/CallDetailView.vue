@@ -24,7 +24,7 @@
     <div class="rounded-3xl bg-white border border-slate-200/80 shadow-[0_2px_12px_rgba(15,23,42,0.04)] p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-          <span class="w-10 h-10 rounded-2xl bg-[#F5F5F4] text-[#0A0A0A] flex items-center justify-center">
+          <span class="w-10 h-10 rounded-2xl bg-[#ECFDF5] text-[#0A0A0A] flex items-center justify-center">
             <i class="fa-solid fa-volume-high"></i>
           </span>
           <div>
@@ -34,7 +34,7 @@
         </div>
 
         <div v-if="audioUrl" class="flex items-center gap-2">
-          <span class="font-mono text-xs font-semibold text-[#0A0A0A] bg-[#F5F5F4] border border-stone-200 px-3 py-1 rounded-full">
+          <span class="font-mono text-xs font-semibold text-[#0A0A0A] bg-[#ECFDF5] border border-stone-200 px-3 py-1 rounded-full">
             {{ formatSec(currentTime) }} / {{ formatSec(duration) }}
           </span>
           <div class="inline-flex items-center bg-slate-100 rounded-full p-0.5">
@@ -44,7 +44,7 @@
               type="button"
               @click="setPlaybackRate(rate)"
               class="px-2.5 py-1 rounded-full text-[11px] font-bold transition"
-              :class="playbackRate === rate ? 'bg-[#0A0A0A] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+              :class="playbackRate === rate ? 'bg-[#16A34A] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
             >
               {{ rate }}x
             </button>
@@ -100,9 +100,9 @@
               class="max-w-[88%] px-4 py-3 rounded-2xl border text-sm leading-relaxed transition"
               :class="[
                 isAgent(seg.speaker)
-                  ? 'bg-[#F5F5F4] border-stone-200 text-slate-900 rounded-tr-sm'
+                  ? 'bg-[#ECFDF5] border-stone-200 text-slate-900 rounded-tr-sm'
                   : 'bg-slate-50 border-slate-200 text-slate-800 rounded-tl-sm',
-                isActiveSeg(seg) ? 'ring-2 ring-[#0A0A0A] border-[#0A0A0A] shadow-xs' : 'hover:border-stone-400',
+                isActiveSeg(seg) ? 'ring-2 ring-[#16A34A] border-[#16A34A] shadow-xs' : 'hover:border-stone-400',
               ]"
             >
               {{ seg.text }}
@@ -138,7 +138,7 @@
           <div v-if="insight && insight.status === 'done'" class="space-y-5">
             <!-- Score & Sentiment Tiles -->
             <div class="grid grid-cols-2 gap-3">
-              <div class="p-4 rounded-2xl bg-[#0A0A0A] text-white">
+              <div class="p-4 rounded-2xl bg-[#16A34A] text-white">
                 <div class="text-xs text-stone-400">Điểm Agent</div>
                 <div class="text-3xl font-extrabold mt-1">
                   {{ insight.agent_score ?? 0 }}<span class="text-sm font-medium text-stone-400"> / 10</span>
@@ -174,7 +174,7 @@
             <!-- Agent Feedback -->
             <div
               v-if="insight.agent_feedback"
-              class="p-4 rounded-2xl bg-[#F5F5F4] border border-stone-200/80 space-y-1.5"
+              class="p-4 rounded-2xl bg-[#ECFDF5] border border-stone-200/80 space-y-1.5"
             >
               <div class="text-xs font-bold text-[#0A0A0A] uppercase flex items-center gap-1.5">
                 <i class="fa-solid fa-lightbulb text-[#0A0A0A]"></i>

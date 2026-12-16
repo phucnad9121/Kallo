@@ -41,3 +41,21 @@ func TestControllerActions(t *testing.T) {
 		t.Fatalf("unexpected ReloadPJSIP fields: %+v", s.last)
 	}
 }
+
+func TestControllerDBDelTree(t *testing.T) {
+	ctx := context.Background()
+	s := &fakeSender{resp: Message{"Response": "Success"}}
+	ctrl := NewController(s)
+	if err := ctrl.DBDelTree(ctx, "kallo/auth"); err != nil || s.last["Action"] != "DBDelTree" || s.last["Family"] != "kallo/auth" {
+		t.Fatalf("DBDelTree: %v %+v", err, s.last)
+	}
+	// Family chưa tồn tại không phải lỗi.
+	s.resp = Message{"Response": "Error", "Message": "Database entry not found"}
+	if err := ctrl.DBDelTree(ctx, "kallo/auth"); err != nil {
+		t.Fatalf("family trống không được báo lỗi: %v", err)
+	}
+	s.resp = Message{"Response": "Error", "Message": "Permission denied"}
+	if err := ctrl.DBDelTree(ctx, "kallo/auth"); err == nil {
+		t.Fatalf("lỗi thật phải được trả về")
+	}
+}

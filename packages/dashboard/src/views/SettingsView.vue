@@ -1,53 +1,62 @@
 <template>
-  <div class="space-y-6">
-    <div class="flex flex-wrap items-center justify-between gap-4">
-      <div class="inline-flex flex-wrap items-center bg-white border border-slate-200 rounded-full p-1 shadow-xs">
-        <button
-          v-for="item in tabs"
-          :key="item.id"
-          type="button"
-          @click="tab = item.id"
-          class="px-4 py-1.5 rounded-full text-xs font-semibold transition inline-flex items-center gap-2"
-          :class="tab === item.id ? 'bg-[#0A0A0A] text-white shadow-2xs' : 'text-stone-600 hover:text-[#0A0A0A]'"
-        >
-          <i :class="item.icon"></i>
-          <span>{{ item.label }}</span>
-        </button>
-      </div>
-    </div>
-
+  <div class="min-w-0">
     <ExtensionsView v-if="tab === 'extensions'" />
+    <AgentsView v-else-if="tab === 'agents'" />
     <QueuesView v-else-if="tab === 'queues'" />
+    <RolesPermissionsPanel v-else-if="tab === 'roles'" />
+
+    <TrunksRoutingPanel v-else-if="tab === 'trunks'" section="trunks" />
+    <TrunksRoutingPanel v-else-if="tab === 'dids'" section="dids" />
+    <TrunksRoutingPanel v-else-if="tab === 'routing'" section="routing" />
+
     <IvrView v-else-if="tab === 'ivr'" />
-    <BlacklistView v-else />
+    <BusinessHoursPanel v-else-if="tab === 'business-hours'" />
+    <BlacklistView v-else-if="tab === 'blacklist'" />
+
+    <IntegrationsSystemPanel v-else-if="tab === 'integrations'" section="integrations" />
+    <IntegrationsSystemPanel v-else-if="tab === 'recording'" section="recording" />
+    <IntegrationsSystemPanel v-else section="security" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import ExtensionsView from './ExtensionsView.vue';
+import AgentsView from './AgentsView.vue';
 import QueuesView from './QueuesView.vue';
 import IvrView from './IvrView.vue';
 import BlacklistView from './BlacklistView.vue';
+import RolesPermissionsPanel from './settings/RolesPermissionsPanel.vue';
+import TrunksRoutingPanel from './settings/TrunksRoutingPanel.vue';
+import BusinessHoursPanel from './settings/BusinessHoursPanel.vue';
+import IntegrationsSystemPanel from './settings/IntegrationsSystemPanel.vue';
 
-type TabId = 'extensions' | 'queues' | 'ivr' | 'blacklist';
+type TabId =
+  | 'extensions'
+  | 'agents'
+  | 'queues'
+  | 'roles'
+  | 'trunks'
+  | 'dids'
+  | 'routing'
+  | 'ivr'
+  | 'business-hours'
+  | 'blacklist'
+  | 'integrations'
+  | 'recording'
+  | 'security';
 
-const tabs: { id: TabId; label: string; icon: string }[] = [
-  { id: 'extensions', label: 'Máy nhánh (Extensions)', icon: 'fa-solid fa-phone-volume' },
-  { id: 'queues', label: 'Hàng đợi (Queues)', icon: 'fa-solid fa-users-line' },
-  { id: 'ivr', label: 'Kịch bản IVR', icon: 'fa-solid fa-sitemap' },
-  { id: 'blacklist', label: 'Chặn số (Blacklist)', icon: 'fa-solid fa-ban' },
-];
+const VALID_TABS = new Set<TabId>([
+  'extensions', 'agents', 'queues', 'roles',
+  'trunks', 'dids', 'routing',
+  'ivr', 'business-hours', 'blacklist',
+  'integrations', 'recording', 'security',
+]);
 
 const route = useRoute();
-const initialTab = (route.query.tab as TabId) || 'extensions';
-const tab = ref<TabId>(['extensions', 'queues', 'ivr', 'blacklist'].includes(initialTab) ? initialTab : 'extensions');
-
-watch(
-  () => route.query.tab,
-  (val) => {
-    if (val === 'extensions' || val === 'queues' || val === 'ivr' || val === 'blacklist') tab.value = val;
-  }
-);
+const tab = computed<TabId>(() => {
+  const raw = route.query.tab as TabId;
+  return VALID_TABS.has(raw) ? raw : 'extensions';
+});
 </script>

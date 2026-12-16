@@ -101,22 +101,22 @@ Danh sách các hạng mục cần hoàn thành theo từng khối chức năng 
 Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy cục bộ** đến **phụ thuộc hạ tầng công khai, nhà mạng và kiểm thử tải**.
 
 ## Phase 1 — Tính năng tổng đài cốt lõi (làm ngay trên local)
-- [ ] **P1-1:** Giờ làm việc (Business Hours) & ngoài giờ phát thông báo tự động rẽ vào hộp thư thoại (Voicemail).
-- [ ] **P1-2:** Danh sách cuộc gọi nhỡ & yêu cầu gọi lại tự động (Missed-call Callback) hiển thị trên Bàn làm việc Agent.
-- [ ] **P1-3:** Danh sách chặn số (Blacklist) kiểm tra ngay tại dialplan trước khi đổ chuông.
-- [ ] **P1-4:** Đo SLA của hàng đợi (tỉ lệ nghe máy trong ngưỡng `T` giây, thời gian chờ trung bình, tỉ lệ bỏ ngang) và hiển thị trên Thống kê.
-- [ ] **P1-5:** Supervisor nghe lén & nhắc bài (`ChanSpy` chế độ Listen / Whisper) trực tiếp từ màn hình Giám sát.
+- [x] **P1-1:** Giờ làm việc (Business Hours) & ngoài giờ phát thông báo tự động rẽ vào hộp thư thoại (Voicemail).
+- [x] **P1-2:** Danh sách cuộc gọi nhỡ & yêu cầu gọi lại tự động (Missed-call Callback) hiển thị trên Bàn làm việc Agent.
+- [x] **P1-3:** Danh sách chặn số (Blacklist) kiểm tra ngay tại dialplan trước khi đổ chuông.
+- [x] **P1-4:** Đo SLA của hàng đợi (tỉ lệ nghe máy trong ngưỡng `T` giây, thời gian chờ trung bình, tỉ lệ bỏ ngang) và hiển thị trên Thống kê.
+- [x] **P1-5:** Supervisor nghe lén & nhắc bài (`ChanSpy` chế độ Listen / Whisper) trực tiếp từ màn hình Giám sát.
 
 ## Phase 2 — Bảo mật, Vận hành & Quyền riêng tư dữ liệu
 - [ ] **P2-1:** Loại bỏ toàn bộ mật khẩu dev cố định (AMI, Postgres, Redis, Admin, TURN) — bắt buộc nạp từ secrets/biến môi trường và kiểm tra khi khởi động.
 - [ ] **P2-2:** Chống dò mật khẩu SIP (Fail2ban / giới hạn đăng nhập PJSIP, tường lửa cổng) bảo vệ máy chủ khi mở ra internet.
-- [ ] **P2-3:** Sao lưu & khôi phục tự động (Backup/Restore) PostgreSQL + volume ghi âm, kèm chính sách tự động xóa file ghi âm quá hạn (Retention Policy).
+- [x] **P2-3:** Sao lưu & khôi phục tự động (Backup/Restore) PostgreSQL + volume ghi âm, kèm chính sách tự động xóa file ghi âm quá hạn (Retention Policy).
 - [ ] **P2-4:** Log tập trung, giám sát sức khỏe dịch vụ và cảnh báo tức thì khi Asterisk hoặc AMI Adapter ngắt kết nối; quy trình triển khai lặp lại (`deploy` production).
 - [ ] **P2-5:** Quyền riêng tư dữ liệu cuộc gọi: phát thông báo ghi âm đầu cuộc gọi, bật/tắt gửi audio sang AI bên ngoài theo tenant và che thông tin nhạy cảm (PII).
 
 ## Phase 3 — Multi-tenant thật, Token SDK & Chiến dịch gọi ra
 - [ ] **P3-1:** Multi-tenant thật ở tầng Asterisk: tách riêng context dialplan, hàng đợi, lời chào IVR và máy nhánh theo từng doanh nghiệp (không chỉ dừng ở cột `tenant_id` trong DB).
-- [ ] **P3-2:** Cấp phát `voice-token` ngắn hạn từ Backend cho `<voice-widget>` / `VoiceSDK` thay vì truyền trực tiếp mật khẩu SIP xuống trình duyệt.
+- [x] **P3-2:** Cấp phát `voice-token` ngắn hạn từ Backend cho `<voice-widget>` / `VoiceSDK` thay vì truyền trực tiếp mật khẩu SIP xuống trình duyệt.
 - [ ] **P3-3:** Chiến dịch gọi ra tự động (Outbound Campaign): nhập danh sách khách hàng, phân bổ cho Agent, theo dõi tiến độ, tỉ lệ kết nối và hẹn gọi lại.
 
 ## Phase 4 — Hạ tầng HTTPS/WSS & Chất lượng cuộc gọi ngoài đời (cần tên miền + VPS)

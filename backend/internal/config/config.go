@@ -1,6 +1,9 @@
 package config
 
-import "os"
+import (
+	"os"
+	"time"
+)
 
 // Config gom toàn bộ biến môi trường cho backend Go (không hard-code bí mật).
 type Config struct {
@@ -20,6 +23,8 @@ type Config struct {
 	LLMBaseURL        string
 	LLMAPIKey         string
 	LLMModel          string
+	VoiceWSURL        string        // địa chỉ WebSocket SIP trả cho trình duyệt kèm voice-token
+	VoiceTokenTTL     time.Duration // thời hạn mỗi voice-token
 }
 
 func Load() Config {
@@ -40,6 +45,8 @@ func Load() Config {
 		LLMBaseURL:        envOr("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
 		LLMAPIKey:         envOr("LLM_API_KEY", os.Getenv("GROQ_API_KEY")),
 		LLMModel:          envOr("LLM_MODEL", "openai/gpt-oss-20b"),
+		VoiceWSURL:        envOr("VOICE_WS_URL", "ws://localhost:8088/ws"),
+		VoiceTokenTTL:     durationOr("VOICE_TOKEN_TTL", time.Hour),
 	}
 }
 
@@ -48,4 +55,11 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func durationOr(key string, def time.Duration) time.Duration {
+	if d, err := time.ParseDuration(os.Getenv(key)); err == nil && d >= time.Minute {
+		return d
+	}
+	return def
 }

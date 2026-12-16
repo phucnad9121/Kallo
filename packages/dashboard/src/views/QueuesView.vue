@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="space-y-6">
     <PageHeader
       title="Quản lý Hàng đợi (Queues)"
@@ -18,19 +18,16 @@
         hero
         label="Tổng số hàng đợi"
         :value="queues.length"
-        hint="Đang cấu hình điều phối cuộc gọi"
         icon="fa-solid fa-layer-group"
       />
       <MetricTile
         label="Tổng lượt gán Agent"
         :value="totalMembers"
-        hint="Thành viên đang trực trong các hàng đợi"
         icon="fa-solid fa-headset"
       />
       <MetricTile
         label="Chiến lược mặc định"
         value="leastrecent"
-        hint="Ưu tiên agent rảnh lâu nhất"
         icon="fa-solid fa-shuffle"
       />
     </div>
@@ -48,7 +45,6 @@
       <div class="lg:col-span-4">
         <BaseCard
           title="Tạo hàng đợi mới"
-          subtitle="Khai báo nhóm trực và chiến lược đổ chuông"
           icon="fa-solid fa-plus"
         >
           <form @submit.prevent="onCreateQueue" class="space-y-4">
@@ -91,7 +87,7 @@
                 <span
                   v-for="m in q.members || []"
                   :key="m"
-                  class="inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-full bg-[#F5F5F4] border border-stone-200 text-xs font-mono font-semibold text-[#0A0A0A]"
+                  class="inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-full bg-[#ECFDF5] border border-stone-200 text-xs font-mono font-semibold text-[#0A0A0A]"
                 >
                   <i class="fa-solid fa-headset text-[11px]"></i>
                   <span>PJSIP/{{ m }}</span>

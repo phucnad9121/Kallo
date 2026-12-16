@@ -45,6 +45,108 @@ paths:
         "401":
           description: Sai thông tin đăng nhập
 
+  /agents:
+    get:
+      operationId: listAgents
+      summary: Danh sách nhân viên và máy nhánh được gán (admin, supervisor)
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Agent"
+    post:
+      operationId: createAgent
+      summary: Tạo tài khoản đăng nhập agent/supervisor và gán máy nhánh (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAgentRequest"
+      responses:
+        "201":
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agent"
+        "400":
+          description: Dữ liệu không hợp lệ
+        "409":
+          description: Trùng email hoặc máy nhánh đã gán cho người khác
+
+  /agents/{id}:
+    patch:
+      operationId: updateAgent
+      summary: Đổi tên / máy nhánh; token của máy nhánh cũ bị thu hồi ngay (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAgentRequest"
+      responses:
+        "200":
+          description: Đã cập nhật
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Agent"
+        "404":
+          description: Không tìm thấy
+        "409":
+          description: Máy nhánh đã gán cho người khác
+    delete:
+      operationId: deleteAgent
+      summary: Xóa nhân viên, tài khoản đăng nhập và thu hồi token máy nhánh (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Đã xóa
+
+  /voice-token:
+    post:
+      operationId: issueVoiceToken
+      summary: Cấp mật khẩu SIP tạm thời (voice-token) cho Webphone/widget
+      description: >
+        Agent chỉ nhận máy nhánh được gán cho mình (bỏ trống extension); admin/supervisor
+        chọn máy nhánh. Token còn hạn được dùng chung giữa các tab; khi còn dưới 1/4 thời hạn
+        thì cấp mật khẩu mới. Hết hạn bị thu hồi trên Asterisk. Phản hồi có Cache-Control: no-store.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VoiceTokenRequest"
+      responses:
+        "200":
+          description: Thông tin đăng ký SIP tạm thời
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceToken"
+        "400":
+          description: Số máy nhánh không hợp lệ
+        "403":
+          description: Agent chưa được gán máy nhánh hoặc xin máy nhánh của người khác
+        "503":
+          description: Backend chưa kết nối Asterisk
+
   /extensions:
     get:
       operationId: listExtensions
@@ -351,6 +453,71 @@ components:
         page_size:
           type: integer
 
+    Agent:
+      type: object
+      required: [id, name, email, role, extension]
+      properties:
+        id:
+          type: string
+        user_id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [agent, supervisor]
+        extension:
+          type: string
+    CreateAgentRequest:
+      type: object
+      required: [name, email, password, extension]
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+          minLength: 8
+        role:
+          type: string
+          enum: [agent, supervisor]
+          default: agent
+        extension:
+          type: string
+          pattern: "^[0-9]{2,6}$"
+    UpdateAgentRequest:
+      type: object
+      required: [name, extension]
+      properties:
+        name:
+          type: string
+        extension:
+          type: string
+          pattern: "^[0-9]{2,6}$"
+    VoiceTokenRequest:
+      type: object
+      properties:
+        extension:
+          type: string
+          pattern: "^[0-9]{2,6}$"
+    VoiceToken:
+      type: object
+      required: [server, extension, password, expires_at]
+      properties:
+        server:
+          type: string
+          description: Địa chỉ WebSocket SIP (ws:// hoặc wss://)
+        extension:
+          type: string
+        password:
+          type: string
+          description: Mật khẩu SIP tạm thời, chỉ dùng tới expires_at
+        expires_at:
+          type: string
+          format: date-time
     OriginateRequest:
       type: object
       required: [agent_ext, number]

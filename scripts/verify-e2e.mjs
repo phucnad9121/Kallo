@@ -16,7 +16,7 @@ function loadEnv() {
 }
 
 const env = loadEnv();
-const API_BASE = env.API_BASE || 'http://127.0.0.1:8080';
+const API_BASE = env.API_BASE || 'http://127.0.0.1:8081';
 const WS_BASE = API_BASE.replace(/^http/, 'ws');
 const ADMIN_EMAIL = env.ADMIN_EMAIL || 'admin@kallo.local';
 const ADMIN_PASSWORD = env.ADMIN_PASSWORD || 'admin123';

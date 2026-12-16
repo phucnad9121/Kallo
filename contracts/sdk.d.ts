@@ -8,15 +8,39 @@ export interface IceServerConfig {
   credential?: string;
 }
 
-export interface VoiceSDKConfig {
+/** Thông tin đăng ký SIP tạm thời do backend cấp (POST /api/v1/voice-token). */
+export interface VoiceToken {
   server: string;
   extension: string;
   password: string;
+  /** Thời điểm hết hạn, ISO 8601. SDK tự xin token mới trước thời điểm này. */
+  expires_at: string;
+}
+
+/** Hàm lấy voice-token; SDK gọi khi đăng ký, khi sắp hết hạn và khi bị từ chối 401. */
+export type VoiceTokenProvider = () => Promise<VoiceToken>;
+
+interface VoiceSDKBaseConfig {
   displayName?: string;
   iceServers?: IceServerConfig[];
   iceTransportPolicy?: "all" | "relay";
   autoReconnect?: boolean;
 }
+
+/** Đăng ký bằng mật khẩu SIP cố định (softphone nội bộ, kiểm thử). */
+export interface VoiceSDKPasswordConfig extends VoiceSDKBaseConfig {
+  server: string;
+  extension: string;
+  password: string;
+  tokenProvider?: undefined;
+}
+
+/** Đăng ký bằng voice-token: trình duyệt không bao giờ nhận mật khẩu cố định. */
+export interface VoiceSDKTokenConfig extends VoiceSDKBaseConfig {
+  tokenProvider: VoiceTokenProvider;
+}
+
+export type VoiceSDKConfig = VoiceSDKPasswordConfig | VoiceSDKTokenConfig;
 
 export type CallDirection = "inbound" | "outbound";
 export type CallState = "idle" | "ringing" | "connecting" | "active" | "held" | "ended";
@@ -82,6 +106,9 @@ export declare class VoiceSDK {
 export interface VoiceWidgetElement extends HTMLElement {
   server: string;
   extension: string;
+  /** URL trả về VoiceToken (POST); dùng thay cho mật khẩu SIP. */
+  tokenUrl?: string;
+  /** Bearer token gửi kèm khi gọi tokenUrl (ví dụ JWT phiên đăng nhập). */
   token?: string;
   readonly sdk: VoiceSDK;
 }

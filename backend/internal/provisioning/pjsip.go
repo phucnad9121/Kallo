@@ -2,6 +2,8 @@ package provisioning
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -28,10 +30,13 @@ func (p *PJSIPProvisioner) Sync(ctx context.Context, exts []domain.Extension) er
 		if !e.Active {
 			continue
 		}
-		fmt.Fprintf(&b, "\n[%s](webrtc-endpoint-template)\ntype=endpoint\naors=%s\nauth=%s\ncallerid=\"%s\" <%s>\n",
-			e.Number, e.Number, e.Number, e.DisplayName, e.Number)
+		// Hai auth: mật khẩu cố định và voice-token (tok-<số>, xem httpapi/voice_token.go).
+		fmt.Fprintf(&b, "\n[%s](webrtc-endpoint-template)\ntype=endpoint\naors=%s\nauth=%s,tok-%s\ncallerid=\"%s\" <%s>\n",
+			e.Number, e.Number, e.Number, e.Number, e.DisplayName, e.Number)
 		fmt.Fprintf(&b, "\n[%s]\ntype=aor\nmax_contacts=5\nremove_existing=yes\n", e.Number)
 		fmt.Fprintf(&b, "\n[%s]\ntype=auth\nauth_type=digest\nusername=%s\npassword=%s\n", e.Number, e.Number, e.Password)
+		// Dự phòng khi AstDB chưa có token: mật khẩu ngẫu nhiên không ai biết (token cũ bị từ chối).
+		fmt.Fprintf(&b, "\n[tok-%s]\ntype=auth\nauth_type=digest\nusername=%s\npassword=%s\n", e.Number, e.Number, randomHex(20))
 	}
 	if p.OutPath != "" {
 		if err := os.MkdirAll(filepath.Dir(p.OutPath), 0o755); err != nil {
@@ -49,4 +54,10 @@ func (p *PJSIPProvisioner) Sync(ctx context.Context, exts []domain.Extension) er
 		return p.Reloader.ReloadPJSIP(ctx)
 	}
 	return nil
+}
+
+func randomHex(n int) string {
+	b := make([]byte, n)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
 }

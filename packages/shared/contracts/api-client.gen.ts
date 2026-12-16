@@ -22,16 +22,21 @@ export function createApiClient(opts: ApiClientOptions) {
 
   return {
     addQueueMember: <T = unknown>(id: string, body?: unknown) => request<T>("POST", `/queues/${encodeURIComponent(id)}/members`, body),
+    createAgent: <T = unknown>(body?: unknown) => request<T>("POST", "/agents", body),
     createExtension: <T = unknown>(body?: unknown) => request<T>("POST", "/extensions", body),
     createQueue: <T = unknown>(body?: unknown) => request<T>("POST", "/queues", body),
+    deleteAgent: <T = unknown>(id: string, body?: unknown) => request<T>("DELETE", `/agents/${encodeURIComponent(id)}`, body),
     deleteExtension: <T = unknown>(id: string, body?: unknown) => request<T>("DELETE", `/extensions/${encodeURIComponent(id)}`, body),
     getCallRecording: <T = unknown>(id: string) => request<T>("GET", `/calls/${encodeURIComponent(id)}/recording`),
     getHealth: <T = unknown>() => request<T>("GET", "/health"),
+    issueVoiceToken: <T = unknown>(body?: unknown) => request<T>("POST", "/voice-token", body),
+    listAgents: <T = unknown>() => request<T>("GET", "/agents"),
     listCalls: <T = unknown>() => request<T>("GET", "/calls"),
     listExtensions: <T = unknown>() => request<T>("GET", "/extensions"),
     listQueues: <T = unknown>() => request<T>("GET", "/queues"),
     login: <T = unknown>(body?: unknown) => request<T>("POST", "/auth/login", body),
     originateCall: <T = unknown>(body?: unknown) => request<T>("POST", "/calls/originate", body),
     removeQueueMember: <T = unknown>(id: string, body?: unknown) => request<T>("DELETE", `/queues/${encodeURIComponent(id)}/members`, body),
+    updateAgent: <T = unknown>(id: string, body?: unknown) => request<T>("PATCH", `/agents/${encodeURIComponent(id)}`, body),
   };
 }

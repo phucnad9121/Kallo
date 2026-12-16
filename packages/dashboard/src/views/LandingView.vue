@@ -16,10 +16,7 @@
         "
       >
         <RouterLink to="/" class="flex items-center gap-2.5 shrink-0">
-          <span class="w-8 h-8 rounded-xl bg-[#0A0A0A] text-white flex items-center justify-center text-sm">
-            <i class="fa-solid fa-wave-square"></i>
-          </span>
-          <span class="text-base font-bold tracking-tight text-[#0A0A0A]">Kallo</span>
+          <BrandLogo class="h-8" />
           <span class="hidden sm:inline text-[11px] font-medium text-stone-400 border-l border-stone-200 pl-2.5">
             Voice &amp; CRM
           </span>
@@ -874,10 +871,7 @@
         <div class="grid gap-10 md:grid-cols-12 text-xs">
           <div class="md:col-span-4 space-y-4">
             <div class="flex items-center gap-2.5">
-              <span class="w-8 h-8 rounded-xl bg-[#0A0A0A] text-white flex items-center justify-center text-sm">
-                <i class="fa-solid fa-wave-square"></i>
-              </span>
-              <span class="text-base font-bold text-[#0A0A0A]">Kallo</span>
+              <BrandLogo class="h-8" />
             </div>
             <p class="text-stone-500 leading-relaxed max-w-xs">
               Nền tảng Tổng đài ảo WebRTC &amp; CRM tích hợp AI Voice Insights dành cho doanh nghiệp hiện đại.
@@ -929,6 +923,7 @@
 </template>
 
 <script setup lang="ts">
+import BrandLogo from '../components/ui/BrandLogo.vue';
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useAuthStore } from '../stores/auth';

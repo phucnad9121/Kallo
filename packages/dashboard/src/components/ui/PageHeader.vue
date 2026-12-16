@@ -1,18 +1,14 @@
 <template>
-  <div class="flex flex-wrap items-center justify-between gap-4 pb-1">
-    <div class="flex items-center gap-3.5">
-      <div
-        v-if="icon"
-        class="w-11 h-11 rounded-2xl bg-[#F5F5F4] border border-stone-200/90 text-[#0A0A0A] flex items-center justify-center text-base shrink-0"
-      >
-        <i :class="icon"></i>
-      </div>
-      <div>
-        <h1 class="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[#0A0A0A]">{{ title }}</h1>
-        <p v-if="subtitle" class="text-xs text-stone-500 mt-0.5">{{ subtitle }}</p>
-      </div>
+  <div class="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-slate-200/75">
+    <div class="space-y-1">
+      <h1 class="text-2xl sm:text-[26px] font-bold text-slate-900 tracking-[-0.02em] leading-tight">
+        {{ title }}
+      </h1>
+      <p v-if="subtitle" class="text-sm text-slate-500 leading-relaxed">
+        {{ subtitle }}
+      </p>
     </div>
-    <div v-if="$slots.actions" class="flex items-center gap-2">
+    <div v-if="$slots.actions" class="flex flex-wrap items-center gap-2.5">
       <slot name="actions" />
     </div>
   </div>

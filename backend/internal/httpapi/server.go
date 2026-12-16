@@ -39,6 +39,7 @@ type Server struct {
 	blStore     *blacklistStore
 	blSyncer    BlacklistSyncer
 	spyCtrl     SpyController
+	voiceTokens *voiceTokenStore
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -74,19 +75,34 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerCallbackRoutes()
 	s.registerBlacklistRoutes()
 	s.registerChanSpyRoutes()
+	s.registerVoiceTokenRoutes()
+	s.registerAgentRoutes()
 	return s
 }
 
 type Option func(*Server)
 
-func WithStore(st repository.Store) Option                 { return func(s *Server) { s.store = st } }
-func WithTokenManager(tm *auth.TokenManager) Option        { return func(s *Server) { s.tokens = tm } }
-func WithProvisioner(p *provisioning.PJSIPProvisioner) Option { return func(s *Server) { s.provisioner = p } }
-func WithQueueSyncer(q QueueSyncer) Option                    { return func(s *Server) { s.queueSyncer = q } }
-func WithHub(h *realtime.Hub) Option                          { return func(s *Server) { s.hub = h } }
-func WithPresence(p *realtime.PresenceService) Option         { return func(s *Server) { s.presence = p } }
-func WithQueuePauser(qp QueuePauser) Option                   { return func(s *Server) { s.queuePauser = qp } }
-func WithAI(w *ai.Worker, st ai.InsightStore) Option          { return func(s *Server) { s.aiWorker = w; s.insights = st } }
+// WithVoiceTokens bật cấp voice-token: server là địa chỉ WebSocket SIP trả cho trình duyệt,
+// ttl là thời hạn mỗi token, syncer ghi token vào AstDB.
+func WithVoiceTokens(server string, ttl time.Duration, syncer VoiceTokenSyncer) Option {
+	return func(s *Server) {
+		s.voiceTokens = newVoiceTokenStore(server, ttl)
+		s.voiceTokens.syncer = syncer
+	}
+}
+
+func WithStore(st repository.Store) Option          { return func(s *Server) { s.store = st } }
+func WithTokenManager(tm *auth.TokenManager) Option { return func(s *Server) { s.tokens = tm } }
+func WithProvisioner(p *provisioning.PJSIPProvisioner) Option {
+	return func(s *Server) { s.provisioner = p }
+}
+func WithQueueSyncer(q QueueSyncer) Option            { return func(s *Server) { s.queueSyncer = q } }
+func WithHub(h *realtime.Hub) Option                  { return func(s *Server) { s.hub = h } }
+func WithPresence(p *realtime.PresenceService) Option { return func(s *Server) { s.presence = p } }
+func WithQueuePauser(qp QueuePauser) Option           { return func(s *Server) { s.queuePauser = qp } }
+func WithAI(w *ai.Worker, st ai.InsightStore) Option {
+	return func(s *Server) { s.aiWorker = w; s.insights = st }
+}
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if applyCORS(w, r, s.corsOrigin) {
