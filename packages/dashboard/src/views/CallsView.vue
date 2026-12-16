@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="space-y-6">
     <PageHeader
       title="Lịch sử cuộc gọi (CDR)"
@@ -18,25 +18,21 @@
         hero
         label="Tổng cuộc gọi"
         :value="total"
-        hint="Khớp bộ lọc hiện tại"
         icon="fa-solid fa-clock-rotate-left"
       />
       <MetricTile
         label="Đã nghe máy"
         :value="answeredOnPage"
-        hint="Trên trang hiện tại"
         icon="fa-solid fa-phone-volume"
       />
       <MetricTile
         label="Nhỡ / Bận / Hủy"
         :value="missedOnPage"
-        hint="Trên trang hiện tại"
         icon="fa-solid fa-phone-slash"
       />
       <MetricTile
         label="Thời lượng TB"
         :value="`${avgDurationOnPage}s`"
-        hint="Trung bình trang hiện tại"
         icon="fa-solid fa-stopwatch"
       />
     </div>
@@ -53,7 +49,7 @@
             class="px-3 py-1 rounded-full text-xs font-semibold transition border"
             :class="
               disposition === tab.value
-                ? 'bg-[#0A0A0A] text-white border-[#0A0A0A]'
+                ? 'bg-[#16A34A] text-white border-[#16A34A]'
                 : 'bg-white text-slate-600 border-slate-200 hover:border-stone-400 hover:text-[#0A0A0A]'
             "
           >
@@ -62,37 +58,39 @@
         </div>
       </template>
 
-      <form @submit.prevent="applyFilter" class="flex flex-wrap gap-3 items-end">
+      <form @submit.prevent="applyFilter" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-12 items-end">
         <BaseInput
           v-model="caller"
           label="Số gọi (Caller)"
           placeholder="101"
           icon="fa-solid fa-phone"
-          class="w-44"
+          class="lg:col-span-3"
         />
         <BaseInput
           v-model="callee"
           label="Số nhận (Callee)"
           placeholder="102"
           icon="fa-solid fa-headset"
-          class="w-44"
+          class="lg:col-span-3"
         />
-        <BaseSelect v-model="disposition" label="Trạng thái" icon="fa-solid fa-signal" class="w-48">
+        <BaseSelect v-model="disposition" label="Trạng thái" icon="fa-solid fa-signal" class="lg:col-span-3">
           <option value="">Tất cả trạng thái</option>
           <option value="ANSWERED">ANSWERED</option>
           <option value="NO_ANSWER">NO_ANSWER</option>
           <option value="BUSY">BUSY</option>
           <option value="ABANDONED">ABANDONED</option>
         </BaseSelect>
-        <BaseButton type="submit" icon="fa-solid fa-magnifying-glass">Lọc dữ liệu</BaseButton>
-        <BaseButton
-          v-if="caller || callee || disposition"
-          variant="ghost"
-          icon="fa-solid fa-xmark"
-          @click="resetFilter"
-        >
-          Xóa lọc
-        </BaseButton>
+        <div class="lg:col-span-3 flex items-center gap-2">
+          <BaseButton type="submit" icon="fa-solid fa-magnifying-glass" class="flex-1">Lọc dữ liệu</BaseButton>
+          <BaseButton
+            v-if="caller || callee || disposition"
+            variant="ghost"
+            icon="fa-solid fa-xmark"
+            @click="resetFilter"
+          >
+            Xóa
+          </BaseButton>
+        </div>
       </form>
     </BaseCard>
 
@@ -133,7 +131,7 @@
               <td class="px-6 py-3.5 text-right">
                 <RouterLink
                   :to="'/app/calls/' + c.id"
-                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#F5F5F4] hover:bg-[#0A0A0A] text-[#0A0A0A] hover:text-white text-xs font-semibold transition"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#ECFDF5] hover:bg-[#16A34A] text-[#0A0A0A] hover:text-white text-xs font-semibold transition"
                 >
                   <i class="fa-solid fa-circle-play"></i>
                   <span>Xem & Nghe</span>

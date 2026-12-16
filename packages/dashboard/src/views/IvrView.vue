@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="space-y-6">
     <PageHeader
       title="Cấu hình IVR đơn giản"
@@ -18,19 +18,16 @@
         hero
         label="Số đầu vào IVR"
         :value="entryExten || '1900'"
-        hint="Khách gọi số này để nghe lời chào"
         icon="fa-solid fa-phone-volume"
       />
       <MetricTile
         label="Nhánh phím DTMF"
         :value="rules.length"
-        hint="Số nhánh điều hướng vào hàng đợi"
         icon="fa-solid fa-diagram-project"
       />
       <MetricTile
         label="Âm thanh lời chào"
         :value="shortGreeting"
-        hint="/var/lib/asterisk/sounds/"
         icon="fa-solid fa-file-audio"
       />
     </div>
@@ -40,7 +37,6 @@
       <BaseCard
         class="lg:col-span-6"
         title="Trình thiết lập kịch bản IVR"
-        subtitle="Chỉnh lời chào và các phím chuyển hướng DTMF"
         icon="fa-solid fa-sliders"
       >
         <div class="space-y-5">

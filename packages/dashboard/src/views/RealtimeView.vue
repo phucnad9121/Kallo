@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="space-y-6">
     <PageHeader
       title="Giám sát thời gian thực"
@@ -8,7 +8,7 @@
       <template #actions>
         <div
           class="inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs font-semibold"
-          :class="rt.connected ? 'bg-[#F5F5F4] border-stone-200 text-[#0A0A0A]' : 'bg-red-50 border-red-200 text-red-700'"
+          :class="rt.connected ? 'bg-[#ECFDF5] border-stone-200 text-[#0A0A0A]' : 'bg-red-50 border-red-200 text-red-700'"
         >
           <i
             class="fa-solid fa-circle text-[8px]"
@@ -25,19 +25,16 @@
         hero
         label="Cuộc gọi đang hoạt động"
         :value="callList.length"
-        hint="Cập nhật tức thì từ Asterisk AMI"
         icon="fa-solid fa-phone-volume"
       />
       <MetricTile
         label="Agent sẵn sàng"
         :value="availableCount"
-        hint="Đang trực và nhận phân phối hàng đợi"
         icon="fa-solid fa-headset"
       />
       <MetricTile
         label="Agent tạm nghỉ / bận"
         :value="busyOrBreakCount"
-        hint="Tạm dừng nhận cuộc gọi mới"
         icon="fa-solid fa-mug-hot"
       />
     </div>
@@ -48,7 +45,6 @@
       <div class="lg:col-span-4 space-y-5">
         <BaseCard
           title="Điều khiển trạng thái Agent"
-          subtitle="Đồng bộ trực tiếp QueuePause sang Asterisk"
           icon="fa-solid fa-sliders"
         >
           <div class="space-y-4">
@@ -66,11 +62,11 @@
                 class="p-3.5 rounded-2xl border text-left transition flex flex-col gap-2"
                 :class="
                   lastStatus === 'available'
-                    ? 'bg-[#F5F5F4] border-[#0A0A0A] text-[#0A0A0A]'
+                    ? 'bg-[#ECFDF5] border-[#16A34A] text-[#0A0A0A]'
                     : 'bg-white border-slate-200 hover:border-stone-400 text-slate-700'
                 "
               >
-                <span class="w-8 h-8 rounded-xl bg-[#0A0A0A] text-white flex items-center justify-center text-sm">
+                <span class="w-8 h-8 rounded-xl bg-[#16A34A] text-white flex items-center justify-center text-sm">
                   <i class="fa-solid fa-circle-check"></i>
                 </span>
                 <div>
@@ -102,7 +98,7 @@
 
             <div
               v-if="feedback"
-              class="text-xs text-[#0A0A0A] bg-[#F5F5F4] border border-stone-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2"
+              class="text-xs text-[#0A0A0A] bg-[#ECFDF5] border border-stone-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2"
             >
               <i class="fa-solid fa-circle-check"></i>
               <span>{{ feedback }}</span>
@@ -125,7 +121,7 @@
               class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 hover:border-stone-200 transition flex flex-wrap items-center justify-between gap-3"
             >
               <div class="flex items-center gap-3">
-                <span class="w-10 h-10 rounded-2xl bg-[#F5F5F4] text-[#0A0A0A] flex items-center justify-center">
+                <span class="w-10 h-10 rounded-2xl bg-[#ECFDF5] text-[#0A0A0A] flex items-center justify-center">
                   <i :class="c.state === 'answered' ? 'fa-solid fa-headset' : 'fa-solid fa-bell fa-shake'"></i>
                 </span>
                 <div>
@@ -190,7 +186,7 @@
               class="p-4 rounded-2xl bg-white border border-slate-200/80 hover:border-stone-200 transition flex items-center justify-between gap-3"
             >
               <div class="flex items-center gap-3">
-                <span class="w-9 h-9 rounded-full bg-[#F5F5F4] text-[#0A0A0A] flex items-center justify-center text-sm font-bold">
+                <span class="w-9 h-9 rounded-full bg-[#ECFDF5] text-[#0A0A0A] flex items-center justify-center text-sm font-bold">
                   <i class="fa-solid fa-headset"></i>
                 </span>
                 <div>

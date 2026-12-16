@@ -14,7 +14,7 @@
 
     <div class="grid gap-6 lg:grid-cols-12 items-start">
       <div class="lg:col-span-4">
-        <BaseCard title="Thêm số cần chặn" subtitle="Đồng bộ tức thì vào AstDB trên Asterisk" icon="fa-solid fa-shield-halved">
+        <BaseCard title="Thêm số cần chặn" icon="fa-solid fa-shield-halved">
           <form @submit.prevent="onAdd" class="space-y-4">
             <BaseInput v-model="number" label="Số điện thoại / Máy nhánh" placeholder="0909123456" icon="fa-solid fa-phone-slash" required />
             <BaseInput v-model="reason" label="Lý do chặn" placeholder="Số spam / quấy rối" icon="fa-solid fa-note-sticky" />

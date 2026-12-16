@@ -14,10 +14,10 @@
 
     <!-- Bento KPI Strip -->
     <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <MetricTile hero label="Tổng chiến dịch" :value="campaigns.length" hint="Đang quản lý trong hệ thống" icon="fa-solid fa-bullhorn" />
-      <MetricTile label="Đang hoạt động" :value="runningCount" hint="Chiến dịch đang chạy gọi ra" icon="fa-solid fa-play" />
-      <MetricTile label="Tổng khách hàng" :value="totalContacts" hint="Số lượng số trong danh sách" icon="fa-solid fa-address-book" />
-      <MetricTile label="Đã kết nối" :value="totalDialed" :hint="`${connectRate}% tiến độ hoàn thành`" icon="fa-solid fa-phone-volume" />
+      <MetricTile hero label="Tổng chiến dịch" :value="campaigns.length" icon="fa-solid fa-bullhorn" />
+      <MetricTile label="Đang hoạt động" :value="runningCount" icon="fa-solid fa-play" />
+      <MetricTile label="Tổng khách hàng" :value="totalContacts" icon="fa-solid fa-address-book" />
+      <MetricTile label="Đã kết nối" :value="totalDialed" :hint="`${connectRate}% hoàn thành`" icon="fa-solid fa-phone-volume" />
     </div>
 
     <!-- Create Campaign Form -->
@@ -41,7 +41,7 @@
             v-model="form.numbersRaw"
             rows="3"
             placeholder="101&#10;102&#10;0909123456"
-            class="w-full rounded-2xl bg-[#FAFAF9] border border-stone-200/90 px-4 py-2.5 text-sm font-mono text-[#0A0A0A] focus:outline-none focus:bg-white focus:border-[#0A0A0A]"
+            class="w-full rounded-2xl bg-[#FAFAF9] border border-stone-200/90 px-4 py-2.5 text-sm font-mono text-[#0A0A0A] focus:outline-none focus:bg-white focus:border-[#16A34A]"
           ></textarea>
         </div>
 
@@ -78,7 +78,7 @@
             </div>
             <div class="h-2.5 bg-stone-100 rounded-full overflow-hidden">
               <div
-                class="h-full bg-[#0A0A0A] rounded-full transition-all"
+                class="h-full bg-[#16A34A] rounded-full transition-all"
                 :style="{ width: `${progressPct(camp)}%` }"
               ></div>
             </div>
@@ -137,7 +137,7 @@
 
     <div
       v-if="notice"
-      class="text-xs text-[#0A0A0A] bg-[#F5F5F4] border border-stone-200 px-4 py-3 rounded-2xl flex items-center gap-2"
+      class="text-xs text-[#0A0A0A] bg-[#ECFDF5] border border-stone-200 px-4 py-3 rounded-2xl flex items-center gap-2"
     >
       <i class="fa-solid fa-circle-info"></i>
       <span>{{ notice }}</span>
