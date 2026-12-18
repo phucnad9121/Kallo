@@ -1,0 +1,406 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"regexp"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Cấu hình viễn thông (SIP Trunk, đầu số DID, định tuyến vào/ra) theo tenant.
+// Hiện chỉ lưu cấu hình; khi có trunk thật, sinh pjsip.conf/dialplan từ đây (xem config-preview).
+
+var (
+	reTrunkName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{1,31}$`)
+	reDID       = regexp.MustCompile(`^\+?[0-9]{3,15}$`)
+	rePrefix    = regexp.MustCompile(`^[0-9XZN.+]{1,16}$`) // mẫu dialplan Asterisk: X=0-9, Z=1-9, N=2-9
+	reCodecs    = regexp.MustCompile(`^[a-z0-9]+(,[a-z0-9]+)*$`)
+)
+
+type Trunk struct {
+	Name      string    `json:"name"`
+	Provider  string    `json:"provider"`
+	Host      string    `json:"host"`
+	Port      int       `json:"port"`
+	AuthMode  string    `json:"auth_mode"` // ip | register
+	Username  string    `json:"username,omitempty"`
+	Password  string    `json:"password,omitempty"` // chỉ nhận vào, không trả ra
+	Codecs    string    `json:"codecs"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type DID struct {
+	Number    string    `json:"number"`
+	Kind      string    `json:"kind"` // hotline | fixed | mobile
+	Trunk     string    `json:"trunk"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type InboundRoute struct {
+	DID        string `json:"did"`
+	TargetType string `json:"target_type"` // queue | extension | ivr
+	Target     string `json:"target"`
+}
+
+type OutboundRoute struct {
+	ID       string `json:"id"`
+	Prefix   string `json:"prefix"`
+	Trunk    string `json:"trunk"`
+	CallerID string `json:"caller_id"`
+}
+
+type telecomConfig struct {
+	trunks   map[string]Trunk
+	dids     map[string]DID
+	inbound  map[string]InboundRoute
+	outbound map[string]OutboundRoute
+}
+
+type telecomStore struct {
+	mu    sync.Mutex
+	byTen map[string]*telecomConfig
+}
+
+func newTelecomStore() *telecomStore { return &telecomStore{byTen: map[string]*telecomConfig{}} }
+
+// with khóa store và trả cấu hình của tenant (tạo mới nếu chưa có).
+func (t *telecomStore) with(tenantID string, fn func(c *telecomConfig)) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	c := t.byTen[tenantID]
+	if c == nil {
+		c = &telecomConfig{trunks: map[string]Trunk{}, dids: map[string]DID{}, inbound: map[string]InboundRoute{}, outbound: map[string]OutboundRoute{}}
+		t.byTen[tenantID] = c
+	}
+	fn(c)
+}
+
+func sortedValues[T any](m map[string]T) []T {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	out := make([]T, 0, len(m))
+	for _, k := range keys {
+		out = append(out, m[k])
+	}
+	return out
+}
+
+func (s *Server) registerTelecomRoutes() {
+	read := []string{"admin", "supervisor"}
+	admin := []string{"admin"}
+	s.mux.HandleFunc("GET /api/v1/pbx/trunks", s.requireAuth(read, s.handleListTrunks))
+	s.mux.HandleFunc("POST /api/v1/pbx/trunks", s.requireAuth(admin, s.handleCreateTrunk))
+	s.mux.HandleFunc("DELETE /api/v1/pbx/trunks/{name}", s.requireAuth(admin, s.handleDeleteTrunk))
+	s.mux.HandleFunc("GET /api/v1/pbx/dids", s.requireAuth(read, s.handleListDIDs))
+	s.mux.HandleFunc("POST /api/v1/pbx/dids", s.requireAuth(admin, s.handleCreateDID))
+	s.mux.HandleFunc("DELETE /api/v1/pbx/dids/{number}", s.requireAuth(admin, s.handleDeleteDID))
+	s.mux.HandleFunc("GET /api/v1/pbx/routes/inbound", s.requireAuth(read, s.handleListInbound))
+	s.mux.HandleFunc("PUT /api/v1/pbx/routes/inbound", s.requireAuth(admin, s.handlePutInbound))
+	s.mux.HandleFunc("DELETE /api/v1/pbx/routes/inbound/{did}", s.requireAuth(admin, s.handleDeleteInbound))
+	s.mux.HandleFunc("GET /api/v1/pbx/routes/outbound", s.requireAuth(read, s.handleListOutbound))
+	s.mux.HandleFunc("POST /api/v1/pbx/routes/outbound", s.requireAuth(admin, s.handleCreateOutbound))
+	s.mux.HandleFunc("DELETE /api/v1/pbx/routes/outbound/{id}", s.requireAuth(admin, s.handleDeleteOutbound))
+	s.mux.HandleFunc("GET /api/v1/pbx/config-preview", s.requireAuth(read, s.handleConfigPreview))
+}
+
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid json")
+		return false
+	}
+	return true
+}
+
+func publicTrunk(t Trunk) Trunk {
+	t.Password = ""
+	return t
+}
+
+// ---- SIP Trunks ----
+
+func (s *Server) handleListTrunks(w http.ResponseWriter, r *http.Request) {
+	var out []Trunk
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		for _, t := range sortedValues(c.trunks) {
+			out = append(out, publicTrunk(t))
+		}
+	})
+	writeJSON(w, http.StatusOK, nonNil(out))
+}
+
+func validateTrunk(t *Trunk) string {
+	t.Name = strings.ToLower(strings.TrimSpace(t.Name))
+	t.Host = strings.TrimSpace(t.Host)
+	t.Codecs = strings.ToLower(strings.ReplaceAll(t.Codecs, " ", ""))
+	if t.Port == 0 {
+		t.Port = 5060
+	}
+	if t.Codecs == "" {
+		t.Codecs = "ulaw,alaw"
+	}
+	switch {
+	case !reTrunkName.MatchString(t.Name):
+		return "name must be 2-32 chars of a-z, 0-9, - or _"
+	case t.Host == "" || strings.ContainsAny(t.Host, " /;[]"):
+		return "host is invalid"
+	case t.Port < 1 || t.Port > 65535:
+		return "port is invalid"
+	case !reCodecs.MatchString(t.Codecs):
+		return "codecs is invalid"
+	case t.AuthMode != "ip" && t.AuthMode != "register":
+		return "auth_mode must be ip or register"
+	case t.AuthMode == "register" && (t.Username == "" || t.Password == ""):
+		return "username and password are required for register"
+	}
+	return ""
+}
+
+func (s *Server) handleCreateTrunk(w http.ResponseWriter, r *http.Request) {
+	var t Trunk
+	if !decode(w, r, &t) {
+		return
+	}
+	if msg := validateTrunk(&t); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	t.CreatedAt = time.Now().UTC()
+	conflict := false
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		if _, ok := c.trunks[t.Name]; ok {
+			conflict = true
+			return
+		}
+		c.trunks[t.Name] = t
+	})
+	if conflict {
+		writeError(w, http.StatusConflict, "trunk already exists")
+		return
+	}
+	writeJSON(w, http.StatusCreated, publicTrunk(t))
+}
+
+func (s *Server) handleDeleteTrunk(w http.ResponseWriter, r *http.Request) {
+	name := r.PathValue("name")
+	inUse := false
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		for _, d := range c.dids {
+			inUse = inUse || d.Trunk == name
+		}
+		for _, o := range c.outbound {
+			inUse = inUse || o.Trunk == name
+		}
+		if !inUse {
+			delete(c.trunks, name)
+		}
+	})
+	if inUse {
+		writeError(w, http.StatusConflict, "trunk is used by a DID or outbound route")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ---- Đầu số DID ----
+
+func (s *Server) handleListDIDs(w http.ResponseWriter, r *http.Request) {
+	var out []DID
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) { out = sortedValues(c.dids) })
+	writeJSON(w, http.StatusOK, nonNil(out))
+}
+
+func (s *Server) handleCreateDID(w http.ResponseWriter, r *http.Request) {
+	var d DID
+	if !decode(w, r, &d) {
+		return
+	}
+	d.Number = strings.TrimSpace(d.Number)
+	if !reDID.MatchString(d.Number) {
+		writeError(w, http.StatusBadRequest, "number is invalid")
+		return
+	}
+	if d.Kind != "hotline" && d.Kind != "fixed" && d.Kind != "mobile" {
+		writeError(w, http.StatusBadRequest, "kind must be hotline, fixed or mobile")
+		return
+	}
+	d.CreatedAt = time.Now().UTC()
+	status, msg := http.StatusCreated, ""
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		if _, ok := c.trunks[d.Trunk]; !ok {
+			status, msg = http.StatusBadRequest, "trunk not found"
+		} else if _, ok := c.dids[d.Number]; ok {
+			status, msg = http.StatusConflict, "did already exists"
+		} else {
+			c.dids[d.Number] = d
+		}
+	})
+	if msg != "" {
+		writeError(w, status, msg)
+		return
+	}
+	writeJSON(w, status, d)
+}
+
+func (s *Server) handleDeleteDID(w http.ResponseWriter, r *http.Request) {
+	num := r.PathValue("number")
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		delete(c.dids, num)
+		delete(c.inbound, num) // bỏ luôn định tuyến vào của số này
+	})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ---- Định tuyến vào: mỗi DID một đích ----
+
+func (s *Server) handleListInbound(w http.ResponseWriter, r *http.Request) {
+	var out []InboundRoute
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) { out = sortedValues(c.inbound) })
+	writeJSON(w, http.StatusOK, nonNil(out))
+}
+
+func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request) {
+	var ir InboundRoute
+	if !decode(w, r, &ir) {
+		return
+	}
+	ir.Target = strings.TrimSpace(ir.Target)
+	if ir.TargetType != "queue" && ir.TargetType != "extension" && ir.TargetType != "ivr" {
+		writeError(w, http.StatusBadRequest, "target_type must be queue, extension or ivr")
+		return
+	}
+	if ir.Target == "" || strings.ContainsAny(ir.Target, " ,;()") {
+		writeError(w, http.StatusBadRequest, "target is invalid")
+		return
+	}
+	found := false
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		if _, found = c.dids[ir.DID]; found {
+			c.inbound[ir.DID] = ir
+		}
+	})
+	if !found {
+		writeError(w, http.StatusBadRequest, "did not found")
+		return
+	}
+	writeJSON(w, http.StatusOK, ir)
+}
+
+func (s *Server) handleDeleteInbound(w http.ResponseWriter, r *http.Request) {
+	did := r.PathValue("did")
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) { delete(c.inbound, did) })
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ---- Định tuyến ra: theo tiền tố số đích ----
+
+func (s *Server) handleListOutbound(w http.ResponseWriter, r *http.Request) {
+	var out []OutboundRoute
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) { out = sortedValues(c.outbound) })
+	writeJSON(w, http.StatusOK, nonNil(out))
+}
+
+func (s *Server) handleCreateOutbound(w http.ResponseWriter, r *http.Request) {
+	var o OutboundRoute
+	if !decode(w, r, &o) {
+		return
+	}
+	o.Prefix = strings.ToUpper(strings.TrimSpace(o.Prefix))
+	o.CallerID = strings.TrimSpace(o.CallerID)
+	if !rePrefix.MatchString(o.Prefix) {
+		writeError(w, http.StatusBadRequest, "prefix is invalid")
+		return
+	}
+	if o.CallerID != "" && !reDID.MatchString(o.CallerID) {
+		writeError(w, http.StatusBadRequest, "caller_id is invalid")
+		return
+	}
+	o.ID = "or-" + o.Prefix
+	status, msg := http.StatusCreated, ""
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		if _, ok := c.trunks[o.Trunk]; !ok {
+			status, msg = http.StatusBadRequest, "trunk not found"
+		} else if _, ok := c.outbound[o.ID]; ok {
+			status, msg = http.StatusConflict, "prefix already routed"
+		} else {
+			c.outbound[o.ID] = o
+		}
+	})
+	if msg != "" {
+		writeError(w, status, msg)
+		return
+	}
+	writeJSON(w, status, o)
+}
+
+func (s *Server) handleDeleteOutbound(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) { delete(c.outbound, id) })
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ---- Bản xem trước cấu hình Asterisk sinh từ dữ liệu đã lưu ----
+
+func (s *Server) handleConfigPreview(w http.ResponseWriter, r *http.Request) {
+	var pj, ext strings.Builder
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		pj.WriteString(renderPJSIP(sortedValues(c.trunks)))
+		ext.WriteString(renderDialplan(sortedValues(c.inbound), sortedValues(c.outbound)))
+	})
+	writeJSON(w, http.StatusOK, map[string]string{"pjsip": pj.String(), "extensions": ext.String()})
+}
+
+func renderPJSIP(trunks []Trunk) string {
+	if len(trunks) == 0 {
+		return "; Chưa có SIP Trunk\n"
+	}
+	var b strings.Builder
+	for _, t := range trunks {
+		fmt.Fprintf(&b, "; %s (%s)\n", t.Name, t.Provider)
+		fmt.Fprintf(&b, "[%s]\ntype=endpoint\ncontext=from-trunk\ndisallow=all\nallow=%s\naors=%s\n", t.Name, t.Codecs, t.Name)
+		if t.AuthMode == "register" {
+			fmt.Fprintf(&b, "outbound_auth=%s-auth\n\n[%s-auth]\ntype=auth\nauth_type=userpass\nusername=%s\npassword=********\n", t.Name, t.Name, t.Username)
+			fmt.Fprintf(&b, "\n[%s-reg]\ntype=registration\noutbound_auth=%s-auth\nserver_uri=sip:%s:%d\nclient_uri=sip:%s@%s\n", t.Name, t.Name, t.Host, t.Port, t.Username, t.Host)
+		}
+		fmt.Fprintf(&b, "\n[%s]\ntype=aor\ncontact=sip:%s:%d\n", t.Name, t.Host, t.Port)
+		fmt.Fprintf(&b, "\n[%s-identify]\ntype=identify\nendpoint=%s\nmatch=%s\n\n", t.Name, t.Name, t.Host)
+	}
+	return b.String()
+}
+
+func renderDialplan(in []InboundRoute, out []OutboundRoute) string {
+	var b strings.Builder
+	b.WriteString("[from-trunk]\n")
+	for _, r := range in {
+		switch r.TargetType {
+		case "queue":
+			fmt.Fprintf(&b, "exten => %s,1,Queue(%s)\n", r.DID, r.Target)
+		case "extension":
+			fmt.Fprintf(&b, "exten => %s,1,Dial(PJSIP/%s,30)\n", r.DID, r.Target)
+		case "ivr":
+			fmt.Fprintf(&b, "exten => %s,1,Goto(%s,s,1)\n", r.DID, r.Target)
+		}
+	}
+	b.WriteString("\n[outbound]\n")
+	for _, o := range out {
+		if o.CallerID != "" {
+			fmt.Fprintf(&b, "exten => _%s,1,Set(CALLERID(num)=%s)\n same => n,Dial(PJSIP/${EXTEN}@%s,60)\n", o.Prefix, o.CallerID, o.Trunk)
+		} else {
+			fmt.Fprintf(&b, "exten => _%s,1,Dial(PJSIP/${EXTEN}@%s,60)\n", o.Prefix, o.Trunk)
+		}
+	}
+	return b.String()
+}
+
+func nonNil[T any](v []T) []T {
+	if v == nil {
+		return []T{}
+	}
+	return v
+}
