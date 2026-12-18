@@ -1,78 +1,74 @@
 <template>
   <div class="space-y-5">
-    <PageHeader
-      title="Bảng điều khiển tổng quan"
-      :subtitle="auth.email"
-    >
+    <PageHeader title="Bảng điều khiển tổng đài">
       <template #actions>
-        <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" @click="loadSummary">
-          Làm mới
-        </BaseButton>
-        <RouterLink to="/app/workspace">
-          <BaseButton size="sm" icon="fa-solid fa-headset">Mở Bàn làm việc</BaseButton>
-        </RouterLink>
+        <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" @click="loadSummary">Làm mới</BaseButton>
       </template>
     </PageHeader>
 
-    <!-- 4 Crisp Straight-Aligned KPI Tiles -->
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <MetricTile hero label="Tổng cuộc gọi (CDR)" :value="callTotal" icon="fa-solid fa-phone-volume" />
-      <MetricTile label="Máy nhánh" :value="extCount" icon="fa-solid fa-hashtag" />
-      <MetricTile label="Hàng đợi" :value="queueCount" icon="fa-solid fa-users-line" />
-      <MetricTile label="Cuộc gọi đang trực" :value="liveCalls" icon="fa-solid fa-tower-broadcast" />
+    <!-- Hàng trạng thái nhanh -->
+    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div v-for="t in statusTiles" :key="t.label" class="flex items-center gap-4 rounded-2xl border border-slate-200/85 bg-white p-5 shadow-[var(--kallo-shadow-card)]">
+        <span class="w-12 h-12 rounded-full bg-[#16A34A] text-white flex items-center justify-center shrink-0">
+          <i :class="t.icon"></i>
+        </span>
+        <div class="min-w-0">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-700">{{ t.label }}</div>
+          <div class="text-[13px] text-slate-500 truncate">{{ t.value }}</div>
+        </div>
+      </div>
     </div>
 
     <div class="grid gap-5 lg:grid-cols-12 items-start">
-      <!-- Setup Checklist -->
-      <BaseCard class="lg:col-span-8" title="Thiết lập tổng đài nhanh" :subtitle="setupSubtitle" icon="fa-solid fa-list-check">
-        <div class="grid gap-3.5 md:grid-cols-3">
-          <div
-            v-for="step in setupSteps"
-            :key="step.num"
-            class="rounded-xl p-4 border flex flex-col justify-between gap-4 transition"
-            :class="step.active ? 'bg-[#ECFDF5]/60 border-[#86EFAC]' : 'bg-white border-slate-200/80 hover:border-slate-300'"
-          >
-            <div class="space-y-1.5">
-              <div
-                class="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold font-mono"
-                :class="step.active ? 'bg-[#16A34A] text-white' : 'bg-slate-100 text-slate-600'"
-              >
-                <i v-if="step.done" class="fa-solid fa-check"></i>
-                <span v-else>{{ step.num }}</span>
-              </div>
-              <div class="text-[13px] font-semibold text-slate-900">{{ step.title }}</div>
-              <p class="text-xs text-slate-500 leading-relaxed">{{ step.desc }}</p>
-            </div>
-            <div>
-              <RouterLink :to="step.to">
-                <BaseButton :variant="step.active ? 'primary' : 'secondary'" size="sm">
-                  {{ step.cta }}
-                </BaseButton>
-              </RouterLink>
-            </div>
+      <!-- Lưu lượng cuộc gọi hôm nay theo giờ -->
+      <BaseCard class="lg:col-span-8" title="Lưu lượng cuộc gọi hôm nay" icon="fa-solid fa-chart-column">
+        <div class="flex flex-wrap gap-4 text-xs text-slate-500 mb-4">
+          <span v-for="d in directions" :key="d.key" class="inline-flex items-center gap-1.5">
+            <span class="w-3 h-3 rounded-sm" :class="d.color"></span>{{ d.label }}
+          </span>
+        </div>
+        <div class="h-44 flex items-end gap-1 border-b border-slate-200">
+          <div v-for="(h, i) in hourly" :key="i" class="flex-1 h-full flex flex-col justify-end" :title="`${i}:00 - ${h.total} cuộc`">
+            <div v-for="d in directions" :key="d.key" :class="d.color" :style="{ height: `${(h[d.key] / maxHour) * 100}%` }"></div>
+          </div>
+        </div>
+        <div class="flex justify-between text-[11px] font-mono text-slate-400 mt-1.5">
+          <span v-for="h in [0, 4, 8, 12, 16, 20, 24]" :key="h">{{ String(h).padStart(2, '0') }}:00</span>
+        </div>
+        <div class="grid grid-cols-3 divide-x divide-slate-100 mt-5 text-center">
+          <div v-for="d in directions" :key="d.key">
+            <div class="text-xl font-bold font-mono text-slate-900">{{ totals[d.key] }}</div>
+            <div class="text-xs text-slate-500">{{ d.label }}</div>
           </div>
         </div>
       </BaseCard>
 
-      <!-- Quick Access -->
-      <BaseCard class="lg:col-span-4" title="Truy cập nhanh" icon="fa-solid fa-bolt">
-        <div class="divide-y divide-slate-100 -my-1">
+      <!-- Dịch vụ hệ thống -->
+      <BaseCard class="lg:col-span-4" title="Dịch vụ hệ thống" icon="fa-solid fa-server">
+        <ul class="space-y-4">
+          <li v-for="s in services" :key="s.label" class="flex items-center gap-3">
+            <span class="w-9 h-9 rounded-full border border-slate-200 text-slate-600 flex items-center justify-center shrink-0 text-xs">
+              <i :class="s.icon"></i>
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="text-[13px] font-semibold text-slate-800">{{ s.label }}</div>
+            </div>
+            <BaseBadge :tone="s.ok ? 'success' : 'neutral'">{{ s.ok ? 'Hoạt động' : 'Ngắt kết nối' }}</BaseBadge>
+          </li>
+        </ul>
+      </BaseCard>
+
+      <!-- Truy cập nhanh -->
+      <BaseCard class="lg:col-span-12" title="Truy cập nhanh" icon="fa-solid fa-bolt">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <RouterLink
             v-for="q in quickLinks"
             :key="q.to"
             :to="q.to"
-            class="group py-2.5 flex items-center justify-between gap-3 hover:text-[#16A34A] transition"
+            class="group flex items-center gap-3 rounded-xl border border-slate-200/80 p-3 hover:border-[#16A34A] transition"
           >
-            <div class="flex items-center gap-3 min-w-0">
-              <span class="w-8 h-8 rounded-lg bg-[#ECFDF5] text-[#16A34A] flex items-center justify-center shrink-0 text-xs">
-                <i :class="q.icon"></i>
-              </span>
-              <div class="min-w-0">
-                <div class="text-[13px] font-semibold text-slate-800 group-hover:text-[#16A34A] transition">{{ q.title }}</div>
-                <div class="text-[11px] text-slate-500 truncate">{{ q.desc }}</div>
-              </div>
-            </div>
-            <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-[#16A34A]"></i>
+            <span class="w-8 h-8 rounded-lg bg-[#ECFDF5] text-[#16A34A] flex items-center justify-center shrink-0 text-xs"><i :class="q.icon"></i></span>
+            <span class="text-[13px] font-semibold text-slate-800 group-hover:text-[#16A34A] truncate">{{ q.title }}</span>
           </RouterLink>
         </div>
       </BaseCard>
@@ -83,74 +79,92 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
-import { useAuthStore } from '../stores/auth';
 import { useRealtimeStore } from '../stores/realtime';
+import { useSoftphoneStore } from '../stores/softphone';
 import { api, apiFetch } from '../api/client';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
-import MetricTile from '../components/ui/MetricTile.vue';
+import BaseBadge from '../components/ui/BaseBadge.vue';
 
-const auth = useAuthStore();
+type Dir = 'inbound' | 'outbound' | 'internal';
+interface CallLog {
+  direction: string;
+  ended_at: string;
+}
+
 const rt = useRealtimeStore();
+const sp = useSoftphoneStore();
 const extCount = ref(0);
 const queueCount = ref(0);
 const callTotal = ref(0);
+const apiOk = ref(false);
+const todayCalls = ref<CallLog[]>([]);
+
 const liveCalls = computed(() => Object.keys(rt.activeCalls).length);
+const onlineAgents = computed(() => Object.values(rt.agents).filter((a) => a.status !== 'offline').length);
 
-const setupSubtitle = computed(() => {
-  if (extCount.value === 0 && queueCount.value === 0) {
-    return 'Hoàn thành 3 bước bên dưới để bắt đầu nhận cuộc gọi';
-  }
-  return `Đã có ${extCount.value} máy nhánh và ${queueCount.value} hàng đợi trong hệ thống`;
-});
-
-const setupSteps = computed(() => [
-  {
-    num: 1,
-    title: 'Tạo máy nhánh',
-    desc: 'Cấp phát tài khoản PJSIP cho nhân viên trực.',
-    cta: 'Mở máy nhánh',
-    to: '/app/settings?tab=extensions',
-    done: extCount.value > 0,
-    active: extCount.value === 0,
-  },
-  {
-    num: 2,
-    title: 'Tạo hàng đợi',
-    desc: 'Gom nhân viên vào nhóm phân phối cuộc gọi.',
-    cta: 'Mở hàng đợi',
-    to: '/app/settings?tab=queues',
-    done: queueCount.value > 0,
-    active: extCount.value > 0 && queueCount.value === 0,
-  },
-  {
-    num: 3,
-    title: 'Cấu hình IVR',
-    desc: 'Thiết lập lời chào và phím bấm rẽ nhánh.',
-    cta: 'Mở IVR',
-    to: '/app/settings?tab=ivr',
-    done: false,
-    active: extCount.value > 0 && queueCount.value > 0,
-  },
+const statusTiles = computed(() => [
+  { label: 'Máy nhánh', value: `${onlineAgents.value} trực tuyến / ${extCount.value} đã tạo`, icon: 'fa-solid fa-phone' },
+  { label: 'Hàng đợi', value: `${queueCount.value} hàng đợi đang cấu hình`, icon: 'fa-solid fa-users-line' },
+  { label: 'Cuộc gọi hôm nay', value: `${todayCalls.value.length} cuộc / ${callTotal.value} tổng CDR`, icon: 'fa-solid fa-phone-volume' },
+  { label: 'Đang diễn ra', value: `${liveCalls.value} cuộc gọi`, icon: 'fa-solid fa-headset' },
 ]);
 
+const directions: { key: Dir; label: string; color: string }[] = [
+  { key: 'outbound', label: 'Gọi ra', color: 'bg-[#16A34A]' },
+  { key: 'inbound', label: 'Gọi vào', color: 'bg-sky-500' },
+  { key: 'internal', label: 'Nội bộ', color: 'bg-slate-400' },
+];
+
+function dirOf(c: CallLog): Dir {
+  if (c.direction === 'outbound' || c.direction === 'inbound') return c.direction;
+  return 'internal';
+}
+
+const hourly = computed(() => {
+  const rows = Array.from({ length: 24 }, () => ({ inbound: 0, outbound: 0, internal: 0, total: 0 }));
+  for (const c of todayCalls.value) {
+    const r = rows[new Date(c.ended_at).getHours()];
+    r[dirOf(c)]++;
+    r.total++;
+  }
+  return rows;
+});
+const maxHour = computed(() => Math.max(1, ...hourly.value.map((h) => h.total)));
+const totals = computed(() => {
+  const t = { inbound: 0, outbound: 0, internal: 0 };
+  for (const c of todayCalls.value) t[dirOf(c)]++;
+  return t;
+});
+
+const services = computed(() => [
+  { label: 'API Backend', icon: 'fa-solid fa-code', ok: apiOk.value },
+  { label: 'Realtime Gateway', icon: 'fa-solid fa-tower-broadcast', ok: rt.connected },
+  { label: 'Softphone WebRTC', icon: 'fa-solid fa-phone', ok: sp.isOnline },
+]);
+
+
 const quickLinks = [
-  { to: '/app/workspace', title: 'Khách hàng & Softphone', desc: 'Screen Pop, ghi chú & nghe gọi', icon: 'fa-solid fa-headset' },
-  { to: '/app/calls', title: 'Lịch sử & Ghi âm AI', desc: 'Nghe lại & xem phân tích AI', icon: 'fa-solid fa-microphone-lines' },
-  { to: '/app/analytics?tab=stats', title: 'Báo cáo & SLA', desc: 'Hiệu suất ngày, SLA & giờ cao điểm', icon: 'fa-solid fa-chart-column' },
-  { to: '/app/campaigns', title: 'Chiến dịch gọi ra', desc: 'Preview Dialer & Auto Call', icon: 'fa-solid fa-bullhorn' },
+  { to: '/app/settings?tab=extensions', title: 'Máy nhánh', icon: 'fa-solid fa-phone-volume' },
+  { to: '/app/settings?tab=queues', title: 'Hàng đợi', icon: 'fa-solid fa-users-line' },
+  { to: '/app/calls', title: 'Lịch sử & Ghi âm', icon: 'fa-solid fa-microphone-lines' },
+  { to: '/app/analytics?tab=live', title: 'Giám sát trực tiếp', icon: 'fa-solid fa-tower-broadcast' },
 ];
 
 async function loadSummary() {
-  const [exts, queues, calls] = await Promise.all([
+  const [exts, queues, calls, health] = await Promise.all([
     api.listExtensions<unknown[]>().catch(() => []),
     api.listQueues<unknown[]>().catch(() => []),
-    apiFetch<{ total: number }>('/calls?page=1&page_size=1').catch(() => ({ total: 0 })),
+    apiFetch<{ items: CallLog[]; total: number }>('/calls?page=1&page_size=500').catch(() => ({ items: [], total: 0 })),
+    apiFetch<{ status: string }>('/health').catch(() => ({ status: 'down' })),
   ]);
   extCount.value = exts?.length || 0;
   queueCount.value = queues?.length || 0;
   callTotal.value = calls?.total || 0;
+  apiOk.value = health.status === 'ok';
+  const today = new Date().toDateString();
+  todayCalls.value = (calls?.items || []).filter((c) => new Date(c.ended_at).toDateString() === today);
 }
 
 onMounted(() => {
