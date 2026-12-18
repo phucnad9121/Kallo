@@ -8,7 +8,6 @@ import WorkspaceView from '../views/WorkspaceView.vue';
 import CallsView from '../views/CallsView.vue';
 import CallDetailView from '../views/CallDetailView.vue';
 import AnalyticsView from '../views/AnalyticsView.vue';
-import CampaignsView from '../views/CampaignsView.vue';
 import SettingsView from '../views/SettingsView.vue';
 
 const router = createRouter({
@@ -25,7 +24,6 @@ const router = createRouter({
         { path: 'calls', name: 'calls', component: CallsView },
         { path: 'calls/:id', name: 'call-detail', component: CallDetailView },
         { path: 'analytics', name: 'analytics', component: AnalyticsView },
-        { path: 'campaigns', name: 'campaigns', component: CampaignsView },
         { path: 'settings', name: 'settings', component: SettingsView },
         // Giữ đường dẫn rút gọn chuyển hướng sạch về trang hợp nhất
         { path: 'realtime', redirect: { name: 'analytics', query: { tab: 'live' } } },
