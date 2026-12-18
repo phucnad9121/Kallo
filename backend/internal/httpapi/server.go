@@ -37,6 +37,7 @@ type Server struct {
 	bhStore     *businessHoursStore
 	cbStore     *callbackStore
 	blStore     *blacklistStore
+	telecom     *telecomStore
 	blSyncer    BlacklistSyncer
 	spyCtrl     SpyController
 	voiceTokens *voiceTokenStore
@@ -57,6 +58,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		bhStore:    newBusinessHoursStore(),
 		cbStore:    newCallbackStore(),
 		blStore:    newBlacklistStore(),
+		telecom:    newTelecomStore(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -77,6 +79,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerChanSpyRoutes()
 	s.registerVoiceTokenRoutes()
 	s.registerAgentRoutes()
+	s.registerTelecomRoutes()
 	return s
 }
 

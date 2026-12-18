@@ -384,9 +384,9 @@ const iconModules: NavModule[] = [
       {
         title: 'Định tuyến cuộc gọi',
         items: [
-          st('trunks', 'SIP Trunks', 'fa-solid fa-tower-cell', true),
-          st('dids', 'Đầu số Hotline', 'fa-solid fa-hashtag', true),
-          st('routing', 'Định tuyến Vào / Ra', 'fa-solid fa-route', true),
+          st('trunks', 'SIP Trunks', 'fa-solid fa-tower-cell'),
+          st('dids', 'Đầu số Hotline', 'fa-solid fa-hashtag'),
+          st('routing', 'Định tuyến Vào / Ra', 'fa-solid fa-route'),
         ],
       },
       {
