@@ -8,10 +8,11 @@ import {
   UserAgentState,
   type UserAgentOptions,
   type Session,
-  type SessionDescriptionHandlerOptions,
 } from 'sip.js';
-import type { SessionDescriptionHandler } from 'sip.js/lib/platform/web';
+import { defaultSessionDescriptionHandlerFactory } from 'sip.js/lib/platform/web';
+import type { SessionDescriptionHandler, SessionDescriptionHandlerOptions } from 'sip.js/lib/platform/web';
 import { TypedEventEmitter } from './events';
+import { VoiceMedia, MediaCancelled } from './media';
 import type {
   CallInfo,
   IceServerConfig,
@@ -20,6 +21,8 @@ import type {
   VoiceSDKListener,
   VoiceToken,
   VoiceConnectionState,
+  VoiceMediaStatus,
+  VoiceMediaStats,
 } from './types';
 
 /** Thông tin đăng ký SIP đã xác định (từ mật khẩu cố định hoặc từ voice-token). */
@@ -42,11 +45,12 @@ export class VoiceSDK {
   protected tokenIceServers: IceServerConfig[] | undefined;
   protected tokenTimer: ReturnType<typeof setTimeout> | null = null;
   protected emitter = new TypedEventEmitter();
+  protected media = new VoiceMedia(this.emitter);
   protected ua: UserAgent | null = null;
   protected registerer: Registerer | null = null;
   protected session: Session | null = null;
   protected callInfo: CallInfo | null = null;
-  protected remoteAudio: HTMLAudioElement | null = null;
+  protected answerPromise: Promise<void> | null = null;
   protected destroyed = false;
   protected reconnectAttempt = 0;
   protected reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -209,6 +213,14 @@ export class VoiceSDK {
       sessionDescriptionHandlerFactoryOptions: {
         peerConnectionConfiguration: this.getPeerConfig(),
       },
+      sessionDescriptionHandlerFactory: (session, options) => {
+        // Dùng lại micro đã kiểm tra trước INVITE/answer, không mở thêm một stream thứ hai.
+        const factory = defaultSessionDescriptionHandlerFactory((constraints) => this.media.acquire(constraints, session.id));
+        const handler = factory(session, options);
+        const pc = (handler as SessionDescriptionHandler).peerConnection;
+        if (pc) this.media.bind(pc, session.id, this.callInfo?.direction === 'outbound' && this.callInfo.remoteNumber === '600');
+        return handler;
+      },
       delegate: {
         onInvite: (invitation: Invitation) => {
           if (!this.isCurrent(lifecycle) || this.ua !== ua) {
@@ -347,13 +359,7 @@ export class VoiceSDK {
       throw new Error('Máy nhánh chưa sẵn sàng, hãy chờ đăng ký thành công');
     }
     if (this.session) throw new Error('Đang có cuộc gọi hoạt động');
-    const domain = this.sip.domain || new URL(this.sip.server).hostname;
-    const target = UserAgent.makeURI(`sip:${targetNumber}@${domain}`);
-    if (!target) throw new Error(`Số đích không hợp lệ: ${targetNumber}`);
-
-    const inviter = new Inviter(this.ua, target, {
-      sessionDescriptionHandlerOptions: this.getSDHOptions(targetNumber),
-    });
+    const inviter = this.createInviter(targetNumber);
     this.session = inviter;
     this.callInfo = {
       id: inviter.id,
@@ -363,8 +369,11 @@ export class VoiceSDK {
       muted: false,
       held: false,
     };
+    this.media.begin(inviter.id);
     this.bindSession(inviter);
     try {
+      await this.media.acquire(this.getSDHOptions(targetNumber).constraints ?? { audio: true }, inviter.id);
+      if (this.session !== inviter) throw new MediaCancelled();
       await inviter.invite();
     } catch (err) {
       // Ví dụ người dùng từ chối micro: trả UI về rảnh để gọi lại được.
@@ -373,17 +382,38 @@ export class VoiceSDK {
         this.cleanupSession();
         this.emitter.emit('callEnded', ended);
       }
+      await inviter.dispose().catch(() => undefined);
       throw err;
     }
   }
 
-  async answer(): Promise<void> {
+  protected createInviter(targetNumber: string): Inviter {
+    const domain = this.sip!.domain || new URL(this.sip!.server).hostname;
+    const target = UserAgent.makeURI(`sip:${targetNumber}@${domain}`);
+    if (!target) throw new Error(`Số đích không hợp lệ: ${targetNumber}`);
+    return new Inviter(this.ua!, target, { sessionDescriptionHandlerOptions: this.getSDHOptions(targetNumber) });
+  }
+
+  answer(): Promise<void> {
+    if (this.answerPromise) return this.answerPromise;
     if (!(this.session instanceof Invitation)) {
-      throw new Error('Không có cuộc gọi đến để trả lời');
+      return Promise.reject(new Error('Không có cuộc gọi đến để trả lời'));
     }
-    await this.session.accept({
-      sessionDescriptionHandlerOptions: this.getSDHOptions(),
+    const invitation = this.session;
+    const pending = (async () => {
+      await this.media.acquire(this.getSDHOptions().constraints ?? { audio: true }, invitation.id);
+      if (this.session !== invitation) throw new MediaCancelled();
+      try {
+        await invitation.accept({ sessionDescriptionHandlerOptions: this.getSDHOptions() });
+      } catch (error) {
+        this.media.releaseMicrophone();
+        throw error;
+      }
+    })().finally(() => {
+      if (this.answerPromise === pending) this.answerPromise = null;
     });
+    this.answerPromise = pending;
+    return pending;
   }
 
   async hangup(): Promise<void> {
@@ -391,6 +421,14 @@ export class VoiceSDK {
     if (!s) return;
     switch (s.state) {
       case SessionState.Initial:
+        if (s instanceof Inviter) {
+          // Hủy cả khi người dùng còn đang nhìn hộp xin quyền micro, chưa gửi INVITE.
+          this.endLocalSession();
+          await s.dispose();
+          break;
+        }
+        if (s instanceof Invitation) await s.reject();
+        break;
       case SessionState.Establishing:
         if (s instanceof Inviter) {
           await s.cancel();
@@ -492,6 +530,7 @@ export class VoiceSDK {
       muted: false,
       held: false,
     };
+    this.media.begin(invitation.id);
     this.bindSession(invitation);
     // Gửi 180 Ringing về Asterisk để bên gọi biết máy đang đổ chuông ngay lập tức
     void invitation.progress().catch(() => undefined);
@@ -517,35 +556,34 @@ export class VoiceSDK {
   protected attachRemoteAudio(session: Session): void {
     const sdh = session.sessionDescriptionHandler as SessionDescriptionHandler | undefined;
     const pc = sdh?.peerConnection;
-    if (!pc || typeof document === 'undefined') return;
-
-    const remoteStream = new MediaStream();
-    for (const receiver of pc.getReceivers()) {
-      if (receiver.track?.kind !== 'audio') continue;
-      // Giữ jitter buffer tự thích nghi; ép đệm thấp có thể làm audio thiếu gói và giật.
-      remoteStream.addTrack(receiver.track);
-    }
-    if (!this.remoteAudio) {
-      this.remoteAudio = document.createElement('audio');
-      this.remoteAudio.autoplay = true;
-      this.remoteAudio.style.display = 'none';
-      document.body.appendChild(this.remoteAudio);
-    }
-    // Hạn chế vòng loa -> micro -> Echo -> loa của số chẩn đoán.
-    // Gán mỗi cuộc gọi để cuộc gọi bình thường sau đó có lại âm lượng đầy đủ.
-    this.remoteAudio.volume = this.callInfo?.direction === 'outbound' &&
-      this.callInfo.remoteNumber === '600' ? 0.35 : 1;
-    this.remoteAudio.srcObject = remoteStream;
-    void this.remoteAudio.play().catch(() => undefined);
+    if (!pc) return;
+    this.media.bind(pc, session.id, this.callInfo?.direction === 'outbound' && this.callInfo.remoteNumber === '600');
   }
 
   protected cleanupSession(): void {
+    this.media.stop();
+    this.answerPromise = null;
     this.session = null;
     this.callInfo = null;
-    if (this.remoteAudio) {
-      this.remoteAudio.srcObject = null;
-    }
   }
+
+  checkMicrophone(): Promise<void> {
+    if (this.session) return Promise.reject(new Error('Hãy dùng Thử lại micro trong cuộc gọi đang diễn ra'));
+    return this.media.checkMicrophone(this.getSDHOptions().constraints ?? { audio: true });
+  }
+
+  async retryMicrophone(): Promise<void> {
+    const session = this.session;
+    if (!session || session.state !== SessionState.Established) throw new Error('Chưa có cuộc gọi đang kết nối');
+    const sdh = session.sessionDescriptionHandler as SessionDescriptionHandler;
+    await this.media.replaceMicrophone(this.getSDHOptions().constraints ?? { audio: true },
+      !(this.callInfo?.muted || this.callInfo?.held), sdh.localMediaStream);
+    if (this.session === session) this.setLocalTracksEnabled(!(this.callInfo?.muted || this.callInfo?.held));
+  }
+
+  resumeAudio(): Promise<void> { return this.media.resumeAudio(); }
+  getMediaStatus(): VoiceMediaStatus { return this.media.getStatus(); }
+  getMediaStats(): Promise<VoiceMediaStats | null> { return this.media.getStats(); }
 
   protected attachTransportLifecycle(): void {
     const ua = this.ua;
@@ -696,7 +734,7 @@ export class VoiceSDK {
   }
 
   protected endLocalSession(): void {
-    if (!this.callInfo) return;
+    if (!this.callInfo) { this.media.stop(); return; }
     const ended: CallInfo = { ...this.callInfo, state: 'ended' };
     this.cleanupSession();
     this.emitter.emit('callEnded', ended);
@@ -735,11 +773,6 @@ export class VoiceSDK {
   async destroy(): Promise<void> {
     this.destroyed = true;
     await this.unregister();
-    if (this.remoteAudio) {
-      this.remoteAudio.srcObject = null;
-      this.remoteAudio.remove();
-      this.remoteAudio = null;
-    }
     this.emitter.clear();
   }
 }

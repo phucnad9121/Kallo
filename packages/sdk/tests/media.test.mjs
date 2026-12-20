@@ -1,0 +1,392 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const bundle = fs.readFileSync(new URL('../dist/voice-sdk.iife.js', import.meta.url), 'utf8');
+const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const error = (name) => Object.assign(new Error(name), { name });
+const deferred = () => { let resolve; const promise = new Promise((done) => { resolve = done; }); return { promise, resolve }; };
+
+class Track extends EventTarget {
+  kind = 'audio'; readyState = 'live'; enabled = true; stops = 0;
+  stop() { this.readyState = 'ended'; this.stops++; }
+  unplug() { this.readyState = 'ended'; this.dispatchEvent(new Event('ended')); }
+}
+class Stream extends EventTarget {
+  constructor(tracks = []) { super(); this.items = [...tracks]; }
+  getTracks() { return [...this.items]; }
+  getAudioTracks() { return this.items.filter((track) => track.kind === 'audio'); }
+  getVideoTracks() { return this.items.filter((track) => track.kind === 'video'); }
+  addTrack(track) { if (!this.items.includes(track)) this.items.push(track); }
+  removeTrack(track) { this.items = this.items.filter((item) => item !== track); }
+}
+class Peer extends EventTarget {
+  connectionState = 'new'; iceConnectionState = 'new'; receivers = []; senders = []; report = new Map();
+  getReceivers() { return this.receivers; }
+  getSenders() { return this.senders; }
+  getStats() { return Promise.resolve(this.report); }
+  addTrack(track) {
+    const sender = { track, async replaceTrack(next) { this.track = next; } };
+    this.senders.push(sender); return sender;
+  }
+}
+function harness(mediaDevices = { getUserMedia: async () => new Stream([new Track()]) }) {
+  const timers = new Map(), elements = [], events = [];
+  let id = 0;
+  const context = {
+    console, URL, Date, HTMLElement: class {}, MediaStream: Stream, RTCPeerConnection: Peer,
+    MediaStreamTrackEvent: class extends Event { constructor(name, options) { super(name); this.track = options.track; } },
+    navigator: { mediaDevices },
+    setTimeout(fn, ms) { timers.set(++id, { fn, ms }); return id; },
+    clearTimeout(key) { timers.delete(key); },
+    document: {
+      createElement() {
+        const audio = { style: {}, srcObject: null, plays: 0, paused: 0, removed: 0,
+          async play() { this.plays++; }, pause() { this.paused++; }, remove() { this.removed++; } };
+        elements.push(audio); return audio;
+      },
+      body: { appendChild() {} },
+    },
+  };
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(bundle, context);
+  elements.length = 0; // Vue tạo phần tử template khi nạp runtime; chỉ đếm audio của cuộc gọi.
+  const sdk = new context.KalloVoiceSDK.VoiceSDK({ server: 'ws://localhost/ws', extension: '101', password: 'test' });
+  for (const name of ['mediaState', 'mediaStats', 'error', 'callStarted', 'callEnded']) sdk.on(name, (value) => events.push({ name, ...value }));
+  return { sdk, media: sdk.media, context, timers, elements, events };
+}
+
+for (const [name, code, state] of [
+  ['NotAllowedError', 'MIC_PERMISSION_DENIED', 'denied'],
+  ['NotFoundError', 'MIC_NOT_FOUND', 'missing'],
+  ['NotReadableError', 'MIC_DEVICE_UNAVAILABLE', 'unavailable'],
+  ['AbortError', 'MIC_DEVICE_UNAVAILABLE', 'unavailable'],
+]) {
+  test(`phân biệt lỗi micro ${name}, không đổi trạng thái SIP`, async () => {
+    const h = harness({ getUserMedia: async () => { throw error(name); } });
+    h.sdk.connectionState = 'registered';
+    await assert.rejects(h.sdk.checkMicrophone());
+    assert.equal(h.sdk.getMediaStatus().microphone, state);
+    assert.equal(h.events.filter((event) => event.name === 'error').at(-1).code, code);
+    assert.equal(h.sdk.getConnectionState(), 'registered');
+  });
+}
+
+test('quyền denied không mở micro; Permissions API không hỗ trợ vẫn dùng getUserMedia', async () => {
+  let opened = 0;
+  const h = harness({ getUserMedia: async () => { opened++; return new Stream([new Track()]); } });
+  h.context.navigator.permissions = { query: async () => ({ state: 'denied' }) };
+  await assert.rejects(h.sdk.checkMicrophone());
+  assert.equal(opened, 0);
+  h.context.navigator.permissions.query = async () => { throw new Error('unsupported'); };
+  await h.sdk.checkMicrophone();
+  assert.equal(opened, 1);
+});
+
+test('không có mediaDevices báo hướng dẫn HTTPS/localhost', async () => {
+  const h = harness();
+  h.context.navigator.mediaDevices = undefined;
+  await assert.rejects(h.sdk.checkMicrophone(), /HTTPS/);
+  assert.equal(h.sdk.getMediaStatus().microphone, 'unsupported');
+});
+
+test('kiểm tra micro thành công dừng thu ngay; từ chối rồi thử lại được', async () => {
+  const track = new Track();
+  let denied = true;
+  const h = harness({ getUserMedia: async () => { if (denied) throw error('NotAllowedError'); return new Stream([track]); } });
+  await assert.rejects(h.sdk.checkMicrophone());
+  denied = false;
+  await h.sdk.checkMicrophone();
+  assert.equal(track.readyState, 'ended');
+  assert.equal(h.sdk.getMediaStatus().microphone, 'ready');
+});
+
+test('preflight và SIP dùng chung một stream; kết thúc giải phóng micro', async () => {
+  let captures = 0;
+  const track = new Track();
+  const h = harness({ getUserMedia: async () => { captures++; return new Stream([track]); } });
+  h.media.begin('call-1');
+  const first = h.media.acquire({ audio: true }, 'call-1');
+  assert.equal(h.media.acquire({ audio: true }, 'call-1'), first);
+  const stream = await first;
+  assert.equal(await h.media.acquire({ audio: true }, 'call-1'), stream);
+  assert.equal(captures, 1);
+  h.sdk.cleanupSession();
+  assert.equal(track.readyState, 'ended');
+  assert.equal(h.sdk.getMediaStatus().callId, null);
+  assert.equal(h.timers.size, 0);
+});
+
+test('cúp khi đang xin quyền: stream về muộn được dừng, không ảnh hưởng cuộc gọi sau', async () => {
+  const response = deferred(), track = new Track();
+  const h = harness({ getUserMedia: () => response.promise });
+  h.media.begin('old');
+  const pending = h.media.acquire({ audio: true }, 'old');
+  const rejected = assert.rejects(pending, /đã được hủy/);
+  await flush();
+  h.media.stop();
+  h.media.begin('new');
+  response.resolve(new Stream([track]));
+  await rejected;
+  assert.equal(track.readyState, 'ended');
+  assert.equal(h.sdk.getMediaStatus().callId, 'new');
+  assert.equal(h.sdk.getMediaStatus().microphone, 'idle');
+  h.media.stop();
+});
+
+test('track audio đến muộn hoặc bị thay: cập nhật cùng audio element, loại video', async () => {
+  const h = harness(), pc = new Peer(), first = new Track(), second = new Track();
+  const video = new Track(); video.kind = 'video';
+  h.media.begin('call-1');
+  h.media.bind(pc, 'call-1', false);
+  assert.equal(h.elements.length, 0);
+  pc.receivers = [{ track: first }, { track: video }];
+  pc.dispatchEvent(new Event('track'));
+  await flush();
+  const audio = h.elements[0];
+  assert.deepEqual(audio.srcObject.getTracks(), [first]);
+  pc.receivers = [{ track: second }];
+  pc.dispatchEvent(new Event('track'));
+  await flush();
+  assert.equal(h.elements.length, 1);
+  assert.deepEqual(audio.srcObject.getTracks(), [second]);
+  h.media.stop();
+  await flush();
+  assert.equal(audio.srcObject, null);
+  assert.equal(audio.removed, 1);
+  assert.equal(h.timers.size, 0);
+});
+
+test('autoplay bị chặn báo lỗi riêng và thao tác Bật âm thanh phục hồi được', async () => {
+  const h = harness(), pc = new Peer();
+  h.sdk.connectionState = 'registered';
+  const originalCreate = h.context.document.createElement;
+  h.context.document.createElement = () => {
+    const audio = originalCreate();
+    audio.play = async () => { throw error('NotAllowedError'); };
+    return audio;
+  };
+  pc.receivers = [{ track: new Track() }];
+  h.media.begin('call-1');
+  h.media.bind(pc, 'call-1', false);
+  await flush();
+  assert.equal(h.sdk.getMediaStatus().playback, 'blocked');
+  assert.ok(h.events.some((event) => event.code === 'AUDIO_PLAYBACK_BLOCKED'));
+  assert.equal(h.sdk.getConnectionState(), 'registered');
+  h.elements[0].play = async () => {};
+  await h.sdk.resumeAudio();
+  assert.equal(h.sdk.getMediaStatus().playback, 'playing');
+  h.media.stop();
+});
+
+test('lỗi phát âm thanh không phải autoplay có mã riêng', async () => {
+  const h = harness(), pc = new Peer();
+  pc.receivers = [{ track: new Track() }];
+  h.media.begin('call-1');
+  h.media.bind(pc, 'call-1', false);
+  await flush();
+  h.elements[0].play = async () => { throw error('NotSupportedError'); };
+  await assert.rejects(h.sdk.resumeAudio());
+  assert.equal(h.sdk.getMediaStatus().playback, 'error');
+  assert.equal(h.events.filter((event) => event.name === 'error').at(-1).code, 'AUDIO_PLAYBACK_FAILED');
+  h.media.stop();
+});
+
+test('media ICE failed không làm đăng ký SIP thành lỗi', async () => {
+  const h = harness(), pc = new Peer();
+  h.sdk.connectionState = 'registered';
+  h.media.begin('call-1'); h.media.bind(pc, 'call-1', false);
+  pc.connectionState = 'connected'; pc.dispatchEvent(new Event('connectionstatechange'));
+  assert.equal(h.sdk.getMediaStatus().connection, 'connected');
+  pc.iceConnectionState = 'failed'; pc.dispatchEvent(new Event('iceconnectionstatechange'));
+  assert.equal(h.sdk.getMediaStatus().connection, 'failed');
+  assert.equal(h.sdk.getConnectionState(), 'registered');
+  h.media.stop();
+});
+
+test('chẩn đoán chỉ lấy audio, chuyển giây sang ms và lấy RTT từ cặp ICE được chọn', async () => {
+  const h = harness(), pc = new Peer();
+  const rows = [
+    { id: 'out', type: 'outbound-rtp', kind: 'audio', packetsSent: 100, codecId: 'opus' },
+    { id: 'in', type: 'inbound-rtp', kind: 'audio', packetsReceived: 80, packetsLost: 20, jitter: 0.003, codecId: 'pcmu' },
+    { id: 'video', type: 'inbound-rtp', kind: 'video', packetsReceived: 999, packetsLost: 999, jitter: 99 },
+    { id: 'opus', type: 'codec', mimeType: 'audio/opus', clockRate: 48000 },
+    { id: 'pcmu', type: 'codec', mimeType: 'audio/PCMU', clockRate: 8000 },
+    { id: 'transport', type: 'transport', selectedCandidatePairId: 'selected' },
+    { id: 'wrong', type: 'candidate-pair', state: 'succeeded', nominated: true, currentRoundTripTime: 9 },
+    { id: 'selected', type: 'candidate-pair', state: 'succeeded', currentRoundTripTime: 0.04, localCandidateId: 'relay' },
+    { id: 'relay', type: 'local-candidate', candidateType: 'relay', address: 'private-test-address' },
+  ];
+  pc.report = new Map(rows.map((row) => [row.id, row]));
+  h.media.begin('call-1'); h.media.bind(pc, 'call-1', false);
+  const stats = await h.sdk.getMediaStats();
+  assert.equal(stats.packetsSent, 100); assert.equal(stats.packetsReceived, 80);
+  assert.equal(stats.packetsLost, 20); assert.equal(stats.packetLossPercent, 20);
+  assert.equal(stats.jitterMs, 3); assert.equal(stats.roundTripTimeMs, 40);
+  assert.match(stats.sendCodec, /opus.*48000/); assert.match(stats.receiveCodec, /PCMU.*8000/);
+  assert.equal(stats.candidateType, 'relay');
+  assert.equal(JSON.stringify(stats).includes('private-test-address'), false);
+  h.media.stop();
+});
+
+test('số liệu thiếu là null; số 0 và khoảng lặng không bị kết luận mất tiếng', async () => {
+  const h = harness(), pc = new Peer();
+  h.media.begin('call-1'); h.media.bind(pc, 'call-1', false);
+  const missing = await h.sdk.getMediaStats();
+  assert.equal(missing.packetsReceived, null); assert.equal(missing.jitterMs, null);
+  pc.report = new Map([['in', { id: 'in', type: 'inbound-rtp', kind: 'audio', packetsReceived: 0, packetsLost: -1, audioLevel: 0 }]]);
+  const silence = await h.sdk.getMediaStats();
+  assert.equal(silence.packetsReceived, 0); assert.equal(silence.packetsLost, 0);
+  assert.equal(silence.packetLossPercent, null);
+  assert.equal(h.events.filter((event) => event.name === 'error').length, 0);
+  h.media.stop();
+});
+
+test('cúp khi getStats còn chờ: không phát số liệu hay lên lịch poll sau khi cúp', async () => {
+  const h = harness(), pc = new Peer(), report = deferred();
+  pc.getStats = () => report.promise;
+  h.media.begin('call-1'); h.media.bind(pc, 'call-1', false);
+  const pending = h.sdk.getMediaStats();
+  assert.equal(h.sdk.getMediaStats(), pending);
+  h.media.stop();
+  report.resolve(new Map());
+  assert.equal(await pending, null);
+  await flush();
+  assert.equal(h.events.filter((event) => event.name === 'mediaStats').length, 0);
+  assert.equal(h.timers.size, 0);
+});
+
+test('rút micro báo ended; thay micro giữ mute và đồng bộ stream của SIP.js', async () => {
+  const oldTrack = new Track(), newTrack = new Track();
+  let stream = new Stream([oldTrack]);
+  const h = harness({ getUserMedia: async () => stream }), pc = new Peer();
+  h.media.begin('call-1'); await h.media.acquire({ audio: true }, 'call-1');
+  const sender = { track: oldTrack, async replaceTrack(track) { this.track = track; } };
+  pc.senders = [sender]; h.media.bind(pc, 'call-1', false);
+  oldTrack.unplug();
+  assert.equal(h.sdk.getMediaStatus().microphone, 'ended');
+  stream = new Stream([newTrack]);
+  const sipStream = new Stream([oldTrack]);
+  await h.media.replaceMicrophone({ audio: true }, false, sipStream);
+  assert.equal(sender.track, newTrack); assert.equal(newTrack.enabled, false);
+  assert.deepEqual(sipStream.getTracks(), [newTrack]);
+  assert.equal(h.sdk.getMediaStatus().microphone, 'ready');
+  h.media.stop(); assert.equal(newTrack.readyState, 'ended');
+});
+
+test('thay micro thất bại giải phóng stream mới, không bỏ stream cũ đang dùng', async () => {
+  const oldTrack = new Track(), newTrack = new Track();
+  let stream = new Stream([oldTrack]);
+  const h = harness({ getUserMedia: async () => stream }), pc = new Peer();
+  h.media.begin('call-1'); await h.media.acquire({ audio: true }, 'call-1');
+  pc.senders = [{ track: oldTrack, replaceTrack: async () => { throw new Error('replace failed'); } }];
+  h.media.bind(pc, 'call-1', false); stream = new Stream([newTrack]);
+  await assert.rejects(h.media.replaceMicrophone({ audio: true }, true));
+  assert.equal(newTrack.readyState, 'ended'); assert.equal(oldTrack.readyState, 'live');
+  h.media.stop(); assert.equal(oldTrack.readyState, 'ended');
+});
+
+function fakeOutgoing(h) {
+  const listeners = [];
+  const pc = new Peer();
+  const session = { id: 'outgoing', state: 'Initial', invited: 0, disposed: 0,
+    stateChange: { addListener(fn) { listeners.push(fn); } },
+    sessionDescriptionHandler: { peerConnection: pc },
+    async invite() {
+      this.invited++;
+      const track = h.media.local.getAudioTracks()[0];
+      pc.senders = [{ track }]; this.state = 'Established';
+      for (const fn of listeners) fn(this.state);
+    },
+    async bye() { this.state = 'Terminated'; for (const fn of listeners) fn(this.state); },
+    async dispose() { this.disposed++; },
+  };
+  h.sdk.ua = { isConnected: () => true, stop: async () => {} };
+  h.sdk.connectionState = 'registered';
+  h.sdk.createInviter = () => session;
+  return { session, pc };
+}
+
+test('SDK không gửi INVITE nếu micro bị từ chối và vẫn gọi lại được', async () => {
+  const h = harness({ getUserMedia: async () => { throw error('NotAllowedError'); } });
+  const { session } = fakeOutgoing(h);
+  await assert.rejects(h.sdk.call('102'), /quyền micro/);
+  assert.equal(session.invited, 0); assert.equal(session.disposed, 1);
+  assert.equal(h.sdk.getState(), null); assert.equal(h.sdk.getConnectionState(), 'registered');
+  h.context.navigator.mediaDevices.getUserMedia = async () => new Stream([new Track()]);
+  await h.sdk.call('102'); assert.equal(session.invited, 1);
+  await h.sdk.hangup(); assert.equal(h.sdk.getState(), null);
+});
+
+test('SDK mute/unmute hoạt động và cúp cuộc gọi dừng track micro', async () => {
+  const track = new Track(), h = harness({ getUserMedia: async () => new Stream([track]) });
+  fakeOutgoing(h);
+  await h.sdk.call('102');
+  h.sdk.mute(); assert.equal(track.enabled, false); assert.equal(h.sdk.getState().muted, true);
+  h.sdk.unmute(); assert.equal(track.enabled, true); assert.equal(h.sdk.getState().muted, false);
+  await h.sdk.hangup();
+  assert.equal(track.readyState, 'ended'); assert.equal(h.timers.size, 0);
+});
+
+test('factory SIP.js thật dùng lại stream preflight và gắn đúng audio sender', async () => {
+  let captures = 0, options;
+  const track = new Track();
+  const h = harness({ getUserMedia: async () => { captures++; return new Stream([track]); } });
+  h.sdk.createUserAgent = (value) => {
+    options = value;
+    return { configuration: {}, transport: {}, state: 'Started', start: async () => {}, stop: async () => {}, isConnected: () => true };
+  };
+  h.sdk.createRegisterer = () => ({ state: 'Initial', stateChange: { addListener() {} }, register(value) {
+    Promise.resolve().then(() => value.requestDelegate.onAccept()); return Promise.resolve();
+  } });
+  await h.sdk.register();
+  h.media.begin('call-1');
+  await h.media.acquire({ audio: true }, 'call-1');
+  const logger = { debug() {}, log() {}, warn() {}, error() {} };
+  const handler = options.sessionDescriptionHandlerFactory({ id: 'call-1', userAgent: { getLogger: () => logger } }, options.sessionDescriptionHandlerFactoryOptions);
+  await handler.getLocalMediaStream({ constraints: { audio: true, video: false } });
+  assert.equal(captures, 1);
+  assert.equal(handler.peerConnection.getSenders()[0].track, track);
+  assert.equal(handler.localMediaStream.getAudioTracks()[0], track);
+  await h.sdk.unregister();
+  assert.equal(track.readyState, 'ended');
+});
+
+test('thay đổi thiết bị phát cảnh báo trung tính và dọn listener sau khi cúp', async () => {
+  const devices = new EventTarget();
+  devices.getUserMedia = async () => new Stream([new Track()]);
+  const h = harness(devices), pc = new Peer();
+  const changes = [];
+  h.sdk.on('mediaDevicesChanged', (value) => changes.push(value));
+  h.media.begin('call-1'); h.media.bind(pc, 'call-1', false);
+  devices.dispatchEvent(new Event('devicechange'));
+  assert.equal(changes.length, 1);
+  assert.equal(h.events.filter((event) => event.name === 'error').length, 0);
+  h.media.stop(); devices.dispatchEvent(new Event('devicechange'));
+  assert.equal(changes.length, 1);
+});
+
+test('đổi peer connection không để số liệu hoặc sự kiện cũ ghi đè kết nối mới', async () => {
+  const h = harness(), first = new Peer(), second = new Peer(), delayed = deferred();
+  first.getStats = () => delayed.promise;
+  h.media.begin('call-1'); h.media.bind(first, 'call-1', false);
+  h.media.bind(second, 'call-1', false);
+  delayed.resolve(new Map()); await flush();
+  first.connectionState = 'failed'; first.dispatchEvent(new Event('connectionstatechange'));
+  assert.equal(h.sdk.getMediaStatus().connection, 'connecting');
+  assert.equal(h.timers.size, 1);
+  h.media.stop();
+});
+
+test('getStats ném lỗi vẫn không làm hỏng cuộc gọi hoặc để poll chạy sau khi cúp', async () => {
+  const h = harness(), pc = new Peer();
+  pc.getStats = () => { throw new Error('stats not available'); };
+  h.media.begin('call-1'); h.media.bind(pc, 'call-1', false);
+  assert.equal(await h.sdk.getMediaStats(), null);
+  await flush();
+  assert.equal(h.events.filter((event) => event.name === 'error').length, 0);
+  assert.equal(h.timers.size, 1);
+  h.media.stop(); assert.equal(h.timers.size, 0);
+});

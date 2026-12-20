@@ -217,7 +217,25 @@
       </div>
     </div>
 
-    <div v-if="errorMsg" class="kallo-error">
+    <div class="kallo-section kallo-audio-status" aria-live="polite">
+      <p v-if="mediaStatus.callId">Âm thanh: {{ mediaLabel }}</p>
+      <p v-if="mediaStatus.microphone === 'requesting'">Đang chờ cấp quyền micro…</p>
+      <button v-if="['blocked', 'error'].includes(mediaStatus.playback)" type="button" class="kallo-btn primary" :disabled="mediaBusy" @click="audioAction(() => sdk.resumeAudio())">Bật âm thanh</button>
+      <button v-if="activeCall && ['ended', 'denied', 'missing', 'unavailable'].includes(mediaStatus.microphone)" type="button" class="kallo-btn secondary" :disabled="mediaBusy" @click="audioAction(() => sdk.retryMicrophone())">Thử lại micro</button>
+      <button v-if="!activeCall && !incomingCall" type="button" class="kallo-btn secondary" :disabled="mediaBusy" @click="audioAction(() => sdk.checkMicrophone(), 'Micro dùng được, đã dừng thu âm thử.')">Kiểm tra micro</button>
+      <p v-if="mediaMessage">{{ mediaMessage }}</p>
+      <details v-if="mediaStats" aria-live="off">
+        <summary>Chẩn đoán âm thanh</summary>
+        <p>Gói gửi / nhận: {{ mediaStats.packetsSent ?? '—' }} / {{ mediaStats.packetsReceived ?? '—' }}</p>
+        <p>Mất gói nhận: {{ metric(mediaStats.packetLossPercent) }}% · Jitter: {{ metric(mediaStats.jitterMs) }} ms</p>
+        <p>RTT mạng: {{ metric(mediaStats.roundTripTimeMs) }} ms</p>
+        <p>Codec gửi: {{ mediaStats.sendCodec || 'Chưa có' }}</p>
+        <p>Codec nhận: {{ mediaStats.receiveCodec || 'Chưa có' }}</p>
+        <p>Đường kết nối: {{ mediaStats.candidateType || 'Chưa có' }}</p>
+        <p>Mẫu gần nhất: {{ new Date(mediaStats.sampledAt).toLocaleTimeString('vi-VN') }}</p>
+      </details>
+    </div>
+    <div v-if="errorMsg" class="kallo-error" role="alert">
       <i class="fa-solid fa-circle-exclamation"></i>
       <span>{{ errorMsg }}</span>
     </div>
@@ -227,7 +245,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { VoiceSDK } from './voice-sdk';
-import type { CallInfo, VoiceToken } from './types';
+import type { CallInfo, VoiceToken, VoiceMediaStats } from './types';
 
 const props = defineProps<{
   server?: string;
@@ -249,6 +267,29 @@ const emit = defineEmits<{
 }>();
 
 const sdk = new VoiceSDK();
+const mediaStatus = ref(sdk.getMediaStatus());
+const mediaStats = ref<VoiceMediaStats | null>(null);
+const mediaBusy = ref(false);
+const mediaMessage = ref('');
+const mediaLabel = computed(() => ({ idle: 'Chưa có luồng', connecting: 'Đang thiết lập', connected: 'Đã kết nối đường truyền',
+  disconnected: 'Đường truyền bị gián đoạn', failed: 'Không kết nối được', closed: 'Đã đóng' })[mediaStatus.value.connection]);
+const metric = (value: number | null) => value === null ? '—' : value.toFixed(1);
+sdk.on('mediaState', (status) => {
+  if (status.callId !== mediaStatus.value.callId) { mediaStats.value = null; mediaMessage.value = ''; }
+  if (status.microphone === 'requesting') mediaMessage.value = '';
+  mediaStatus.value = status;
+});
+sdk.on('mediaStats', (stats) => { mediaStats.value = stats; });
+sdk.on('mediaDevicesChanged', () => { mediaMessage.value = 'Thiết bị âm thanh vừa thay đổi. Kiểm tra loa/tai nghe và micro.'; });
+async function audioAction(action: () => Promise<void>, success = '') {
+  if (mediaBusy.value) return;
+  mediaBusy.value = true;
+  mediaMessage.value = '';
+  errorMsg.value = '';
+  try { await action(); mediaMessage.value = success; }
+  catch (error) { errorMsg.value = error instanceof Error ? error.message : String(error); }
+  finally { mediaBusy.value = false; }
+}
 const keypad = [
   { digit: '1', sub: '' },
   { digit: '2', sub: 'ABC' },
@@ -499,6 +540,10 @@ defineExpose({ sdk });
 </script>
 
 <style>
+.kallo-audio-status { font-size: 12px; color: #475569; display: grid; gap: 8px; }
+.kallo-audio-status p { margin: 0; line-height: 1.5; }
+.kallo-audio-status details { border: 1px solid #e2e8f0; padding: 10px; border-radius: 12px; }
+.kallo-audio-status summary { cursor: pointer; }
 :host {
   all: initial;
   position: fixed;

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { VoiceSDK } from '../../../sdk/src/voice-sdk';
-import type { CallInfo, VoiceToken, VoiceConnectionState } from '../../../sdk/src/types';
+import type { CallInfo, VoiceToken, VoiceConnectionState, VoiceMediaStats } from '../../../sdk/src/types';
 import { apiFetch } from '../api/client';
 
 export const useSoftphoneStore = defineStore('softphone', () => {
@@ -16,6 +16,25 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   const activeCall = ref<CallInfo | null>(null);
   const errorMsg = ref('');
   const elapsedSec = ref(0);
+  const mediaStatus = ref(sdk.getMediaStatus());
+  const mediaStats = ref<VoiceMediaStats | null>(null);
+  const mediaIssue = ref('');
+  const microphoneMessage = ref('');
+  const mediaBusy = ref(false);
+
+  sdk.on('mediaState', (status) => {
+    if (status.callId !== mediaStatus.value.callId) {
+      mediaStats.value = null;
+      microphoneMessage.value = '';
+    }
+    if (status.microphone === 'requesting') microphoneMessage.value = '';
+    mediaStatus.value = status;
+    if (['ready', 'idle'].includes(status.microphone) && !['blocked', 'error'].includes(status.playback)) mediaIssue.value = '';
+  });
+  sdk.on('mediaStats', (stats) => { mediaStats.value = stats; });
+  sdk.on('mediaDevicesChanged', () => {
+    microphoneMessage.value = 'Danh sách thiết bị âm thanh vừa thay đổi. Kiểm tra loa/tai nghe; thử lại micro nếu thiết bị bị ngắt.';
+  });
 
   let timerId: ReturnType<typeof setInterval> | null = null;
   let connectPromise: Promise<void> | null = null;
@@ -84,9 +103,40 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   });
 
   sdk.on('error', (err) => {
+    if (/^(MIC_|AUDIO_|MEDIA_)/.test(err.code)) {
+      mediaIssue.value = err.message;
+      return;
+    }
     regStatus.value = sdk.getConnectionState();
     errorMsg.value = err.message;
   });
+
+  async function audioAction(action: () => Promise<void>, success = '') {
+    if (mediaBusy.value) return;
+    mediaBusy.value = true;
+    mediaIssue.value = '';
+    microphoneMessage.value = '';
+    try {
+      await action();
+      microphoneMessage.value = success;
+    } catch (error) {
+      mediaIssue.value = error instanceof Error ? error.message : String(error);
+    } finally { mediaBusy.value = false; }
+  }
+
+  const checkMicrophone = () => audioAction(() => sdk.checkMicrophone(), 'Micro dùng được. Đã tắt thu âm sau khi kiểm tra.');
+  const retryMicrophone = () => audioAction(() => sdk.retryMicrophone(), 'Đã kết nối lại micro.');
+  const resumeAudio = () => audioAction(() => sdk.resumeAudio());
+
+  function callError(error: unknown) {
+    if ((error as { code?: string })?.code === 'MEDIA_CANCELLED') return;
+    const message = error instanceof Error ? error.message : String(error);
+    if (/^(MIC_|AUDIO_|MEDIA_)/.test(String((error as { code?: string })?.code || ''))) {
+      mediaIssue.value = message;
+      return;
+    }
+    errorMsg.value = message;
+  }
 
   // Mật khẩu SIP không bao giờ đi qua trình duyệt: backend cấp voice-token ngắn hạn,
   // SDK tự xin lại khi sắp hết hạn. Agent luôn nhận máy nhánh được gán cho mình.
@@ -154,7 +204,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
       await pendingCall;
     } catch (e) {
       activeCall.value = sdk.getState();
-      errorMsg.value = e instanceof Error ? e.message : String(e);
+      callError(e);
       throw e;
     }
   }
@@ -164,7 +214,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     try {
       await sdk.answer();
     } catch (e) {
-      errorMsg.value = e instanceof Error ? e.message : String(e);
+      callError(e);
       throw e;
     }
   }
@@ -224,6 +274,14 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     activeCall,
     errorMsg,
     elapsedSec,
+    mediaStatus,
+    mediaStats,
+    mediaIssue,
+    mediaBusy,
+    microphoneMessage,
+    checkMicrophone,
+    retryMicrophone,
+    resumeAudio,
     formattedTimer,
     isOnline,
     connectionLabel,
