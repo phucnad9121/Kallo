@@ -120,7 +120,8 @@
               <BaseSelect v-model="inForm.target_type" label="Chuyển tới">
                 <option value="queue">Hàng đợi</option>
                 <option value="extension">Máy nhánh</option>
-                <option value="ivr">IVR (context)</option>
+                <option value="ringgroup">Ring group</option>
+                <option value="ivr">IVR lời chào</option>
               </BaseSelect>
               <BaseSelect v-if="inForm.target_type === 'queue'" v-model="inForm.target" label="Hàng đợi" class="col-span-2">
                 <option v-for="q in queues" :key="q.id" :value="q.name">{{ q.name }}</option>
@@ -128,7 +129,10 @@
               <BaseSelect v-else-if="inForm.target_type === 'extension'" v-model="inForm.target" label="Máy nhánh" class="col-span-2">
                 <option v-for="e in extensions" :key="e.id" :value="e.number">{{ e.number }} {{ e.display_name }}</option>
               </BaseSelect>
-              <BaseInput v-else v-model="inForm.target" label="Tên context IVR" placeholder="ivr-main" class="col-span-2" required />
+              <BaseSelect v-else-if="inForm.target_type === 'ringgroup'" v-model="inForm.target" label="Ring group" class="col-span-2">
+                <option v-for="g in ringGroups" :key="g.number" :value="g.number">{{ g.number }} {{ g.name }}</option>
+              </BaseSelect>
+              <p v-else class="col-span-2 text-xs text-stone-500">Khách nghe lời chào IVR của doanh nghiệp (Cài đặt &gt; Lời chào IVR), bấm 1 vào hàng đợi sales.</p>
               <BaseButton type="submit" size="sm" icon="fa-solid fa-plus" class="col-span-2" :disabled="!dids.length">Lưu định tuyến</BaseButton>
             </form>
           </div>
@@ -176,7 +180,7 @@ import EmptyState from '../../components/ui/EmptyState.vue';
 
 interface Trunk { name: string; provider: string; host: string; port: number; auth_mode: 'ip' | 'register'; codecs: string }
 interface Did { number: string; kind: 'hotline' | 'fixed' | 'mobile'; trunk: string }
-interface Inbound { did: string; target_type: 'queue' | 'extension' | 'ivr'; target: string }
+interface Inbound { did: string; target_type: 'queue' | 'extension' | 'ringgroup' | 'ivr'; target: string }
 interface Outbound { id: string; prefix: string; trunk: string; caller_id: string }
 
 const props = defineProps<{ section: 'trunks' | 'dids' | 'routing' }>();
@@ -184,7 +188,7 @@ const { show } = useToast();
 
 const PROVIDERS = ['Viettel', 'VNPT', 'FPT Telecom', 'CMC Telecom', 'Khác'];
 const KIND_LABEL: Record<Did['kind'], string> = { hotline: '1900 / 1800', fixed: 'Cố định', mobile: 'Di động SIP' };
-const TARGET_LABEL: Record<Inbound['target_type'], string> = { queue: 'Hàng đợi', extension: 'Máy nhánh', ivr: 'IVR' };
+const TARGET_LABEL: Record<Inbound['target_type'], string> = { queue: 'Hàng đợi', extension: 'Máy nhánh', ringgroup: 'Ring group', ivr: 'IVR' };
 
 // Thông báo lỗi tiếng Việt cho các lỗi kiểm tra từ backend
 const ERROR_VI: Record<string, string> = {
@@ -193,6 +197,8 @@ const ERROR_VI: Record<string, string> = {
   'trunk is used by a DID or outbound route': 'Trunk đang được đầu số hoặc định tuyến ra sử dụng',
   'did already exists': 'Đầu số đã tồn tại',
   'did not found': 'Không tìm thấy đầu số',
+  'ring group not found': 'Không tìm thấy ring group',
+  'target is invalid': 'Đích chuyển cuộc gọi không hợp lệ',
   'prefix already routed': 'Mẫu số này đã có định tuyến',
   'number is invalid': 'Đầu số không hợp lệ',
   'prefix is invalid': 'Mẫu số chỉ gồm chữ số và X, Z, N, .',
@@ -210,6 +216,7 @@ const inbound = ref<Inbound[]>([]);
 const outbound = ref<Outbound[]>([]);
 const queues = ref<{ id: string; name: string }[]>([]);
 const extensions = ref<{ id: string; number: string; display_name: string }[]>([]);
+const ringGroups = ref<{ number: string; name: string }[]>([]);
 const preview = reactive({ pjsip: '', extensions: '' });
 
 const trunkForm = reactive({ name: '', provider: 'Viettel', host: '', port: '5060', auth_mode: 'ip', codecs: 'ulaw,alaw', username: '', password: '' });
@@ -217,7 +224,7 @@ const didForm = reactive({ number: '', kind: 'hotline', trunk: '' });
 const inForm = reactive({ did: '', target_type: 'queue' as Inbound['target_type'], target: '' });
 const outForm = reactive({ prefix: '', trunk: '', caller_id: '' });
 
-watch(() => inForm.target_type, () => (inForm.target = ''));
+watch(() => inForm.target_type, (t) => (inForm.target = t === 'ivr' ? 'main' : ''));
 
 function inboundLabel(num: string) {
   const r = inbound.value.find((i) => i.did === num);
@@ -232,7 +239,7 @@ function errMsg(e: unknown) {
 }
 
 async function load() {
-  const [t, d, i, o, p, q, x] = await Promise.all([
+  const [t, d, i, o, p, q, x, g] = await Promise.all([
     apiFetch<Trunk[]>('/pbx/trunks').catch(() => []),
     apiFetch<Did[]>('/pbx/dids').catch(() => []),
     apiFetch<Inbound[]>('/pbx/routes/inbound').catch(() => []),
@@ -240,7 +247,9 @@ async function load() {
     apiFetch<{ pjsip: string; extensions: string }>('/pbx/config-preview').catch(() => ({ pjsip: '', extensions: '' })),
     api.listQueues<{ id: string; name: string }[]>().catch(() => []),
     api.listExtensions<{ id: string; number: string; display_name: string }[]>().catch(() => []),
+    apiFetch<{ number: string; name: string }[]>('/pbx/ring-groups').catch(() => []),
   ]);
+  ringGroups.value = g || [];
   trunks.value = t || [];
   dids.value = d || [];
   inbound.value = i || [];

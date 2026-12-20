@@ -35,7 +35,15 @@ func (s *Server) platformOnly(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *Server) handleListTenants(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, nonNil(s.tenants.ListTenants()))
+	type view struct {
+		repository.Tenant
+		SIPDomain string `json:"sip_domain"`
+	}
+	out := []view{}
+	for _, t := range s.tenants.ListTenants() {
+		out = append(out, view{t, tenancy.Domain(t.ID)})
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 // defaultQueues: mỗi tenant mới có sẵn hai queue như tenant mặc định (IVR phím 1 vào sales).

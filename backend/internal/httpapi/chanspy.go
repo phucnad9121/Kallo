@@ -36,8 +36,9 @@ func (s *Server) handleChanSpy(w http.ResponseWriter, r *http.Request) {
 	if mode == "" {
 		mode = "listen"
 	}
-	if sup == "" || target == "" {
-		writeError(w, http.StatusBadRequest, "supervisor_ext and target_ext are required")
+	// Số máy được ghép vào Exten và tên kênh của Originate: chỉ nhận chữ số.
+	if !reExtNumber.MatchString(sup) || !reExtNumber.MatchString(target) {
+		writeError(w, http.StatusBadRequest, "supervisor_ext and target_ext must be extension numbers")
 		return
 	}
 	if mode != "listen" && mode != "whisper" {

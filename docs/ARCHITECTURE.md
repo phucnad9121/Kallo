@@ -83,5 +83,5 @@ flowchart LR
   `pbx/<tenant>/bh_*`, `kallo/ring/<tenant>`, ChanSpy, queue `<tenant>-<tên>` (tenant `default` giữ tên cũ).
 - Backend tách tenant từ tên kênh `PJSIP/<số>@<domain>-…` (`internal/tenancy`) để CDR, sự kiện WebSocket, webhook và presence vào đúng tenant.
 - Tạo tenant: `POST /api/v1/tenants` (admin tenant `default`) tạo admin và queue; backend sinh `pjsip_generated/queues.conf`.
-  Số DID gọi vào: AstDB `did/<số>` = tenant, `didroute/<số>` = đích; lời chào riêng `sounds/<tenant>/ivr-greeting.wav`.
+  Số DID gọi vào: AstDB `did/<số>` = tenant, `didroute/<số>` = đích; ring group `rg/<tenant>/<7XX>`; lời chào tải lên vào volume `tenant_sounds`.
 - `domain_alias` cho `localhost`/`127.0.0.1` giữ tương thích softphone đăng nhập bằng mật khẩu của tenant `default`.
