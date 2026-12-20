@@ -66,9 +66,16 @@ export class VoiceSDK {
   protected registerPromise: Promise<void> | null = null;
   protected cancelRegister: (() => void) | null = null;
   protected cancelConnect: (() => void) | null = null;
+  protected callRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
+  protected callRecoveryReasons = new Set<string>();
 
   constructor(config?: VoiceSDKConfig) {
     if (config) this.init(config);
+    this.emitter.on('mediaState', (status) => {
+      if (!this.session || status.callId !== this.session.id) return;
+      if (['disconnected', 'failed', 'closed'].includes(status.connection)) this.waitForCallRecovery('media');
+      else if (status.connection === 'connected') this.clearCallRecovery('media');
+    });
   }
 
   init(config: VoiceSDKConfig): void {
@@ -375,6 +382,9 @@ export class VoiceSDK {
     this.media.begin(inviter.id);
     this.bindSession(inviter);
     try {
+      // Backend restart có thể đã thu hồi token, dù socket SIP vẫn còn kết nối.
+      if (this.config?.tokenProvider) await this.refreshToken();
+      if (this.session !== inviter) throw new MediaCancelled();
       await this.media.acquire(this.getSDHOptions(targetNumber).constraints ?? { audio: true }, inviter.id);
       if (this.session !== inviter) throw new MediaCancelled();
       await inviter.invite();
@@ -564,6 +574,7 @@ export class VoiceSDK {
   }
 
   protected cleanupSession(): void {
+    this.clearCallRecovery();
     this.media.stop();
     this.answerPromise = null;
     this.session = null;
@@ -614,6 +625,7 @@ export class VoiceSDK {
   }
 
   protected handleTransportLost(): void {
+    this.waitForCallRecovery('signaling');
     this.cancelRegister?.();
     this.clearConnectionTimers();
     this.setConnectionState('disconnected');
@@ -700,6 +712,7 @@ export class VoiceSDK {
   protected markRegistered(): void {
     if (!this.connectionWanted || !this.ua?.isConnected()) return;
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    this.clearCallRecovery('signaling');
     if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     const changed = this.connectionState !== 'registered';
@@ -742,6 +755,35 @@ export class VoiceSDK {
     const ended: CallInfo = { ...this.callInfo, state: 'ended' };
     this.cleanupSession();
     this.emitter.emit('callEnded', ended);
+  }
+
+  protected clearCallRecovery(reason?: string): void {
+    if (reason) this.callRecoveryReasons.delete(reason);
+    else this.callRecoveryReasons.clear();
+    if (!this.callRecoveryReasons.size && this.callRecoveryTimer !== null) {
+      clearTimeout(this.callRecoveryTimer);
+      this.callRecoveryTimer = null;
+    }
+  }
+
+  protected waitForCallRecovery(reason: string): void {
+    const session = this.session;
+    if (!session || !this.callInfo) return;
+    this.callRecoveryReasons.add(reason);
+    if (this.callRecoveryTimer !== null) return; // Sự kiện lặp không kéo dài thời hạn.
+    const timeout = session.state === SessionState.Established ? 30000 : 10000;
+    this.callRecoveryTimer = setTimeout(() => {
+      this.callRecoveryTimer = null;
+      if (this.session !== session || !this.callRecoveryReasons.size) return;
+      this.endLocalSession();
+      // Dọn giao diện/micro trước, không chờ BYE hoặc transaction trên mạng đã mất.
+      try {
+        session.sessionDescriptionHandler?.close?.();
+      } catch { /* Tài nguyên có thể đã được SIP.js đóng. */ }
+      try { void session.dispose().catch(() => undefined); } catch { /* Vẫn báo kết thúc cục bộ. */ }
+      this.emitter.emit('error', { code: 'CALL_CONNECTION_LOST',
+        message: 'Cuộc gọi đã kết thúc vì không khôi phục được kết nối. Chờ máy nhánh Online để gọi lại.' });
+    }, timeout);
   }
 
   protected releaseAgent(): Promise<void> {

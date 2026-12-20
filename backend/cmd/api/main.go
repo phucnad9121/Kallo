@@ -9,8 +9,8 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"path/filepath"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -52,7 +52,7 @@ func main() {
 		integ    repository.IntegrationStore = repository.NewMemoryIntegrationStore()
 		insStore ai.InsightStore             = ai.NewMemoryInsightStore()
 		tenants  repository.TenantStore      = repository.NewMemoryTenantStore()
-		pbxCfg   repository.PBXConfigStore    = repository.NewMemoryPBXConfigStore()
+		pbxCfg   repository.PBXConfigStore   = repository.NewMemoryPBXConfigStore()
 		sqlDB    *sql.DB
 	)
 	if cfg.DatabaseURL != "" {
@@ -114,23 +114,9 @@ func main() {
 	var callView atomic.Value // func(domain.CallLog) httpapi.CallView, gán sau khi dựng API
 	aiWorker.SetNotifier(aiDoneFanout{bridge: bridge, dispatcher: dispatcher, insights: insStore, store: store})
 
-	// Vòng lặp quét agent hết hạn TTL và xử lý hàng đợi AI ở nền
-	go func() {
-		sweepTicker := time.NewTicker(10 * time.Second)
-		aiTicker := time.NewTicker(500 * time.Millisecond)
-		defer sweepTicker.Stop()
-		defer aiTicker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-sweepTicker.C:
-				presence.SweepExpired(ctx)
-			case <-aiTicker.C:
-				aiWorker.ProcessNext(ctx)
-			}
-		}
-	}()
+	// AI chờ dịch vụ ngoài không được giữ vòng quét presence.
+	go runPeriodic(ctx, 10*time.Second, func(ctx context.Context) { presence.SweepExpired(ctx) })
+	go runPeriodic(ctx, 500*time.Millisecond, func(ctx context.Context) { aiWorker.ProcessNext(ctx) })
 
 	// 3. Kết nối AMI thật tới Asterisk (nếu có AMIAddr)
 	var amiCtrl *ami.Controller
@@ -141,44 +127,52 @@ func main() {
 			Secret:   cfg.AMISecret,
 			OnConnected: func(cctx context.Context, c *ami.Client) {
 				logger.Info("ami connected, requesting channel reconciliation")
-				_, _ = c.SendAction(cctx, map[string]string{"Action": "CoreShowChannels"})
+				reconcile := func() {
+					probe, cancel := context.WithTimeout(cctx, 5*time.Second)
+					defer cancel()
+					if err := c.RequestChannelSnapshot(probe); err != nil {
+						logger.Warn("ami channel snapshot failed", "error", err)
+					}
+					_, _ = c.SendAction(probe, map[string]string{"Action": "PJSIPShowEndpoints"})
+				}
+				reconcile()
+				runPeriodic(cctx, 15*time.Second, func(context.Context) { reconcile() })
 			},
 		})
 		if err := amiClient.Start(ctx); err != nil {
-			logger.Warn("ami initial connect failed (continuing without live AMI)", "error", err)
-		} else {
-			defer amiClient.Close()
-			amiCtrl = ami.NewController(amiClient)
-			tracker := ami.NewCallTracker()
-			ingestor := cdr.NewIngestor(store)
-			go func() {
-				for {
-					select {
-					case <-ctx.Done():
-						return
-					case ev := <-amiClient.Events():
-						for _, de := range tracker.Handle(ev) {
-							if de.Type == "call.ended" {
-								ended := de.Payload.(contracts.CallEnded)
-								_ = ami.AttachRecording(cfg.RecordingsDir, &ended)
-								de.Payload = ended
-								_, _ = ingestor.SaveFromCallEnded(de.TenantID, ended)
-								_, _ = aiWorker.EnqueueFromCallEnded(de.TenantID, ended)
-								if cl, err := store.GetCallLogByLinkedID(de.TenantID, ended.LinkedId); err == nil {
-									if view, ok := callView.Load().(func(domain.CallLog) httpapi.CallView); ok {
-										dispatcher.Publish(de.TenantID, webhook.EventCallEnded, view(cl))
-									}
+			logger.Warn("ami initial connect failed (retrying in background)", "error", err)
+		}
+		defer amiClient.Close()
+		amiCtrl = ami.NewController(amiClient)
+		tracker := ami.NewCallTracker()
+		ingestor := cdr.NewIngestor(store)
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case ev := <-amiClient.Events():
+					for _, de := range tracker.Handle(ev) {
+						if de.Type == "call.ended" {
+							ended := de.Payload.(contracts.CallEnded)
+							_ = ami.AttachRecording(cfg.RecordingsDir, &ended)
+							de.Payload = ended
+							_, _ = ingestor.SaveFromCallEnded(de.TenantID, ended)
+							_, _ = aiWorker.EnqueueFromCallEnded(de.TenantID, ended)
+							if cl, err := store.GetCallLogByLinkedID(de.TenantID, ended.LinkedId); err == nil {
+								if view, ok := callView.Load().(func(domain.CallLog) httpapi.CallView); ok {
+									dispatcher.Publish(de.TenantID, webhook.EventCallEnded, view(cl))
 								}
 							}
-							_ = bridge.PublishDomainEvent(de.TenantID, de)
 						}
-						if p, ok := ami.ParseAgentPresence(ev); ok {
-							_ = presence.SetStatus(ctx, ami.PresenceTenant(ev), p)
-						}
+						_ = bridge.PublishDomainEvent(de.TenantID, de)
+					}
+					if p, ok := ami.ParseAgentPresence(ev); ok {
+						_ = presence.SetStatus(ctx, ami.PresenceTenant(ev), p)
 					}
 				}
-			}()
-		}
+			}
+		}()
 	}
 
 	// 4. Dựng HTTP API + WebSocket Server với đầy đủ dependency thật

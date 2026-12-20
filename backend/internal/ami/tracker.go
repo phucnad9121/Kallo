@@ -36,8 +36,12 @@ type callState struct {
 
 // CallTracker gom chuỗi sự kiện AMI theo Linkedid để dựng vòng đời cuộc gọi.
 type CallTracker struct {
-	calls map[string]*callState
-	now   func() time.Time
+	calls        map[string]*callState
+	now          func() time.Time
+	snapshotID   string
+	snapshotRows int
+	snapshotSeen map[string]bool
+	snapshotGone map[string]bool
 }
 
 func NewCallTracker() *CallTracker {
@@ -49,11 +53,30 @@ func NewCallTracker() *CallTracker {
 
 // Handle xử lý một gói tin AMI và trả về các sự kiện miền phát sinh (nếu có).
 func (t *CallTracker) Handle(msg Message) []DomainEvent {
+	if out, handled := t.handleSnapshot(msg); handled {
+		return out
+	}
 	linkedID := msg["Linkedid"]
 	if linkedID == "" {
 		return nil
 	}
 	ev := msg["Event"]
+	if ev == "Hangup" && t.calls[linkedID] == nil {
+		return nil
+	}
+	if t.snapshotID != "" {
+		if ev == "Hangup" {
+			t.snapshotGone[msg["Channel"]] = true
+			delete(t.snapshotSeen, msg["Channel"])
+		}
+		if ev == "Newchannel" || ev == "DialBegin" {
+			for _, field := range []string{"Channel", "DestChannel"} {
+				if msg[field] != "" {
+					t.snapshotSeen[msg[field]] = true
+				}
+			}
+		}
+	}
 	cs := t.getOrCreate(linkedID)
 	// Tenant lấy từ kênh máy nhánh đầu tiên có domain ("PJSIP/101@acme.kallo.local-..."); kênh trunk
 	// không có domain nên chờ tới khi cuộc gọi đổ vào máy nhánh.
@@ -146,7 +169,7 @@ func (t *CallTracker) Handle(msg Message) []DomainEvent {
 
 	case "Hangup":
 		delete(cs.channels, msg["Channel"])
-		if len(cs.channels) == 0 {
+		if len(cs.channels) == 0 && t.snapshotID == "" {
 			out = append(out, t.finalize(cs))
 			delete(t.calls, linkedID)
 		}
@@ -299,6 +322,11 @@ func extractExt(channel, fallback string) string {
 
 // PresenceTenant trả tenant của thiết bị trong sự kiện presence (mặc định nếu không xác định được).
 func PresenceTenant(msg Message) string {
+	if msg["Event"] == "EndpointList" {
+		if tenant, _, ok := tenancy.ParseChannel("PJSIP/" + msg["ObjectName"]); ok {
+			return tenant
+		}
+	}
 	if t, _, ok := tenancy.ParseChannel(msg["Device"]); ok {
 		return t
 	}

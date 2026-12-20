@@ -1,5 +1,19 @@
 # Lộ trình phát triển Kallo
 
+## Phục hồi sau sự cố — Phase 5
+
+- [x] SDK giới hạn chờ phục hồi: 10 giây lúc thiết lập/đổ chuông, 30 giây lúc đang nói; dọn phiên/micro và báo lỗi nếu không phục hồi.
+- [x] Tách trạng thái SIP và media; chỉ Online sau REGISTER; sự kiện lỗi lặp không kéo dài deadline.
+- [x] Cuộc gọi mới lấy token hiện hành để xử lý backend restart trong khi SIP socket còn sống.
+- [x] AMI retry cả khi lần kết nối đầu thất bại, heartbeat và không bỏ im lặng sự kiện khi buffer đầy.
+- [x] Đối chiếu CoreShowChannels theo ActionID/ListItems, khôi phục kênh và đóng cuộc gọi đã mất; đồng bộ endpoint presence mỗi 15 giây.
+- [x] Tách AI worker khỏi vòng quét presence; toàn bộ Go test và 65 test SDK đạt.
+- [x] Gateway WS tự nối lại/pong timeout, bỏ dữ liệu cũ khi mất kết nối; server replay cuộc gọi đang sống đúng tenant khi client quay lại.
+- [x] Local đạt AMI reconnect, backend restart, Asterisk restart và backend lên trước Asterisk; mỗi tình huống gọi mới/E2E đạt.
+- [ ] Nghiệm thu mất mạng/đổi Wi-Fi–4G trên thiết bị thật; giữ nguyên media giữa đổi mạng là kiểm chứng riêng.
+
+Hướng dẫn và phạm vi kiểm chứng: [OUTAGE_RECOVERY](docs/OUTAGE_RECOVERY.md).
+
 ## Nghe gọi qua nhiều mạng — Phase 4 (đang triển khai)
 
 - [x] Dashboard dùng API/event WS cùng origin; SDK chặn SIP/TURN loopback cho thiết bị ở xa và WS trên HTTPS.

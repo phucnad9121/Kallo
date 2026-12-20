@@ -334,6 +334,30 @@ test('SDK mute/unmute hoạt động và cúp cuộc gọi dừng track micro', 
   assert.equal(track.readyState, 'ended'); assert.equal(h.timers.size, 0);
 });
 
+test('cuộc gọi mới làm mới token sau backend restart trước khi gửi INVITE', async () => {
+  const h = harness(); const { session } = fakeOutgoing(h);
+  let refreshed = 0;
+  h.sdk.config = { tokenProvider: async () => { refreshed++; return { server: 'ws://localhost/ws', extension: '101', password: 'new-token', expires_at: new Date(Date.now()+3600000).toISOString() }; } };
+  h.sdk.ua.configuration = {};
+  await h.sdk.call('102');
+  assert.equal(refreshed, 1); assert.equal(session.invited, 1);
+  assert.equal(h.sdk.ua.configuration.authorizationPassword, 'new-token');
+  await h.sdk.unregister();
+});
+
+test('media mất lâu dọn micro và cho phép gọi mới mà không hủy SDK', async () => {
+  const track = new Track(), h = harness({ getUserMedia: async () => new Stream([track]) });
+  const { pc } = fakeOutgoing(h); await h.sdk.call('102');
+  pc.connectionState = 'disconnected'; pc.dispatchEvent(new Event('connectionstatechange'));
+  const recovery = [...h.timers].find(([, timer]) => timer.ms === 30000);
+  assert.ok(recovery); h.timers.delete(recovery[0]); recovery[1].fn(); await flush();
+  assert.equal(track.readyState, 'ended'); assert.equal(h.sdk.getState(), null);
+  assert.ok(h.events.some((event) => event.code === 'CALL_CONNECTION_LOST'));
+  h.context.navigator.mediaDevices.getUserMedia = async () => new Stream([new Track()]);
+  const next = fakeOutgoing(h); await h.sdk.call('102');
+  assert.equal(next.session.invited, 1); await h.sdk.hangup();
+});
+
 test('factory SIP.js thật dùng lại stream preflight và gắn đúng audio sender', async () => {
   let captures = 0, options;
   const track = new Track();
