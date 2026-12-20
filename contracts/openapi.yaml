@@ -251,6 +251,67 @@ paths:
         "409":
           description: Tenant đã tồn tại
 
+  /pbx/greeting:
+    get:
+      operationId: getGreeting
+      summary: Trạng thái lời chào IVR riêng của tenant (?download=1 tải file WAV)
+      responses:
+        "200":
+          description: "{custom, size, updated_at}"
+    put:
+      operationId: putGreeting
+      summary: Tải lời chào IVR riêng (WAV PCM 16-bit mono 8000 Hz, tối đa 5 MB; body audio/wav hoặc multipart "file")
+      responses:
+        "200":
+          description: Đã lưu
+        "400":
+          description: Sai định dạng WAV
+    delete:
+      operationId: deleteGreeting
+      summary: Xóa lời chào riêng, quay về lời chào chung
+      responses:
+        "204":
+          description: Đã xóa
+
+  /pbx/ring-groups:
+    get:
+      operationId: listRingGroups
+      summary: Danh sách ring group của tenant (admin, supervisor, API key)
+      responses:
+        "200":
+          description: OK
+  /pbx/ring-groups/{number}:
+    put:
+      operationId: putRingGroup
+      summary: Tạo hoặc thay ring group số 700-799 (admin hoặc API key)
+      parameters:
+        - { name: number, in: path, required: true, schema: { type: string, pattern: "^7[0-9]{2}$" } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [members]
+              properties:
+                name: { type: string }
+                strategy: { type: string, enum: [ringall, hunt], default: ringall }
+                ring_timeout: { type: integer, minimum: 5, maximum: 120, default: 25 }
+                members: { type: array, items: { type: string }, description: Máy nhánh của tenant }
+      responses:
+        "200":
+          description: Đã cập nhật
+        "201":
+          description: Đã tạo
+    delete:
+      operationId: deleteRingGroup
+      summary: Xóa ring group (409 nếu đang được DID định tuyến tới)
+      parameters:
+        - { name: number, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Đã xóa
+
   /queues/{id}/members:
     post:
       operationId: addQueueMember

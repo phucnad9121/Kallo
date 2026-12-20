@@ -45,6 +45,7 @@ type Server struct {
 	voiceTokens *voiceTokenStore
 	tenants     repository.TenantStore
 	queueProv   *provisioning.QueueProvisioner
+	greetingsDir string
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -76,6 +77,8 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerExtensionRoutes()
 	s.registerQueueRoutes()
 	s.registerTenantRoutes()
+	s.registerGreetingRoutes()
+	s.registerRingGroupRoutes()
 	s.registerCallRoutes()
 	s.registerStatsRoutes()
 	s.registerAgentStatusRoutes()

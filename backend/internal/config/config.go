@@ -23,6 +23,7 @@ type Config struct {
 	AMIUser           string
 	AMISecret         string
 	RecordingsDir     string
+	GreetingsDir      string
 	PJSIPGeneratedOut string
 	GroqAPIKey        string
 	LLMBaseURL        string
@@ -54,6 +55,7 @@ func Load() Config {
 		AMIUser:           envOr("AMI_USER", "kallo"),
 		AMISecret:         envOr("AMI_SECRET", ""),
 		RecordingsDir:     envOr("RECORDINGS_DIR", "/var/spool/asterisk/recordings"),
+		GreetingsDir:      envOr("GREETINGS_DIR", ""),
 		PJSIPGeneratedOut: envOr("PJSIP_GENERATED_OUT", "/etc/asterisk/pjsip_generated/extensions.conf"),
 		GroqAPIKey:        os.Getenv("GROQ_API_KEY"),
 		LLMBaseURL:        envOr("LLM_BASE_URL", "https://api.groq.com/openai/v1"),

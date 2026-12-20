@@ -66,6 +66,17 @@ row('sau khởi động lại backend vẫn còn DID và khóa AstDB', dl.body?.
 const before = { a: c.acme101.invites.length, d: c.def101.invites.length };
 ast(`channel originate Local/${DID}@from-trunk application Wait 3`); await sleep(1500);
 row('gọi DID -> 101@acme đổ chuông, 101@default không', c.acme101.invites.length > before.a && c.def101.invites.length === before.d, `acme101 +${c.acme101.invites.length - before.a}, def101 +${c.def101.invites.length - before.d}`);
+// Lời chào riêng: acme tải WAV lên, DID chuyển về IVR (mở cửa 24/7) -> Asterisk phát file của acme.
+const wav = fs.readFileSync(new URL('../infra/asterisk/sounds/ivr-greeting.wav', import.meta.url));
+const up = await fetch(API + '/pbx/greeting', { method: 'PUT', body: wav, headers: { 'Content-Type': 'audio/wav', Authorization: 'Bearer ' + acme } });
+await j('/pbx/routes/inbound', acme, { did: DID, target_type: 'ivr', target: 'main' }, 'PUT');
+ast('database put pbx/acme bh_enabled 0'); ast('core set verbose 3');
+const gmark = new Date().toISOString();
+ast(`channel originate Local/${DID}@from-trunk application Wait 3`); await sleep(2500);
+const glog = execFileSync('docker', ['logs', '--since', gmark, 'kallo-asterisk'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+row('tải lời chào acme -> IVR phát tenant/acme/ivr-greeting', up.status === 200 && /Playing 'tenant\/acme\/ivr-greeting/.test(glog), `PUT ${up.status}`);
+await fetch(API + '/pbx/greeting', { method: 'DELETE', headers: { Authorization: 'Bearer ' + acme } });
+ast('database deltree pbx/acme');
 await j('/pbx/dids/' + DID, acme, undefined, 'DELETE');
 row('xóa DID gỡ khỏi AstDB', !/did\/02499990001/.test(ast('database show did')), 'database show did');
 for (const s of [...Object.values(c), wrong]) s.close();

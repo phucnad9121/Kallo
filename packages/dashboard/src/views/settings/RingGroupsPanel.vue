@@ -1,0 +1,132 @@
+<template>
+  <div class="space-y-6">
+    <PageHeader title="Ring Group" icon="fa-solid fa-people-group" subtitle="Một số nội bộ 700-799 đổ chuông nhiều máy nhánh: cùng lúc hoặc lần lượt." />
+    <div class="grid gap-6 lg:grid-cols-12 items-start">
+      <BaseCard class="lg:col-span-5" :title="editing ? `Sửa nhóm ${form.number}` : 'Tạo ring group'" icon="fa-solid fa-users-viewfinder">
+        <form class="space-y-3.5" @submit.prevent="save">
+          <div class="grid grid-cols-3 gap-2">
+            <BaseInput v-model="form.number" label="Số nhóm" placeholder="701" :disabled="editing" required />
+            <BaseInput v-model="form.name" label="Tên nhóm" placeholder="Kinh doanh" class="col-span-2" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <BaseSelect v-model="form.strategy" label="Kiểu đổ chuông">
+              <option value="ringall">Đổ cùng lúc</option>
+              <option value="hunt">Lần lượt từng máy</option>
+            </BaseSelect>
+            <BaseInput v-model="form.ring_timeout" label="Số giây đổ (mỗi máy)" type="number" />
+          </div>
+          <div>
+            <p class="text-xs font-semibold text-stone-500 mb-2">Thành viên <span class="font-normal">(thứ tự chọn là thứ tự đổ khi lần lượt)</span></p>
+            <div class="flex flex-wrap gap-2">
+              <button v-for="e in extensions" :key="e.id" type="button" class="px-3 py-1.5 rounded-full border text-sm transition"
+                :class="form.members.includes(e.number) ? 'bg-[#0A0A0A] text-white border-[#0A0A0A]' : 'bg-white text-stone-700 border-stone-200 hover:border-stone-400'"
+                @click="toggle(e.number)">
+                <span v-if="form.members.includes(e.number)" class="font-mono text-xs mr-1">{{ form.members.indexOf(e.number) + 1 }}.</span>{{ e.number }}
+              </button>
+            </div>
+            <p v-if="!extensions.length" class="text-sm text-stone-400">Chưa có máy nhánh nào.</p>
+          </div>
+          <div class="flex gap-2">
+            <BaseButton type="submit" icon="fa-solid fa-floppy-disk" class="flex-1">Lưu nhóm</BaseButton>
+            <BaseButton v-if="editing" type="button" variant="secondary" @click="reset">Hủy</BaseButton>
+          </div>
+        </form>
+      </BaseCard>
+
+      <BaseCard class="lg:col-span-7" title="Danh sách ring group" icon="fa-solid fa-list" no-padding>
+        <table v-if="groups.length" class="w-full text-sm text-left">
+          <thead class="bg-[#FAFAF9] text-xs text-stone-500 uppercase border-b border-stone-100">
+            <tr>
+              <th class="px-5 py-3">Số</th>
+              <th class="px-5 py-3">Kiểu</th>
+              <th class="px-5 py-3">Thành viên</th>
+              <th class="px-5 py-3"></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-stone-100">
+            <tr v-for="g in groups" :key="g.number">
+              <td class="px-5 py-3"><span class="font-mono font-bold text-[#0A0A0A]">{{ g.number }}</span> <span class="text-stone-500">{{ g.name }}</span></td>
+              <td class="px-5 py-3"><BaseBadge tone="neutral">{{ g.strategy === 'hunt' ? 'Lần lượt' : 'Cùng lúc' }} · {{ g.ring_timeout }}s</BaseBadge></td>
+              <td class="px-5 py-3 font-mono text-stone-600">{{ g.members.join(', ') }}</td>
+              <td class="px-5 py-3 text-right whitespace-nowrap">
+                <BaseButton variant="ghost" size="sm" icon="fa-solid fa-pen" @click="edit(g)" />
+                <BaseButton variant="danger" size="sm" icon="fa-solid fa-trash" @click="remove(g.number)" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <EmptyState v-else icon="fa-solid fa-people-group" title="Chưa có ring group" />
+      </BaseCard>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue';
+import { api, apiFetch } from '../../api/client';
+import { useToast } from '../../composables/useToast';
+import PageHeader from '../../components/ui/PageHeader.vue';
+import BaseCard from '../../components/ui/BaseCard.vue';
+import BaseButton from '../../components/ui/BaseButton.vue';
+import BaseBadge from '../../components/ui/BaseBadge.vue';
+import BaseInput from '../../components/ui/BaseInput.vue';
+import BaseSelect from '../../components/ui/BaseSelect.vue';
+import EmptyState from '../../components/ui/EmptyState.vue';
+
+interface RingGroup { number: string; name: string; strategy: 'ringall' | 'hunt'; ring_timeout: number; members: string[] }
+const { show } = useToast();
+const ERROR_VI: Record<string, string> = {
+  'number must be 700-799': 'Số nhóm phải từ 700 đến 799',
+  'members must have 1-32 extensions': 'Chọn từ 1 đến 32 máy nhánh',
+  'ring_timeout must be 5-120 seconds': 'Số giây đổ chuông từ 5 đến 120',
+  'ring group is used by an inbound route': 'Nhóm đang được đầu số định tuyến tới, gỡ định tuyến trước',
+};
+const groups = ref<RingGroup[]>([]);
+const extensions = ref<{ id: string; number: string }[]>([]);
+const editing = ref(false);
+const blank = () => ({ number: '', name: '', strategy: 'ringall' as RingGroup['strategy'], ring_timeout: '25', members: [] as string[] });
+const form = reactive(blank());
+
+function errMsg(e: unknown) {
+  const raw = e instanceof Error ? e.message : String(e);
+  const key = raw.match(/"error"\s*:\s*"([^"]+)"/)?.[1] || raw;
+  return ERROR_VI[key] || key.replace('extension ', 'Không có máy nhánh ').replace(' not found', '');
+}
+function toggle(n: string) {
+  const i = form.members.indexOf(n);
+  i >= 0 ? form.members.splice(i, 1) : form.members.push(n);
+}
+function reset() { Object.assign(form, blank()); editing.value = false; }
+function edit(g: RingGroup) { Object.assign(form, { ...g, ring_timeout: String(g.ring_timeout), members: [...g.members] }); editing.value = true; }
+
+async function load() {
+  const [g, x] = await Promise.all([
+    apiFetch<RingGroup[]>('/pbx/ring-groups').catch(() => []),
+    api.listExtensions<{ id: string; number: string }[]>().catch(() => []),
+  ]);
+  groups.value = g || [];
+  extensions.value = x || [];
+}
+async function save() {
+  try {
+    await apiFetch(`/pbx/ring-groups/${form.number.trim()}`, {
+      method: 'PUT',
+      body: JSON.stringify({ name: form.name, strategy: form.strategy, ring_timeout: Number(form.ring_timeout) || 25, members: form.members }),
+    });
+    show('Đã lưu ring group', 'fa-solid fa-circle-check');
+    reset();
+    await load();
+  } catch (e) {
+    show(errMsg(e), 'fa-solid fa-triangle-exclamation');
+  }
+}
+async function remove(num: string) {
+  try {
+    await apiFetch(`/pbx/ring-groups/${num}`, { method: 'DELETE' });
+    await load();
+  } catch (e) {
+    show(errMsg(e), 'fa-solid fa-triangle-exclamation');
+  }
+}
+onMounted(load);
+</script>

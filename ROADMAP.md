@@ -139,8 +139,8 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 - [x] **INT-3:** Đối soát `GET /calls?since=&until=` và `GET /calls/lookup?linked_id=` → khớp CDR vừa cúp máy.
 - [x] **INT-4:** `recording_url` ký tạm thời (`/recordings/{id}?exp=&sig=`), không cần JWT → sửa chữ ký 403, hết hạn 410.
 - [x] **INT-5:** API máy nhánh cho CRM: tạo extension gắn user CRM, thời gian đổ chuông (AstDB `kallo/ring`), voice-token và trạng thái cho máy nhánh cụ thể → tạo lại cùng user không trùng, xóa thì thu hồi token.
-- [ ] **INT-6:** CRUD ring group và lời chào (upload/TTS) khớp `TelephonyRouting` của CRM.
-- [ ] **INT-7:** Hàng đợi webhook bền vững (Redis/asynq) để không mất lần thử lại khi khởi động lại backend.
+- [x] **INT-6:** Ring group 7XX (`PUT/DELETE /api/v1/pbx/ring-groups/{số}`, ringall/hunt, DID định tuyến `ringgroup`) và tải lời chào IVR theo tenant (`PUT /api/v1/pbx/greeting`) → `node scripts/verify-callctl.mjs`. *(Chưa có TTS.)*
+- [x] **INT-7:** Hàng đợi webhook bền vững: bảng `webhook_deliveries`, nạp lại lần gửi đang chờ khi khởi động (giữ nguyên delivery id).
 
 ## Thứ tự gợi ý (nhiều làn chạy song song)
 - **Làn viễn thông:** `INF-1..3` → `TEL-1..9`. Đây là nền, vì `TEL-9` tạo dữ liệu mẫu cho khối adapter.
