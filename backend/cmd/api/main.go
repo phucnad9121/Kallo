@@ -186,6 +186,7 @@ func main() {
 			httpapi.WithBlacklistSyncer(amiCtrl),
 			httpapi.WithSpyController(amiCtrl),
 			httpapi.WithVoiceTokens(cfg.VoiceWSURL, cfg.VoiceTokenTTL, amiCtrl),
+			httpapi.WithAstDB(amiCtrl),
 		)
 		// Token của lần chạy trước không còn được theo dõi để thu hồi: xóa hết, trình duyệt sẽ xin lại.
 		if err := amiCtrl.DBDelTree(ctx, "kallo/auth"); err != nil {
@@ -195,6 +196,10 @@ func main() {
 
 	apiSrv := httpapi.NewServer(logger, opts...)
 	callView.Store(apiSrv.CallView)
+	if amiCtrl != nil {
+		// AstDB mất khi container Asterisk được tạo lại: đẩy lại thời gian đổ chuông.
+		logger.Info("ring timeouts synced to astdb", "count", apiSrv.SyncRingTimeouts(ctx, "default"))
+	}
 	go apiSrv.RunVoiceTokenRevoker(ctx)
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,

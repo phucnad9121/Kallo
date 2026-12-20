@@ -28,6 +28,10 @@ type Extension struct {
 	DisplayName string `json:"display_name"`
 	Password    string `json:"-"`
 	Active      bool   `json:"active"`
+	// ExternalUserID là ID user bên CRM được gắn với máy nhánh này (trống = máy nhánh nội bộ).
+	ExternalUserID string `json:"external_user_id,omitempty"`
+	// RingTimeout là số giây đổ chuông trước khi bỏ cuộc (0 = mặc định 30).
+	RingTimeout int `json:"ring_timeout"`
 }
 
 type Queue struct {

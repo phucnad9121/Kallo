@@ -31,6 +31,8 @@ type Store interface {
 	ListExtensions(tenantID string) []domain.Extension
 	CreateExtension(ext domain.Extension) error
 	DeleteExtension(tenantID, id string) error
+	// UpdateExtension ghi đè tên hiển thị, user CRM và thời gian đổ chuông; ErrConflict nếu user CRM đã có máy nhánh khác.
+	UpdateExtension(ext domain.Extension) error
 
 	ListQueues(tenantID string) []domain.Queue
 	CreateQueue(q domain.Queue) error
@@ -184,7 +186,23 @@ func (m *MemoryStore) CreateExtension(ext domain.Extension) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, e := range m.extensions {
-		if e.TenantID == ext.TenantID && e.Number == ext.Number {
+		if e.TenantID == ext.TenantID && (e.Number == ext.Number || (ext.ExternalUserID != "" && e.ExternalUserID == ext.ExternalUserID)) {
+			return ErrConflict
+		}
+	}
+	m.extensions[ext.ID] = ext
+	return nil
+}
+
+func (m *MemoryStore) UpdateExtension(ext domain.Extension) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cur, ok := m.extensions[ext.ID]
+	if !ok || cur.TenantID != ext.TenantID {
+		return ErrNotFound
+	}
+	for id, e := range m.extensions {
+		if id != ext.ID && ext.ExternalUserID != "" && e.TenantID == ext.TenantID && e.ExternalUserID == ext.ExternalUserID {
 			return ErrConflict
 		}
 	}

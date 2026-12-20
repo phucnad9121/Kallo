@@ -39,6 +39,7 @@ type Server struct {
 	blStore     *blacklistStore
 	telecom     *telecomStore
 	integ       integrationConfig
+	astdb       AstDBWriter
 	blSyncer    BlacklistSyncer
 	spyCtrl     SpyController
 	voiceTokens *voiceTokenStore
@@ -83,6 +84,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerAgentRoutes()
 	s.registerTelecomRoutes()
 	s.registerIntegrationRoutes()
+	s.registerIntegrationExtensionRoutes()
 	return s
 }
 

@@ -137,7 +137,7 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 - [x] **INT-2:** Webhook gửi đi `call.ended` (CDR + `recording_url`) và `call.ai_done`, ký HMAC `X-Kallo-Signature`, thử lại theo backoff, xoay vòng secret (secret cũ còn 24 giờ) → CRM mô phỏng nhận đúng chữ ký.
 - [x] **INT-3:** Đối soát `GET /calls?since=&until=` và `GET /calls/lookup?linked_id=` → khớp CDR vừa cúp máy.
 - [x] **INT-4:** `recording_url` ký tạm thời (`/recordings/{id}?exp=&sig=`), không cần JWT → sửa chữ ký 403, hết hạn 410.
-- [ ] **INT-5:** API máy nhánh cho CRM: tạo extension gắn user CRM, thời gian đổ chuông, voice-token cho máy nhánh cụ thể.
+- [x] **INT-5:** API máy nhánh cho CRM: tạo extension gắn user CRM, thời gian đổ chuông (AstDB `kallo/ring`), voice-token và trạng thái cho máy nhánh cụ thể → tạo lại cùng user không trùng, xóa thì thu hồi token.
 - [ ] **INT-6:** CRUD ring group và lời chào (upload/TTS) khớp `TelephonyRouting` của CRM.
 - [ ] **INT-7:** Hàng đợi webhook bền vững (Redis/asynq) để không mất lần thử lại khi khởi động lại backend.
 
