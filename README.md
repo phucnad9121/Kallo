@@ -2,7 +2,7 @@
 
 **Tổng đài ảo WebRTC mã nguồn mở, tích hợp AI phân tích cuộc gọi.**
 
-![Go](https://img.shields.io/badge/Go-1.23-00ADD8?logo=go) ![Vue 3](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs) ![Asterisk](https://img.shields.io/badge/Asterisk-22-F68F1E) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker) ![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
+![License: MIT](https://img.shields.io/badge/license-MIT-blue) ![Go](https://img.shields.io/badge/Go-1.23-00ADD8?logo=go) ![Vue 3](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs) ![Asterisk](https://img.shields.io/badge/Asterisk-22-F68F1E) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker) ![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen)
 
 Kallo là tổng đài ảo tự vận hành: Asterisk xử lý cuộc gọi, backend Go quản lý và điều khiển, SDK Web Component một file giúp nhúng softphone vào bất kỳ website hay CRM nào. Khi cuộc gọi kết thúc, AI tự gỡ băng ghi âm, tóm tắt và chấm điểm cuộc trò chuyện.
 
@@ -138,4 +138,4 @@ Build: `cd packages/sdk && npm install && npm run build`. Đầy đủ phương 
 
 ## License
 
-Xem file license của repository (sẽ bổ sung).
+Phát hành theo giấy phép [MIT](LICENSE).
