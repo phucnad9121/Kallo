@@ -47,7 +47,7 @@ func TestQueueCRUDAndMemberSync(t *testing.T) {
 	if recAdd.Code != http.StatusNoContent {
 		t.Fatalf("add member status = %d, want 204", recAdd.Code)
 	}
-	if len(syncer.added) != 1 || syncer.added[0] != "sales:101" {
+	if len(syncer.added) != 1 || syncer.added[0] != "sales:101@default.kallo.local" {
 		t.Fatalf("expected syncer QueueAdd sales:101, got %+v", syncer.added)
 	}
 }

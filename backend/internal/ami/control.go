@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"strings"
+
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 )
 
 // ActionSender là giao diện gửi lệnh AMI (được Client hiện thực).
@@ -21,7 +23,9 @@ func NewController(sender ActionSender) *Controller {
 }
 
 // Originate khởi tạo cuộc gọi Click-to-call: gọi máy agent trước rồi nối tới số đích.
+// agentExt là tên endpoint ("101@acme.kallo.local"); kênh nhận biến TENANT để dialplan định tuyến đúng tenant.
 func (c *Controller) Originate(ctx context.Context, agentExt, targetNumber, dialContext string) error {
+	tenantID, num := tenancy.ParseEndpoint(agentExt)
 	if dialContext == "" {
 		dialContext = "from-internal"
 	}
@@ -31,7 +35,8 @@ func (c *Controller) Originate(ctx context.Context, agentExt, targetNumber, dial
 		"Exten":    targetNumber,
 		"Context":  dialContext,
 		"Priority": "1",
-		"CallerID": fmt.Sprintf("ClickToCall <%s>", agentExt),
+		"Variable": "TENANT=" + tenantID,
+		"CallerID": fmt.Sprintf("ClickToCall <%s>", num),
 		"Async":    "true",
 	})
 	if err != nil {
@@ -69,6 +74,18 @@ func (c *Controller) ReloadPJSIP(ctx context.Context) error {
 	}
 	if resp["Response"] == "Error" {
 		return fmt.Errorf("pjsip reload failed: %s", resp["Message"])
+	}
+	return nil
+}
+
+// ReloadQueues nạp lại queues.conf (gồm file queue sinh theo tenant).
+func (c *Controller) ReloadQueues(ctx context.Context) error {
+	resp, err := c.sender.SendAction(ctx, map[string]string{"Action": "Command", "Command": "queue reload all"})
+	if err != nil {
+		return err
+	}
+	if resp["Response"] == "Error" {
+		return fmt.Errorf("queue reload failed: %s", resp["Message"])
 	}
 	return nil
 }
@@ -179,17 +196,19 @@ func (c *Controller) DBDelTree(ctx context.Context, family string) error {
 }
 
 // ChanSpy gọi máy nhánh Supervisor và nối vào kênh Agent ở chế độ nghe lén (listen) hoặc nhắc bài (whisper).
-func (c *Controller) ChanSpy(ctx context.Context, supervisorExt, targetExt, mode string) error {
+func (c *Controller) ChanSpy(ctx context.Context, tenantID, supervisorExt, targetExt, mode string) error {
 	prefix := "551"
 	if mode == "whisper" {
 		prefix = "552"
 	}
 	resp, err := c.sender.SendAction(ctx, map[string]string{
 		"Action":   "Originate",
-		"Channel":  "PJSIP/" + supervisorExt,
+		"Channel":  "PJSIP/" + tenancy.Endpoint(tenantID, supervisorExt),
 		"Context":  "supervisor-spy",
 		"Exten":    prefix + targetExt,
 		"Priority": "1",
+		// Dialplan dựng lại kênh đích PJSIP/<số>@<domain tenant> từ TENANT, nên không nghe lén chéo tenant được.
+		"Variable": "TENANT=" + tenantID,
 		"CallerID": fmt.Sprintf("ChanSpy-%s <%s>", mode, targetExt),
 		"Async":    "true",
 	})

@@ -115,13 +115,14 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 - [ ] **P2-5:** Quyền riêng tư dữ liệu cuộc gọi: phát thông báo ghi âm đầu cuộc gọi, bật/tắt gửi audio sang AI bên ngoài theo tenant và che thông tin nhạy cảm (PII).
 
 ## Phase 3 — Multi-tenant thật, Token SDK & Chiến dịch gọi ra
-- [ ] **P3-1:** Multi-tenant thật ở tầng Asterisk: tách riêng context dialplan, hàng đợi, lời chào IVR và máy nhánh theo từng doanh nghiệp (không chỉ dừng ở cột `tenant_id` trong DB).
+- [x] **P3-1:** Multi-tenant thật ở tầng Asterisk: tách riêng context dialplan, hàng đợi, lời chào IVR và máy nhánh theo từng doanh nghiệp (không chỉ dừng ở cột `tenant_id` trong DB). → endpoint `<số>@<tenant>.<suffix>`, `node scripts/verify-tenancy.mjs` đạt (hai tenant cùng số 101 không lẫn cuộc gọi/token/CDR).
+- [x] **P3-1b:** API tạo tenant (`POST /api/v1/tenants`), sinh `queues.conf` theo tenant, lời chào IVR theo tenant, định tuyến DID vào đúng tenant qua AstDB → `node scripts/verify-tenancy.mjs` 18/18. Trunk/DID/định tuyến lưu bảng `pbx_config`, nạp lại và đồng bộ AstDB khi khởi động.
 - [x] **P3-2:** Cấp phát `voice-token` ngắn hạn từ Backend cho `<voice-widget>` / `VoiceSDK` thay vì truyền trực tiếp mật khẩu SIP xuống trình duyệt.
 - [ ] **P3-3:** Chiến dịch gọi ra tự động (Outbound Campaign): nhập danh sách khách hàng, phân bổ cho Agent, theo dõi tiến độ, tỉ lệ kết nối và hẹn gọi lại.
 
 ## Phase 4 — Hạ tầng HTTPS/WSS & Chất lượng cuộc gọi ngoài đời (cần tên miền + VPS)
-- [ ] **P4-1:** Chuyển `ws://localhost` sang `wss://` và `https://` với tên miền & chứng chỉ TLS thật (Nginx/Caddy + Let's Encrypt) để Safari và điện thoại di động cấp quyền micro.
-- [ ] **P4-2:** Cấu hình Coturn với `external-ip` công khai chuẩn trên VPS, mở đúng dải cổng UDP/TLS.
+- [ ] **P4-1:** Chuyển `ws://localhost` sang `wss://` và `https://` với tên miền & chứng chỉ TLS thật (Nginx/Caddy + Let's Encrypt) để Safari và điện thoại di động cấp quyền micro. *(Đã có Caddy `--profile prod`: `/api`, `/ws`, `wss /sip`, HSTS; thử với `localhost` đạt, còn chờ tên miền thật.)*
+- [ ] **P4-2:** Cấu hình Coturn với `external-ip` công khai chuẩn trên VPS, mở đúng dải cổng UDP/TLS. *(Đã có `TURN_EXTERNAL_IP`, `TURN_URLS` trả kèm voice-token, tường lửa; còn chờ VPS để thử `relay`.)*
 - [ ] **P4-3:** Kiểm thử thực chiến ngoài đời: mạng yếu, mất gói (packet loss), chuyển mạng Wi-Fi ↔ 4G giữa cuộc gọi, tai nghe Bluetooth và mở nhiều tab song song.
 
 ## Phase 5 — Đường dây thật (SIP Trunk), Kiểm thử tải & Tối ưu chi phí AI
@@ -137,7 +138,7 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 - [x] **INT-2:** Webhook gửi đi `call.ended` (CDR + `recording_url`) và `call.ai_done`, ký HMAC `X-Kallo-Signature`, thử lại theo backoff, xoay vòng secret (secret cũ còn 24 giờ) → CRM mô phỏng nhận đúng chữ ký.
 - [x] **INT-3:** Đối soát `GET /calls?since=&until=` và `GET /calls/lookup?linked_id=` → khớp CDR vừa cúp máy.
 - [x] **INT-4:** `recording_url` ký tạm thời (`/recordings/{id}?exp=&sig=`), không cần JWT → sửa chữ ký 403, hết hạn 410.
-- [ ] **INT-5:** API máy nhánh cho CRM: tạo extension gắn user CRM, thời gian đổ chuông, voice-token cho máy nhánh cụ thể.
+- [x] **INT-5:** API máy nhánh cho CRM: tạo extension gắn user CRM, thời gian đổ chuông (AstDB `kallo/ring`), voice-token và trạng thái cho máy nhánh cụ thể → tạo lại cùng user không trùng, xóa thì thu hồi token.
 - [ ] **INT-6:** CRUD ring group và lời chào (upload/TTS) khớp `TelephonyRouting` của CRM.
 - [ ] **INT-7:** Hàng đợi webhook bền vững (Redis/asynq) để không mất lần thử lại khi khởi động lại backend.
 

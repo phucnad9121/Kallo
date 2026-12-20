@@ -1,0 +1,40 @@
+# Reverse proxy HTTPS/WSS cho Kallo (docker compose --profile prod).
+# Caddy tự xin và gia hạn chứng chỉ Let's Encrypt cho KALLO_DOMAIN (cần DNS trỏ về máy chủ
+# và cổng 80/443 mở). KALLO_DOMAIN=localhost thì dùng chứng chỉ nội bộ của Caddy để thử trên máy.
+{
+	email {$ACME_EMAIL:admin@localhost}
+}
+
+{$KALLO_DOMAIN:localhost} {
+	encode gzip
+
+	# REST API và WebSocket sự kiện realtime của backend Go.
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+	handle /ws {
+		reverse_proxy backend:8080
+	}
+
+	# SIP qua WebSocket bảo mật (wss://<domain>/sip) cho trình duyệt; TLS kết thúc ở Caddy,
+	# Asterisk vẫn nhận ws thường trong mạng Docker. Giữ kết nối lâu cho phiên đăng ký SIP.
+	handle /sip {
+		rewrite * /ws
+		reverse_proxy asterisk:8088 {
+			stream_timeout 24h
+			stream_close_delay 5s
+		}
+	}
+
+	# Dashboard (Vue) cho mọi đường dẫn còn lại.
+	handle {
+		reverse_proxy web:80
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

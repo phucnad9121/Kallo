@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/phucnad9121/kallo/backend/internal/domain"
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 )
 
 // Reloader nạp lại cấu hình PJSIP trên Asterisk (được ami.Controller hiện thực).
@@ -17,7 +18,8 @@ type Reloader interface {
 	ReloadPJSIP(ctx context.Context) error
 }
 
-// PJSIPProvisioner sinh file pjsip_generated.conf từ danh sách extension và yêu cầu Asterisk nạp lại.
+// PJSIPProvisioner sinh file pjsip_generated.conf từ danh sách extension của MỌI tenant
+// (một file chung) và yêu cầu Asterisk nạp lại.
 type PJSIPProvisioner struct {
 	OutPath  string
 	Reloader Reloader
@@ -30,23 +32,20 @@ func (p *PJSIPProvisioner) Sync(ctx context.Context, exts []domain.Extension) er
 		if !e.Active {
 			continue
 		}
-		// Hai auth: mật khẩu cố định và voice-token (tok-<số>, xem httpapi/voice_token.go).
-		fmt.Fprintf(&b, "\n[%s](webrtc-endpoint-template)\ntype=endpoint\naors=%s\nauth=%s,tok-%s\ncallerid=\"%s\" <%s>\n",
-			e.Number, e.Number, e.Number, e.Number, e.DisplayName, e.Number)
-		fmt.Fprintf(&b, "\n[%s]\ntype=aor\nmax_contacts=5\nremove_existing=yes\n", e.Number)
-		fmt.Fprintf(&b, "\n[%s]\ntype=auth\nauth_type=digest\nusername=%s\npassword=%s\n", e.Number, e.Number, e.Password)
+		// Endpoint/aor "<số>@<tenant>.<suffix>": PJSIP nhận diện theo user@domain nên các tenant
+		// trùng số không lẫn nhau. set_var TENANT cho dialplan biết kênh thuộc tenant nào.
+		ep := tenancy.Endpoint(e.TenantID, e.Number)
+		auth, tok := tenancy.AuthID(e.TenantID, e.Number), tenancy.TokenAuthID(e.TenantID, e.Number)
+		// Hai auth: mật khẩu cố định và voice-token (xem httpapi/voice_token.go).
+		fmt.Fprintf(&b, "\n[%s](webrtc-endpoint-template)\ntype=endpoint\naors=%s\nauth=%s,%s\ncallerid=\"%s\" <%s>\nset_var=TENANT=%s\n",
+			ep, ep, auth, tok, e.DisplayName, e.Number, e.TenantID)
+		fmt.Fprintf(&b, "\n[%s]\ntype=aor\nmax_contacts=5\nremove_existing=yes\n", ep)
+		fmt.Fprintf(&b, "\n[%s]\ntype=auth\nauth_type=digest\nusername=%s\npassword=%s\n", auth, e.Number, e.Password)
 		// Dự phòng khi AstDB chưa có token: mật khẩu ngẫu nhiên không ai biết (token cũ bị từ chối).
-		fmt.Fprintf(&b, "\n[tok-%s]\ntype=auth\nauth_type=digest\nusername=%s\npassword=%s\n", e.Number, e.Number, randomHex(20))
+		fmt.Fprintf(&b, "\n[%s]\ntype=auth\nauth_type=digest\nusername=%s\npassword=%s\n", tok, e.Number, randomHex(20))
 	}
 	if p.OutPath != "" {
-		if err := os.MkdirAll(filepath.Dir(p.OutPath), 0o755); err != nil {
-			return err
-		}
-		tmp := p.OutPath + ".tmp"
-		if err := os.WriteFile(tmp, []byte(b.String()), 0o644); err != nil {
-			return err
-		}
-		if err := os.Rename(tmp, p.OutPath); err != nil {
+		if err := writeAtomic(p.OutPath, b.String()); err != nil {
 			return err
 		}
 	}
@@ -54,6 +53,18 @@ func (p *PJSIPProvisioner) Sync(ctx context.Context, exts []domain.Extension) er
 		return p.Reloader.ReloadPJSIP(ctx)
 	}
 	return nil
+}
+
+// writeAtomic ghi file qua file tạm rồi đổi tên để Asterisk không đọc phải file dở dang.
+func writeAtomic(path, content string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 func randomHex(n int) string {

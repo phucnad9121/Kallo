@@ -12,6 +12,7 @@ import type { SessionDescriptionHandler } from 'sip.js/lib/platform/web';
 import { TypedEventEmitter } from './events';
 import type {
   CallInfo,
+  IceServerConfig,
   VoiceSDKConfig,
   VoiceSDKEventName,
   VoiceSDKListener,
@@ -23,6 +24,8 @@ interface SipCredentials {
   server: string;
   extension: string;
   password: string;
+  /** Domain SIP của tenant; trống thì dùng hostname của server. */
+  domain?: string;
 }
 
 // Làm mới token khi đã dùng 80% thời hạn còn lại (backend cấp mật khẩu mới khi còn < 25%).
@@ -33,6 +36,7 @@ const TOKEN_REFRESH_MIN_MS = 30_000;
 export class VoiceSDK {
   protected config: VoiceSDKConfig | null = null;
   protected sip: SipCredentials | null = null;
+  protected tokenIceServers: IceServerConfig[] | undefined;
   protected tokenTimer: ReturnType<typeof setTimeout> | null = null;
   protected emitter = new TypedEventEmitter();
   protected ua: UserAgent | null = null;
@@ -52,9 +56,10 @@ export class VoiceSDK {
 
   init(config: VoiceSDKConfig): void {
     this.config = { autoReconnect: true, ...config };
+    this.tokenIceServers = undefined;
     this.sip = config.tokenProvider
       ? null
-      : { server: config.server, extension: config.extension, password: config.password };
+      : { server: config.server, extension: config.extension, password: config.password, ...(config.domain ? { domain: config.domain } : {}) };
   }
 
   /** Lấy voice-token mới, cập nhật mật khẩu cho các lần đăng ký sau và hẹn lần làm mới kế tiếp. */
@@ -72,7 +77,8 @@ export class VoiceSDK {
       });
       throw err;
     }
-    this.sip = { server: tok.server, extension: tok.extension, password: tok.password };
+    this.sip = { server: tok.server, extension: tok.extension, password: tok.password, ...(tok.domain ? { domain: tok.domain } : {}) };
+    this.tokenIceServers = tok.ice_servers;
     // SIP.js đọc mật khẩu từ configuration mỗi khi bị thách thức (401), nên đổi tại chỗ là đủ.
     if (this.ua) this.ua.configuration.authorizationPassword = tok.password;
     this.scheduleTokenRefresh(new Date(tok.expires_at).getTime() - Date.now());
@@ -96,8 +102,10 @@ export class VoiceSDK {
 
   protected getPeerConfig(): RTCConfiguration {
     const cfg: RTCConfiguration = {};
-    if (this.config?.iceServers !== undefined) {
-      cfg.iceServers = this.config.iceServers as RTCIceServer[];
+    // Mảng rỗng là cấu hình có chủ đích: không rơi về TURN của token hoặc STUN mặc định.
+    const ice = this.config?.iceServers ?? this.tokenIceServers;
+    if (ice !== undefined) {
+      cfg.iceServers = ice as RTCIceServer[];
     } else if (this.sip && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(this.sip.server).hostname)) {
       // SIP.js mặc định gọi STUN Google và có thể chờ 5 giây trước INVITE.
       // Local không cần STUN ngoài; mảng rỗng ghi đè mặc định của SIP.js.
@@ -127,9 +135,10 @@ export class VoiceSDK {
 
   async register(): Promise<void> {
     if (!this.config) throw new Error('VoiceSDK chưa được init()');
-    const { server, extension, password } = this.sip ?? (await this.refreshToken());
+    const { server, extension, password, domain: sipDomain } = this.sip ?? (await this.refreshToken());
     const { displayName } = this.config;
-    const domain = new URL(server).hostname;
+    // Tenant nằm ở domain SIP (101@acme.kallo.local); không có thì dùng hostname (tenant mặc định).
+    const domain = sipDomain || new URL(server).hostname;
     const uri = UserAgent.makeURI(`sip:${extension}@${domain}`);
     if (!uri) throw new Error(`SIP URI không hợp lệ: sip:${extension}@${domain}`);
 
@@ -231,7 +240,7 @@ export class VoiceSDK {
   async call(targetNumber: string): Promise<void> {
     if (!this.ua || !this.sip) throw new Error('Chưa đăng ký VoiceSDK');
     if (this.session) throw new Error('Đang có cuộc gọi hoạt động');
-    const domain = new URL(this.sip.server).hostname;
+    const domain = this.sip.domain || new URL(this.sip.server).hostname;
     const target = UserAgent.makeURI(`sip:${targetNumber}@${domain}`);
     if (!target) throw new Error(`Số đích không hợp lệ: ${targetNumber}`);
 
@@ -354,7 +363,7 @@ export class VoiceSDK {
     if (!this.session || this.session.state !== SessionState.Established || !this.sip) {
       throw new Error('Không có cuộc gọi đang kết nối để chuyển máy');
     }
-    const domain = new URL(this.sip.server).hostname;
+    const domain = this.sip.domain || new URL(this.sip.server).hostname;
     const target = UserAgent.makeURI(`sip:${targetNumber}@${domain}`);
     if (!target) throw new Error(`Số đích chuyển máy không hợp lệ: ${targetNumber}`);
     await this.session.refer(target);

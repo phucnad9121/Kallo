@@ -8,6 +8,8 @@ import (
 
 	"github.com/phucnad9121/kallo/backend/internal/domain"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
+
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 )
 
 func (s *Server) registerExtensionRoutes() {
@@ -32,7 +34,7 @@ func (s *Server) handleCreateExtension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ext := domain.Extension{
-		ID:          "ext-" + req.Number,
+		ID:          extensionID(c.TenantID, req.Number),
 		TenantID:    c.TenantID,
 		Number:      req.Number,
 		DisplayName: req.DisplayName,
@@ -48,7 +50,7 @@ func (s *Server) handleCreateExtension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.provisioner != nil {
-		if err := s.provisioner.Sync(r.Context(), s.store.ListExtensions(c.TenantID)); err != nil {
+		if err := s.provisioner.Sync(r.Context(), s.store.ListAllExtensions()); err != nil {
 			writeError(w, http.StatusInternalServerError, "provisioning failed: "+err.Error())
 			return
 		}
@@ -64,9 +66,17 @@ func (s *Server) handleDeleteExtension(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.provisioner != nil {
-		_ = s.provisioner.Sync(r.Context(), s.store.ListExtensions(c.TenantID))
+		_ = s.provisioner.Sync(r.Context(), s.store.ListAllExtensions())
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// extensionID là khóa chính duy nhất giữa các tenant (tenant mặc định giữ dạng cũ "ext-<số>").
+func extensionID(tenantID, number string) string {
+	if tenantID == tenancy.Default {
+		return "ext-" + number
+	}
+	return "ext-" + tenantID + "-" + number
 }
 
 func randHex(n int) string {

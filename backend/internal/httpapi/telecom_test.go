@@ -54,7 +54,7 @@ func TestTelecomConfigFlow(t *testing.T) {
 	var pv map[string]string
 	_ = json.Unmarshal(telecomDo(t, srv, tok, "GET", "/api/v1/pbx/config-preview", "").Body.Bytes(), &pv)
 	prev := pv["pjsip"] + pv["extensions"]
-	for _, want := range []string{"type=registration", "exten => 19001234,1,Queue(sales)", "exten => _09X.,1,Set(CALLERID(num)=19001234)", "Dial(PJSIP/${EXTEN}@vt,60)"} {
+	for _, want := range []string{"type=registration", "exten => 19001234,1,Set(TENANT=", "exten => _09X.,1,Set(CALLERID(num)=19001234)", "Dial(PJSIP/${EXTEN}@vt,60)"} {
 		if !strings.Contains(prev, want) {
 			t.Fatalf("preview missing %q: %s", want, prev)
 		}

@@ -8,11 +8,11 @@ import (
 
 func TestCallTrackerAllSixScenarios(t *testing.T) {
 	tests := []struct {
-		fixture     string
-		wantTypes   []string
-		wantDisp    string
-		wantQueue   string
-		wantAgent   string
+		fixture   string
+		wantTypes []string
+		wantDisp  string
+		wantQueue string
+		wantAgent string
 	}{
 		{
 			fixture:   "01-internal-answered.ami",

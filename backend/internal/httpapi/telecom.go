@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -9,6 +10,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/phucnad9121/kallo/backend/internal/repository"
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 )
 
 // Cấu hình viễn thông (SIP Trunk, đầu số DID, định tuyến vào/ra) theo tenant.
@@ -61,8 +65,75 @@ type telecomConfig struct {
 }
 
 type telecomStore struct {
-	mu    sync.Mutex
-	byTen map[string]*telecomConfig
+	mu      sync.Mutex
+	byTen   map[string]*telecomConfig
+	persist repository.PBXConfigStore // nil: chỉ giữ trong bộ nhớ
+}
+
+// telecomSnapshot là dạng JSON lưu vào pbx_config (gồm cả mật khẩu trunk để đăng ký lại).
+type telecomSnapshot struct {
+	Trunks   []Trunk         `json:"trunks"`
+	DIDs     []DID           `json:"dids"`
+	Inbound  []InboundRoute  `json:"inbound"`
+	Outbound []OutboundRoute `json:"outbound"`
+}
+
+func newTelecomConfig() *telecomConfig {
+	return &telecomConfig{trunks: map[string]Trunk{}, dids: map[string]DID{}, inbound: map[string]InboundRoute{}, outbound: map[string]OutboundRoute{}}
+}
+
+// update như with nhưng ghi lại cấu hình của tenant xuống kho bền vững sau khi sửa.
+func (t *telecomStore) update(tenantID string, fn func(c *telecomConfig)) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	c := t.byTen[tenantID]
+	if c == nil {
+		c = newTelecomConfig()
+		t.byTen[tenantID] = c
+	}
+	fn(c)
+	if t.persist == nil {
+		return nil
+	}
+	data, err := json.Marshal(telecomSnapshot{sortedValues(c.trunks), sortedValues(c.dids), sortedValues(c.inbound), sortedValues(c.outbound)})
+	if err != nil {
+		return err
+	}
+	return t.persist.SavePBXConfig(tenantID, data)
+}
+
+// load nạp cấu hình mọi tenant từ kho bền vững (gọi một lần khi khởi động).
+func (t *telecomStore) load() error {
+	if t.persist == nil {
+		return nil
+	}
+	all, err := t.persist.LoadPBXConfigs()
+	if err != nil {
+		return err
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for ten, data := range all {
+		var snap telecomSnapshot
+		if err := json.Unmarshal(data, &snap); err != nil {
+			return fmt.Errorf("pbx_config %s: %w", ten, err)
+		}
+		c := newTelecomConfig()
+		for _, x := range snap.Trunks {
+			c.trunks[x.Name] = x
+		}
+		for _, x := range snap.DIDs {
+			c.dids[x.Number] = x
+		}
+		for _, x := range snap.Inbound {
+			c.inbound[x.DID] = x
+		}
+		for _, x := range snap.Outbound {
+			c.outbound[x.ID] = x
+		}
+		t.byTen[ten] = c
+	}
+	return nil
 }
 
 func newTelecomStore() *telecomStore { return &telecomStore{byTen: map[string]*telecomConfig{}} }
@@ -73,10 +144,36 @@ func (t *telecomStore) with(tenantID string, fn func(c *telecomConfig)) {
 	defer t.mu.Unlock()
 	c := t.byTen[tenantID]
 	if c == nil {
-		c = &telecomConfig{trunks: map[string]Trunk{}, dids: map[string]DID{}, inbound: map[string]InboundRoute{}, outbound: map[string]OutboundRoute{}}
+		c = newTelecomConfig()
 		t.byTen[tenantID] = c
 	}
 	fn(c)
+}
+
+// didOwner trả tenant đang giữ số DID ("" nếu chưa ai giữ).
+func (t *telecomStore) didOwner(number string) string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for ten, c := range t.byTen {
+		if _, ok := c.dids[number]; ok {
+			return ten
+		}
+	}
+	return ""
+}
+
+var reExtNumber = regexp.MustCompile(`^[0-9]{2,6}$`)
+
+// validInboundTarget: đích được ghi vào AstDB và dùng trong dialplan nên kiểm tra chặt.
+func validInboundTarget(ir InboundRoute) bool {
+	switch ir.TargetType {
+	case "queue":
+		return reQueueName.MatchString(ir.Target)
+	case "extension":
+		return reExtNumber.MatchString(ir.Target)
+	default: // ivr: hiện chỉ có kịch bản chính
+		return ir.Target == "main"
+	}
 }
 
 func sortedValues[T any](m map[string]T) []T {
@@ -173,13 +270,17 @@ func (s *Server) handleCreateTrunk(w http.ResponseWriter, r *http.Request) {
 	}
 	t.CreatedAt = time.Now().UTC()
 	conflict := false
-	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+	if err := s.telecom.update(claimsFrom(r).TenantID, func(c *telecomConfig) {
 		if _, ok := c.trunks[t.Name]; ok {
 			conflict = true
 			return
 		}
 		c.trunks[t.Name] = t
-	})
+	}); err != nil {
+		s.logger.Error("save pbx config failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "save pbx config failed")
+		return
+	}
 	if conflict {
 		writeError(w, http.StatusConflict, "trunk already exists")
 		return
@@ -190,7 +291,7 @@ func (s *Server) handleCreateTrunk(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleDeleteTrunk(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	inUse := false
-	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+	if err := s.telecom.update(claimsFrom(r).TenantID, func(c *telecomConfig) {
 		for _, d := range c.dids {
 			inUse = inUse || d.Trunk == name
 		}
@@ -200,7 +301,11 @@ func (s *Server) handleDeleteTrunk(w http.ResponseWriter, r *http.Request) {
 		if !inUse {
 			delete(c.trunks, name)
 		}
-	})
+	}); err != nil {
+		s.logger.Error("save pbx config failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "save pbx config failed")
+		return
+	}
 	if inUse {
 		writeError(w, http.StatusConflict, "trunk is used by a DID or outbound route")
 		return
@@ -231,8 +336,14 @@ func (s *Server) handleCreateDID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.CreatedAt = time.Now().UTC()
+	tenantID := claimsFrom(r).TenantID
+	// Một số DID chỉ thuộc một tenant: cuộc gọi vào được định tuyến theo số.
+	if owner := s.telecom.didOwner(d.Number); owner != "" {
+		writeError(w, http.StatusConflict, "did already exists")
+		return
+	}
 	status, msg := http.StatusCreated, ""
-	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+	if err := s.telecom.update(tenantID, func(c *telecomConfig) {
 		if _, ok := c.trunks[d.Trunk]; !ok {
 			status, msg = http.StatusBadRequest, "trunk not found"
 		} else if _, ok := c.dids[d.Number]; ok {
@@ -240,20 +351,40 @@ func (s *Server) handleCreateDID(w http.ResponseWriter, r *http.Request) {
 		} else {
 			c.dids[d.Number] = d
 		}
-	})
+	}); err != nil {
+		s.logger.Error("save pbx config failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "save pbx config failed")
+		return
+	}
 	if msg != "" {
 		writeError(w, status, msg)
 		return
+	}
+	// did/<số> = tenant: [from-trunk] đọc để biết cuộc gọi vào thuộc tenant nào.
+	if s.astdb != nil {
+		if err := s.astdb.DBPut(r.Context(), "did", d.Number, tenantID); err != nil {
+			s.logger.Warn("astdb did put failed", "did", d.Number, "error", err)
+		}
 	}
 	writeJSON(w, status, d)
 }
 
 func (s *Server) handleDeleteDID(w http.ResponseWriter, r *http.Request) {
 	num := r.PathValue("number")
-	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+	owned := false
+	if err := s.telecom.update(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		_, owned = c.dids[num]
 		delete(c.dids, num)
 		delete(c.inbound, num) // bỏ luôn định tuyến vào của số này
-	})
+	}); err != nil {
+		s.logger.Error("save pbx config failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "save pbx config failed")
+		return
+	}
+	if owned && s.astdb != nil {
+		_ = s.astdb.DBDel(r.Context(), "did", num)
+		_ = s.astdb.DBDel(r.Context(), "didroute", num)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -275,26 +406,47 @@ func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "target_type must be queue, extension or ivr")
 		return
 	}
-	if ir.Target == "" || strings.ContainsAny(ir.Target, " ,;()") {
+	if !validInboundTarget(ir) {
 		writeError(w, http.StatusBadRequest, "target is invalid")
 		return
 	}
 	found := false
-	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+	if err := s.telecom.update(claimsFrom(r).TenantID, func(c *telecomConfig) {
 		if _, found = c.dids[ir.DID]; found {
 			c.inbound[ir.DID] = ir
 		}
-	})
+	}); err != nil {
+		s.logger.Error("save pbx config failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "save pbx config failed")
+		return
+	}
 	if !found {
 		writeError(w, http.StatusBadRequest, "did not found")
 		return
+	}
+	// didroute/<số> = "<loại>:<đích>": [from-trunk] rẽ nhánh theo đây (chưa có thì vào IVR).
+	if s.astdb != nil {
+		if err := s.astdb.DBPut(r.Context(), "didroute", ir.DID, ir.TargetType+":"+ir.Target); err != nil {
+			s.logger.Warn("astdb didroute put failed", "did", ir.DID, "error", err)
+		}
 	}
 	writeJSON(w, http.StatusOK, ir)
 }
 
 func (s *Server) handleDeleteInbound(w http.ResponseWriter, r *http.Request) {
 	did := r.PathValue("did")
-	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) { delete(c.inbound, did) })
+	owned := false
+	if err := s.telecom.update(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		_, owned = c.inbound[did]
+		delete(c.inbound, did)
+	}); err != nil {
+		s.logger.Error("save pbx config failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "save pbx config failed")
+		return
+	}
+	if owned && s.astdb != nil {
+		_ = s.astdb.DBDel(r.Context(), "didroute", did)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -323,7 +475,7 @@ func (s *Server) handleCreateOutbound(w http.ResponseWriter, r *http.Request) {
 	}
 	o.ID = "or-" + o.Prefix
 	status, msg := http.StatusCreated, ""
-	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+	if err := s.telecom.update(claimsFrom(r).TenantID, func(c *telecomConfig) {
 		if _, ok := c.trunks[o.Trunk]; !ok {
 			status, msg = http.StatusBadRequest, "trunk not found"
 		} else if _, ok := c.outbound[o.ID]; ok {
@@ -331,7 +483,11 @@ func (s *Server) handleCreateOutbound(w http.ResponseWriter, r *http.Request) {
 		} else {
 			c.outbound[o.ID] = o
 		}
-	})
+	}); err != nil {
+		s.logger.Error("save pbx config failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "save pbx config failed")
+		return
+	}
 	if msg != "" {
 		writeError(w, status, msg)
 		return
@@ -341,7 +497,11 @@ func (s *Server) handleCreateOutbound(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeleteOutbound(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) { delete(c.outbound, id) })
+	if err := s.telecom.update(claimsFrom(r).TenantID, func(c *telecomConfig) { delete(c.outbound, id) }); err != nil {
+		s.logger.Error("save pbx config failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "save pbx config failed")
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -351,7 +511,7 @@ func (s *Server) handleConfigPreview(w http.ResponseWriter, r *http.Request) {
 	var pj, ext strings.Builder
 	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
 		pj.WriteString(renderPJSIP(sortedValues(c.trunks)))
-		ext.WriteString(renderDialplan(sortedValues(c.inbound), sortedValues(c.outbound)))
+		ext.WriteString(renderDialplan(claimsFrom(r).TenantID, sortedValues(c.inbound), sortedValues(c.outbound)))
 	})
 	writeJSON(w, http.StatusOK, map[string]string{"pjsip": pj.String(), "extensions": ext.String()})
 }
@@ -374,17 +534,17 @@ func renderPJSIP(trunks []Trunk) string {
 	return b.String()
 }
 
-func renderDialplan(in []InboundRoute, out []OutboundRoute) string {
+func renderDialplan(tenantID string, in []InboundRoute, out []OutboundRoute) string {
 	var b strings.Builder
 	b.WriteString("[from-trunk]\n")
 	for _, r := range in {
 		switch r.TargetType {
 		case "queue":
-			fmt.Fprintf(&b, "exten => %s,1,Queue(%s)\n", r.DID, r.Target)
+			fmt.Fprintf(&b, "exten => %s,1,Set(TENANT=%s)\n same => n,Queue(%s)\n", r.DID, tenantID, tenancy.QueueName(tenantID, r.Target))
 		case "extension":
-			fmt.Fprintf(&b, "exten => %s,1,Dial(PJSIP/%s,30)\n", r.DID, r.Target)
+			fmt.Fprintf(&b, "exten => %s,1,Set(TENANT=%s)\n same => n,Dial(PJSIP/%s,30)\n", r.DID, tenantID, tenancy.Endpoint(tenantID, r.Target))
 		case "ivr":
-			fmt.Fprintf(&b, "exten => %s,1,Goto(%s,s,1)\n", r.DID, r.Target)
+			fmt.Fprintf(&b, "exten => %s,1,Set(TENANT=%s)\n same => n,Goto(ivr-main,s,1)\n", r.DID, tenantID)
 		}
 	}
 	b.WriteString("\n[outbound]\n")
@@ -403,4 +563,42 @@ func nonNil[T any](v []T) []T {
 		return []T{}
 	}
 	return v
+}
+
+// WithPBXConfigStore lưu trunk/DID/định tuyến xuống kho bền vững (Postgres khi có DATABASE_URL).
+func WithPBXConfigStore(ps repository.PBXConfigStore) Option {
+	return func(s *Server) { s.telecom.persist = ps }
+}
+
+// LoadTelecom nạp cấu hình viễn thông đã lưu và đẩy lại khóa định tuyến DID vào AstDB
+// (AstDB mất khi container Asterisk được tạo lại). Trả số DID đã đồng bộ.
+func (s *Server) LoadTelecom(ctx context.Context) (int, error) {
+	if err := s.telecom.load(); err != nil {
+		return 0, err
+	}
+	if s.astdb == nil {
+		return 0, nil
+	}
+	type kv struct{ fam, key, val string }
+	var puts []kv
+	s.telecom.mu.Lock()
+	for ten, c := range s.telecom.byTen {
+		for num := range c.dids {
+			puts = append(puts, kv{"did", num, ten})
+		}
+		for num, ir := range c.inbound {
+			puts = append(puts, kv{"didroute", num, ir.TargetType + ":" + ir.Target})
+		}
+	}
+	s.telecom.mu.Unlock()
+	n := 0
+	for _, p := range puts {
+		if err := s.astdb.DBPut(ctx, p.fam, p.key, p.val); err != nil {
+			return n, err
+		}
+		if p.fam == "did" {
+			n++
+		}
+	}
+	return n, nil
 }

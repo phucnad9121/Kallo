@@ -12,6 +12,8 @@ services:
     environment:
       TZ: ${TZ}
       AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
+      # Đuôi domain SIP theo tenant (<tenant>.<suffix>); dialplan [sub-tenant] đọc qua ENV().
+      SIP_DOMAIN_SUFFIX: ${SIP_DOMAIN_SUFFIX:-kallo.local}
       # SIP Trunk Viettel: gen-trunk.sh đọc các biến này; dialplan đọc VIETTEL_HOTLINE.
       VIETTEL_TRUNK_HOST: ${VIETTEL_TRUNK_HOST:-}
       VIETTEL_TRUNK_OUT_PORT: ${VIETTEL_TRUNK_OUT_PORT:-}
@@ -191,6 +193,13 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8081}
       RECORDING_URL_TTL: ${RECORDING_URL_TTL:-1h}
       WEBHOOK_ALLOW_HTTP: ${WEBHOOK_ALLOW_HTTP:-false}
+      # Origin trình duyệt được gọi API ("*" khi dev; production đặt https://<domain>,https://<crm>).
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      SIP_DOMAIN_SUFFIX: ${SIP_DOMAIN_SUFFIX:-kallo.local}
+      # STUN/TURN trả kèm voice-token, ví dụ turn:kallo.vn:3478?transport=udp,turn:kallo.vn:3478?transport=tcp
+      TURN_URLS: ${TURN_URLS:-}
+      TURN_USER: ${TURN_USER}
+      TURN_PASSWORD: ${TURN_PASSWORD}
       AMI_USER: kallo
       AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
       RECORDINGS_DIR: /var/spool/asterisk/recordings
@@ -221,6 +230,10 @@ services:
     build:
       context: ./packages
       dockerfile: dashboard/Dockerfile
+      # Địa chỉ Dashboard gọi tới, gắn lúc build. Sau Caddy dùng cùng tên miền: https://<domain>/api/v1
+      args:
+        VITE_API_BASE: ${PUBLIC_API_BASE:-http://127.0.0.1:8081/api/v1}
+        VITE_WS_BASE: ${PUBLIC_WS_BASE:-ws://127.0.0.1:8081/ws}
     container_name: kallo-web
     restart: unless-stopped
     depends_on:
@@ -267,6 +280,32 @@ services:
     networks:
       - kallo-net
 
+  # ------------------------------------------------ Reverse proxy HTTPS/WSS
+  # Chỉ bật khi triển khai có tên miền:  docker compose --profile prod up -d
+  # Mở cổng 80/443 ra internet; các dịch vụ khác vẫn chỉ ở 127.0.0.1 hoặc trong mạng Docker.
+  proxy:
+    image: caddy:2.10-alpine
+    container_name: kallo-proxy
+    profiles: ["prod"]
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - web
+    environment:
+      KALLO_DOMAIN: ${KALLO_DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Chứng chỉ và khóa ACME: phải giữ qua các lần tạo lại container (tránh bị Let's Encrypt giới hạn).
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - kallo-net
+
   # ------------------------------------------------- Chống dò mật khẩu SIP
   # Chỉ bật khi chạy trên máy chủ Linux mở cổng SIP ra internet:
   #   docker compose --profile security up -d fail2ban
@@ -289,6 +328,8 @@ services:
       - asterisk_logs:/var/log/asterisk:ro
 
 volumes:
+  caddy_data:
+  caddy_config:
   # Dữ liệu Postgres 16 cũ (đã chuyển sang postgres_data). Giữ lại để quay về nếu cần;
   # xóa khi chắc chắn không dùng nữa: docker volume rm kallo_pgdata
   pgdata:

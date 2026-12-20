@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/phucnad9121/kallo/backend/internal/repository"
+
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 )
 
 // Voice-token: mật khẩu SIP tạm thời cho trình duyệt, thay vì mật khẩu cố định của máy nhánh.
@@ -29,13 +31,25 @@ type VoiceTokenSyncer interface {
 
 // VoiceToken là thông tin đăng ký SIP trả cho trình duyệt.
 type VoiceToken struct {
-	Server    string    `json:"server"`
-	Extension string    `json:"extension"`
+	Server    string `json:"server"`
+	Extension string `json:"extension"`
+	// Domain là domain SIP của tenant: trình duyệt đăng ký sip:<extension>@<domain>.
+	Domain    string    `json:"domain"`
 	Password  string    `json:"password"`
 	ExpiresAt time.Time `json:"expires_at"`
+	// IceServers là STUN/TURN trình duyệt dùng để xuyên NAT (từ TURN_URLS); trống thì bỏ qua.
+	IceServers []IceServer `json:"ice_servers,omitempty"`
+}
+
+// IceServer khớp RTCIceServer của trình duyệt.
+type IceServer struct {
+	URLs       []string `json:"urls"`
+	Username   string   `json:"username,omitempty"`
+	Credential string   `json:"credential,omitempty"`
 }
 
 type voiceTokenEntry struct {
+	tenant    string
 	ext       string
 	password  string
 	expiresAt time.Time
@@ -47,6 +61,7 @@ type voiceTokenStore struct {
 	server string
 	now    func() time.Time
 	byExt  map[string]voiceTokenEntry // tenantID/ext -> token đang hiệu lực
+	ice    []IceServer
 	syncer VoiceTokenSyncer
 }
 
@@ -63,23 +78,23 @@ func (v *voiceTokenStore) issue(ctx context.Context, tenantID, ext string) (Voic
 	now := v.now()
 	e, ok := v.byExt[key]
 	if !ok || e.expiresAt.Sub(now) < v.ttl/4 {
-		e = voiceTokenEntry{ext: ext, password: randHex(16), expiresAt: now.Add(v.ttl)}
+		e = voiceTokenEntry{tenant: tenantID, ext: ext, password: randHex(16), expiresAt: now.Add(v.ttl)}
 		val, _ := json.Marshal(map[string]string{
 			"type": "auth", "auth_type": "digest", "username": ext, "password": e.password,
 		})
-		if err := v.syncer.DBPut(ctx, voiceTokenFamily, "tok-"+ext, string(val)); err != nil {
+		if err := v.syncer.DBPut(ctx, voiceTokenFamily, tenancy.TokenAuthID(tenantID, ext), string(val)); err != nil {
 			return VoiceToken{}, err
 		}
 		v.byExt[key] = e
 	}
-	return VoiceToken{Server: v.server, Extension: ext, Password: e.password, ExpiresAt: e.expiresAt}, nil
+	return VoiceToken{Server: v.server, Extension: ext, Domain: tenancy.Domain(tenantID), Password: e.password, ExpiresAt: e.expiresAt, IceServers: v.ice}, nil
 }
 
 // revoke thu hồi ngay token của một máy nhánh (đổi người dùng / xóa nhân viên).
 func (v *voiceTokenStore) revoke(ctx context.Context, tenantID, ext string) error {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if err := v.syncer.DBDel(ctx, voiceTokenFamily, "tok-"+ext); err != nil {
+	if err := v.syncer.DBDel(ctx, voiceTokenFamily, tenancy.TokenAuthID(tenantID, ext)); err != nil {
 		return err
 	}
 	delete(v.byExt, tenantID+"/"+ext)
@@ -95,7 +110,7 @@ func (v *voiceTokenStore) revokeExpired(ctx context.Context) int {
 		if v.now().Before(e.expiresAt) {
 			continue
 		}
-		if err := v.syncer.DBDel(ctx, voiceTokenFamily, "tok-"+e.ext); err == nil {
+		if err := v.syncer.DBDel(ctx, voiceTokenFamily, tenancy.TokenAuthID(e.tenant, e.ext)); err == nil {
 			delete(v.byExt, key)
 			n++
 		}

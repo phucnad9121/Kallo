@@ -39,9 +39,12 @@ type Server struct {
 	blStore     *blacklistStore
 	telecom     *telecomStore
 	integ       integrationConfig
+	astdb       AstDBWriter
 	blSyncer    BlacklistSyncer
 	spyCtrl     SpyController
 	voiceTokens *voiceTokenStore
+	tenants     repository.TenantStore
+	queueProv   *provisioning.QueueProvisioner
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -57,6 +60,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		corsOrigin: "*",
 		loginLimit: newLoginLimiter(10, time.Minute),
 		bhStore:    newBusinessHoursStore(),
+		tenants:    repository.NewMemoryTenantStore(),
 		cbStore:    newCallbackStore(),
 		blStore:    newBlacklistStore(),
 		telecom:    newTelecomStore(),
@@ -71,6 +75,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.mux.HandleFunc("GET /ws", s.hub.ServeWS(s.tokens))
 	s.registerExtensionRoutes()
 	s.registerQueueRoutes()
+	s.registerTenantRoutes()
 	s.registerCallRoutes()
 	s.registerStatsRoutes()
 	s.registerAgentStatusRoutes()
@@ -83,6 +88,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerAgentRoutes()
 	s.registerTelecomRoutes()
 	s.registerIntegrationRoutes()
+	s.registerIntegrationExtensionRoutes()
 	return s
 }
 
@@ -96,6 +102,18 @@ func WithVoiceTokens(server string, ttl time.Duration, syncer VoiceTokenSyncer) 
 		s.voiceTokens.syncer = syncer
 	}
 }
+
+// WithIceServers gắn STUN/TURN vào mọi voice-token (gọi sau WithVoiceTokens).
+func WithIceServers(ice []IceServer) Option {
+	return func(s *Server) {
+		if s.voiceTokens != nil {
+			s.voiceTokens.ice = ice
+		}
+	}
+}
+
+// WithCORSOrigin giới hạn origin được gọi API từ trình duyệt (mặc định "*").
+func WithCORSOrigin(origin string) Option { return func(s *Server) { s.corsOrigin = origin } }
 
 func WithStore(st repository.Store) Option          { return func(s *Server) { s.store = st } }
 func WithTokenManager(tm *auth.TokenManager) Option { return func(s *Server) { s.tokens = tm } }

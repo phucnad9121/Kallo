@@ -5,15 +5,19 @@ import (
 	"time"
 
 	"github.com/phucnad9121/kallo/backend/internal/contracts"
+
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 )
 
 // DomainEvent là sự kiện miền phát ra từ CallTracker (CallRinging, CallAnswered, CallEnded).
 type DomainEvent struct {
-	Type    string
-	Payload any
+	Type     string
+	TenantID string // tenant của cuộc gọi, tách từ tên kênh PJSIP "<số>@<tenant>.<suffix>"
+	Payload  any
 }
 
 type callState struct {
+	tenantID    string
 	linkedID    string
 	direction   string
 	caller      string
@@ -51,8 +55,25 @@ func (t *CallTracker) Handle(msg Message) []DomainEvent {
 	}
 	ev := msg["Event"]
 	cs := t.getOrCreate(linkedID)
+	// Tenant lấy từ kênh máy nhánh đầu tiên có domain ("PJSIP/101@acme.kallo.local-..."); kênh trunk
+	// không có domain nên chờ tới khi cuộc gọi đổ vào máy nhánh.
+	if cs.tenantID == "" {
+		for _, k := range []string{"Channel", "DestChannel"} {
+			if ch := msg[k]; strings.Contains(ch, "@") {
+				if tn, _, ok := tenancy.ParseChannel(ch); ok {
+					cs.tenantID = tn
+					break
+				}
+			}
+		}
+	}
 
 	var out []DomainEvent
+	defer func() {
+		for i := range out {
+			out[i].TenantID = cs.tenant()
+		}
+	}()
 	switch ev {
 	case "Newchannel":
 		if ch := msg["Channel"]; ch != "" {
@@ -134,6 +155,13 @@ func (t *CallTracker) Handle(msg Message) []DomainEvent {
 		out = append(out, t.handleExtended(cs, msg)...)
 	}
 	return out
+}
+
+func (cs *callState) tenant() string {
+	if cs.tenantID == "" {
+		return tenancy.Default
+	}
+	return cs.tenantID
 }
 
 func (t *CallTracker) getOrCreate(linkedID string) *callState {
@@ -255,7 +283,10 @@ func (t *CallTracker) handleExtended(cs *callState, msg Message) []DomainEvent {
 }
 
 func extractExt(channel, fallback string) string {
-	// Ví dụ "PJSIP/102-00000002" -> "102"
+	// Ví dụ "PJSIP/102@acme.kallo.local-00000002" hoặc "PJSIP/102-00000002" -> "102"
+	if _, ext, ok := tenancy.ParseChannel(channel); ok {
+		return ext
+	}
 	if idx := strings.IndexByte(channel, '/'); idx >= 0 {
 		rest := channel[idx+1:]
 		if dash := strings.IndexByte(rest, '-'); dash > 0 {
@@ -264,4 +295,12 @@ func extractExt(channel, fallback string) string {
 		return rest
 	}
 	return fallback
+}
+
+// PresenceTenant trả tenant của thiết bị trong sự kiện presence (mặc định nếu không xác định được).
+func PresenceTenant(msg Message) string {
+	if t, _, ok := tenancy.ParseChannel(msg["Device"]); ok {
+		return t
+	}
+	return tenancy.Default
 }
