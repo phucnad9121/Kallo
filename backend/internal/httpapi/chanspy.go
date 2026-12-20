@@ -9,7 +9,7 @@ import (
 
 // SpyController khởi tạo phiên ChanSpy (nghe lén / nhắc bài) trên Asterisk.
 type SpyController interface {
-	ChanSpy(ctx context.Context, supervisorExt, targetExt, mode string) error
+	ChanSpy(ctx context.Context, tenantID, supervisorExt, targetExt, mode string) error
 }
 
 func WithSpyController(sc SpyController) Option {
@@ -45,7 +45,7 @@ func (s *Server) handleChanSpy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.spyCtrl != nil {
-		if err := s.spyCtrl.ChanSpy(r.Context(), sup, target, mode); err != nil {
+		if err := s.spyCtrl.ChanSpy(r.Context(), claimsFrom(r).TenantID, sup, target, mode); err != nil {
 			writeError(w, http.StatusBadGateway, err.Error())
 			return
 		}

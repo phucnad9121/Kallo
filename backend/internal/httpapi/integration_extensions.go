@@ -11,6 +11,8 @@ import (
 	"github.com/phucnad9121/kallo/backend/internal/contracts"
 	"github.com/phucnad9121/kallo/backend/internal/domain"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
+
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 )
 
 // Máy nhánh cho CRM: dialplan hiện chỉ định tuyến mẫu _1XX, nên số máy phải là 1XX.
@@ -22,7 +24,7 @@ const (
 	crmExtLast        = 199
 	ringTimeoutMin    = 5
 	ringTimeoutMax    = 120
-	ringTimeoutFamily = "kallo/ring" // AstDB: kallo/ring/<máy nhánh> = số giây, dialplan đọc khi Dial
+	ringTimeoutFamily = "kallo/ring" // AstDB: kallo/ring/<tenant>/<máy nhánh> = số giây, dialplan đọc khi Dial
 )
 
 // AstDBWriter ghi/xóa khóa AstDB (ami.Controller hiện thực).
@@ -73,14 +75,14 @@ func (s *Server) syncRingTimeout(ctx context.Context, e domain.Extension) error 
 	if s.astdb == nil {
 		return nil
 	}
-	return s.astdb.DBPut(ctx, ringTimeoutFamily, e.Number, strconv.Itoa(ringTimeout(e)))
+	return s.astdb.DBPut(ctx, ringTimeoutFamily+"/"+e.TenantID, e.Number, strconv.Itoa(ringTimeout(e)))
 }
 
 // SyncRingTimeouts đẩy lại thời gian đổ chuông của mọi máy nhánh (gọi khi AMI vừa kết nối,
 // vì AstDB nằm trong container Asterisk và mất khi container được tạo lại).
-func (s *Server) SyncRingTimeouts(ctx context.Context, tenantID string) int {
+func (s *Server) SyncRingTimeouts(ctx context.Context) int {
 	n := 0
-	for _, e := range s.store.ListExtensions(tenantID) {
+	for _, e := range s.store.ListAllExtensions() {
 		if s.syncRingTimeout(ctx, e) == nil {
 			n++
 		}
@@ -88,11 +90,19 @@ func (s *Server) SyncRingTimeouts(ctx context.Context, tenantID string) int {
 	return n
 }
 
+// ReprovisionAll ghi lại file PJSIP sinh ra cho mọi tenant và nạp lại Asterisk.
+func (s *Server) ReprovisionAll(ctx context.Context) error {
+	if s.provisioner == nil {
+		return nil
+	}
+	return s.provisioner.Sync(ctx, s.store.ListAllExtensions())
+}
+
 func (s *Server) provisionTenant(ctx context.Context, tenantID string) error {
 	if s.provisioner == nil {
 		return nil
 	}
-	return s.provisioner.Sync(ctx, s.store.ListExtensions(tenantID))
+	return s.provisioner.Sync(ctx, s.store.ListAllExtensions())
 }
 
 func (s *Server) handleCRMListExtensions(w http.ResponseWriter, r *http.Request) {
@@ -171,7 +181,7 @@ func (s *Server) handleCRMCreateExtension(w http.ResponseWriter, r *http.Request
 		}
 	}
 	ext := domain.Extension{
-		ID: "ext-" + number, TenantID: tenant, Number: number, Password: randHex(10), Active: true,
+		ID: extensionID(tenant, number), TenantID: tenant, Number: number, Password: randHex(10), Active: true,
 		DisplayName: user, ExternalUserID: user, RingTimeout: 30,
 	}
 	if req.DisplayName != nil && strings.TrimSpace(*req.DisplayName) != "" {
@@ -268,7 +278,7 @@ func (s *Server) handleCRMDeleteExtension(w http.ResponseWriter, r *http.Request
 		_ = s.voiceTokens.revoke(r.Context(), ext.TenantID, ext.Number)
 	}
 	if s.astdb != nil {
-		_ = s.astdb.DBDel(r.Context(), ringTimeoutFamily, ext.Number)
+		_ = s.astdb.DBDel(r.Context(), ringTimeoutFamily+"/"+ext.TenantID, ext.Number)
 	}
 	if err := s.provisionTenant(r.Context(), ext.TenantID); err != nil {
 		writeError(w, http.StatusBadGateway, "provisioning failed: "+err.Error())
@@ -318,7 +328,7 @@ func (s *Server) handleCRMExtensionStatus(w http.ResponseWriter, r *http.Request
 	}
 	inQueue := true
 	if s.queuePauser != nil {
-		if err := s.queuePauser.QueuePause(r.Context(), ext.Number, paused, req.Reason); err != nil {
+		if err := s.queuePauser.QueuePause(r.Context(), tenancy.Endpoint(ext.TenantID, ext.Number), paused, req.Reason); err != nil {
 			// Máy nhánh chưa thuộc queue nào: không có gì để tạm dừng, vẫn cập nhật trạng thái.
 			if !strings.Contains(err.Error(), "Interface not found") {
 				writeError(w, http.StatusBadGateway, "queue pause failed: "+err.Error())

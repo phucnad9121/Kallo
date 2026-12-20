@@ -29,12 +29,14 @@ import (
 	"github.com/phucnad9121/kallo/backend/internal/provisioning"
 	"github.com/phucnad9121/kallo/backend/internal/realtime"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 	"github.com/phucnad9121/kallo/backend/internal/webhook"
 )
 
 func main() {
 	cfg := config.Load()
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	tenancy.SetDomainSuffix(cfg.SIPDomainSuffix)
 	// Không cho chạy với bí mật trống hoặc mật khẩu dev: báo lỗi rõ và dừng ngay.
 	if err := cfg.Validate(); err != nil {
 		logger.Error("cấu hình bí mật không an toàn, dừng khởi động", "error", err.Error())
@@ -147,18 +149,18 @@ func main() {
 								ended := de.Payload.(contracts.CallEnded)
 								_ = ami.AttachRecording(cfg.RecordingsDir, &ended)
 								de.Payload = ended
-								_, _ = ingestor.SaveFromCallEnded("default", ended)
-								_, _ = aiWorker.EnqueueFromCallEnded("default", ended)
-								if cl, err := store.GetCallLogByLinkedID("default", ended.LinkedId); err == nil {
+								_, _ = ingestor.SaveFromCallEnded(de.TenantID, ended)
+								_, _ = aiWorker.EnqueueFromCallEnded(de.TenantID, ended)
+								if cl, err := store.GetCallLogByLinkedID(de.TenantID, ended.LinkedId); err == nil {
 									if view, ok := callView.Load().(func(domain.CallLog) httpapi.CallView); ok {
-										dispatcher.Publish("default", webhook.EventCallEnded, view(cl))
+										dispatcher.Publish(de.TenantID, webhook.EventCallEnded, view(cl))
 									}
 								}
 							}
-							_ = bridge.PublishDomainEvent("default", de)
+							_ = bridge.PublishDomainEvent(de.TenantID, de)
 						}
 						if p, ok := ami.ParseAgentPresence(ev); ok {
-							_ = presence.SetStatus(ctx, "default", p)
+							_ = presence.SetStatus(ctx, ami.PresenceTenant(ev), p)
 						}
 					}
 				}
@@ -201,7 +203,12 @@ func main() {
 	callView.Store(apiSrv.CallView)
 	if amiCtrl != nil {
 		// AstDB mất khi container Asterisk được tạo lại: đẩy lại thời gian đổ chuông.
-		logger.Info("ring timeouts synced to astdb", "count", apiSrv.SyncRingTimeouts(ctx, "default"))
+		logger.Info("ring timeouts synced to astdb", "count", apiSrv.SyncRingTimeouts(ctx))
+		// Sinh lại endpoint của mọi tenant theo quy ước tên hiện tại (sau nâng cấp tên cũ "101"
+		// thành "101@<tenant>.<suffix>").
+		if err := apiSrv.ReprovisionAll(ctx); err != nil {
+			logger.Warn("reprovision pjsip failed", "error", err)
+		}
 	}
 	go apiSrv.RunVoiceTokenRevoker(ctx)
 	httpSrv := &http.Server{

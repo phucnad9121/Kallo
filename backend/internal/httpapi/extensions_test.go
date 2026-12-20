@@ -51,7 +51,7 @@ func TestCreateExtensionProvisionsPJSIP(t *testing.T) {
 		t.Fatalf("admin create status = %d, want 201: %s", rec.Code, rec.Body.String())
 	}
 	raw, err := os.ReadFile(outFile)
-	if err != nil || !strings.Contains(string(raw), "[104](webrtc-endpoint-template)") {
+	if err != nil || !strings.Contains(string(raw), "[104@default.kallo.local](webrtc-endpoint-template)") {
 		t.Fatalf("pjsip_generated.conf missing 104: err=%v content=%s", err, string(raw))
 	}
 	if reloader.count != 1 {

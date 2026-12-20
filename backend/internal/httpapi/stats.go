@@ -20,11 +20,11 @@ type SLAStat struct {
 }
 
 type DailyStat struct {
-	Date         string  `json:"date"`
-	TotalCalls   int     `json:"total_calls"`
-	Answered     int     `json:"answered"`
-	AnswerRate   float64 `json:"answer_rate"`
-	AvgDuration  float64 `json:"avg_duration"`
+	Date        string  `json:"date"`
+	TotalCalls  int     `json:"total_calls"`
+	Answered    int     `json:"answered"`
+	AnswerRate  float64 `json:"answer_rate"`
+	AvgDuration float64 `json:"avg_duration"`
 }
 
 type AgentStat struct {

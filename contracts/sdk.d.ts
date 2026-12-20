@@ -15,6 +15,8 @@ export interface VoiceToken {
   password: string;
   /** Thời điểm hết hạn, ISO 8601. SDK tự xin token mới trước thời điểm này. */
   expires_at: string;
+  /** Domain SIP của tenant (sip:<extension>@<domain>); thiếu thì dùng hostname của server. */
+  domain?: string;
   /** STUN/TURN do máy chủ cấp; SDK dùng khi config không khai báo iceServers. */
   ice_servers?: IceServerConfig[];
 }
@@ -34,6 +36,8 @@ export interface VoiceSDKPasswordConfig extends VoiceSDKBaseConfig {
   server: string;
   extension: string;
   password: string;
+  /** Domain SIP của tenant; thiếu thì dùng hostname của server (tenant mặc định). */
+  domain?: string;
   tokenProvider?: undefined;
 }
 

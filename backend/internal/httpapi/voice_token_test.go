@@ -26,9 +26,9 @@ func TestVoiceTokenStoreLifecycle(t *testing.T) {
 		t.Fatalf("issue: %+v %v", t1, err)
 	}
 	var obj map[string]string
-	if err := json.Unmarshal([]byte(sync.puts["kallo/auth/tok-101"]), &obj); err != nil ||
+	if err := json.Unmarshal([]byte(sync.puts["kallo/auth/tok-t1-101"]), &obj); err != nil ||
 		obj["type"] != "auth" || obj["auth_type"] != "digest" || obj["username"] != "101" || obj["password"] != t1.Password {
-		t.Fatalf("astdb object sai: %q (%v)", sync.puts["kallo/auth/tok-101"], err)
+		t.Fatalf("astdb object sai: %q (%v)", sync.puts["kallo/auth/tok-t1-101"], err)
 	}
 
 	// Tab khác xin trong lúc token còn nhiều hạn: dùng chung, không đổi mật khẩu.
@@ -48,7 +48,7 @@ func TestVoiceTokenStoreLifecycle(t *testing.T) {
 		t.Fatalf("không được thu hồi token còn hạn, đã thu hồi %d", n)
 	}
 	now = now.Add(time.Hour)
-	if n := v.revokeExpired(ctx); n != 1 || len(sync.dels) != 1 || sync.dels[0] != "kallo/auth/tok-101" {
+	if n := v.revokeExpired(ctx); n != 1 || len(sync.dels) != 1 || sync.dels[0] != "kallo/auth/tok-t1-101" {
 		t.Fatalf("thu hồi sai: n=%d dels=%v", n, sync.dels)
 	}
 }

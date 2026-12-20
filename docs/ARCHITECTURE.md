@@ -75,3 +75,11 @@ flowchart LR
 - Bên nhận trả 2xx trong 10 giây; lỗi thì thử lại sau 10s, 1m, 5m, 30m, 2h. Hàng đợi nằm trong bộ nhớ, nên CRM
   đối soát định kỳ bằng `GET /calls?since=` để bù sự kiện mất khi backend khởi động lại.
 - `recording_url` hết hạn theo `RECORDING_URL_TTL`; cần URL mới thì gọi `GET /calls/lookup?linked_id=`.
+
+## Tách tenant ở tầng Asterisk
+- Máy nhánh 101 của tenant `acme` là endpoint `101@acme.<SIP_DOMAIN_SUFFIX>`; PJSIP nhận diện theo `user@domain` của header From,
+  nên các tenant trùng số không lẫn nhau. Người dùng vẫn bấm `101`; voice-token trả `domain` để SDK ghép URI.
+- Endpoint gắn `TENANT`; dialplan `[sub-tenant]` dựng `TDOMAIN`/`QPREFIX`, mọi tra cứu theo tenant: gọi nội bộ, `blacklist/<tenant>`,
+  `pbx/<tenant>/bh_*`, `kallo/ring/<tenant>`, ChanSpy, queue `<tenant>-<tên>` (tenant `default` giữ tên cũ).
+- Backend tách tenant từ tên kênh `PJSIP/<số>@<domain>-…` (`internal/tenancy`) để CDR, sự kiện WebSocket, webhook và presence vào đúng tenant.
+- `domain_alias` cho `localhost`/`127.0.0.1` giữ tương thích softphone đăng nhập bằng mật khẩu của tenant `default`.

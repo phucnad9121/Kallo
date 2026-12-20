@@ -141,10 +141,18 @@ func dupToConflict(err error) error {
 }
 
 func (p *PostgresStore) ListExtensions(tenantID string) []domain.Extension {
+	return p.queryExtensions(`WHERE tenant_id = $1 ORDER BY number`, tenantID)
+}
+
+func (p *PostgresStore) ListAllExtensions() []domain.Extension {
+	return p.queryExtensions(`ORDER BY tenant_id, number`)
+}
+
+func (p *PostgresStore) queryExtensions(cond string, args ...any) []domain.Extension {
 	rows, err := p.db.Query(
 		`SELECT id, tenant_id, number, display_name, password, active, COALESCE(external_user_id,''), ring_timeout
-		 FROM extensions WHERE tenant_id = $1 ORDER BY number`,
-		tenantID,
+		 FROM extensions `+cond,
+		args...,
 	)
 	if err != nil {
 		return nil

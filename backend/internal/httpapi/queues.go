@@ -7,6 +7,8 @@ import (
 
 	"github.com/phucnad9121/kallo/backend/internal/domain"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
+
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 )
 
 // QueueSyncer đồng bộ thành viên hàng đợi sang Asterisk (AMI QueueAdd / QueueRemove).
@@ -77,7 +79,7 @@ func (s *Server) handleAddQueueMember(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if s.queueSyncer != nil {
-		if err := s.queueSyncer.QueueAdd(r.Context(), q.Name, req.Extension); err != nil {
+		if err := s.queueSyncer.QueueAdd(r.Context(), tenancy.QueueName(c.TenantID, q.Name), tenancy.Endpoint(c.TenantID, req.Extension)); err != nil {
 			writeError(w, http.StatusInternalServerError, "sync queue add failed: "+err.Error())
 			return
 		}
@@ -105,7 +107,7 @@ func (s *Server) handleRemoveQueueMember(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if s.queueSyncer != nil {
-		_ = s.queueSyncer.QueueRemove(r.Context(), q.Name, req.Extension)
+		_ = s.queueSyncer.QueueRemove(r.Context(), tenancy.QueueName(c.TenantID, q.Name), tenancy.Endpoint(c.TenantID, req.Extension))
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

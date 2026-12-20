@@ -100,7 +100,7 @@ func TestAgentAssignmentFlow(t *testing.T) {
 	}
 	var vt VoiceToken
 	_ = json.Unmarshal(do(http.MethodPost, "/api/v1/voice-token", agentJWT, nil).Body.Bytes(), &vt)
-	if vt.Extension != "101" || sync.puts["kallo/auth/tok-101"] == "" {
+	if vt.Extension != "101" || sync.puts["kallo/auth/tok-t1-101"] == "" {
 		t.Fatalf("voice-token của agent sai: %+v", vt)
 	}
 
@@ -111,7 +111,7 @@ func TestAgentAssignmentFlow(t *testing.T) {
 	if rr := do(http.MethodPatch, "/api/v1/agents/"+created.ID, admin, map[string]string{"name": "Nguyễn Văn An", "extension": "103"}); rr.Code != http.StatusOK {
 		t.Fatalf("đổi máy nhánh: %d %s", rr.Code, rr.Body.String())
 	}
-	if len(sync.dels) != 1 || sync.dels[0] != "kallo/auth/tok-101" {
+	if len(sync.dels) != 1 || sync.dels[0] != "kallo/auth/tok-t1-101" {
 		t.Fatalf("token máy nhánh cũ phải bị thu hồi, dels=%v", sync.dels)
 	}
 	_ = json.Unmarshal(do(http.MethodPost, "/api/v1/voice-token", agentJWT, nil).Body.Bytes(), &vt)
@@ -126,7 +126,7 @@ func TestAgentAssignmentFlow(t *testing.T) {
 	if rr := do(http.MethodDelete, "/api/v1/agents/"+created.ID, admin, nil); rr.Code != http.StatusNoContent {
 		t.Fatalf("xóa agent: %d", rr.Code)
 	}
-	if sync.dels[len(sync.dels)-1] != "kallo/auth/tok-103" {
+	if sync.dels[len(sync.dels)-1] != "kallo/auth/tok-t1-103" {
 		t.Fatalf("xóa agent phải thu hồi token máy nhánh 103, dels=%v", sync.dels)
 	}
 	if login("an@kallo.vn", "matkhau123") != "" {

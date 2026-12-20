@@ -65,7 +65,7 @@ func TestCRMExtensionLifecycle(t *testing.T) {
 	if rec.Code != http.StatusCreated || ext.Number != "120" || ext.RingTimeout != 20 {
 		t.Fatalf("tạo máy nhánh: %d %s", rec.Code, rec.Body.String())
 	}
-	if v, _ := db.get("kallo/ring/120"); v != "20" {
+	if v, _ := db.get("kallo/ring/default/120"); v != "20" {
 		t.Fatalf("AstDB kallo/ring/120 = %q, muốn 20", v)
 	}
 	// Gọi lại cùng user CRM: trả máy nhánh cũ, không tạo trùng.
@@ -99,7 +99,7 @@ func TestCRMExtensionLifecycle(t *testing.T) {
 	if rec := f.do(t, "PATCH", "/api/v1/integration/extensions/120", key, `{"ring_timeout":45}`); rec.Code != http.StatusOK {
 		t.Fatalf("PATCH: %d %s", rec.Code, rec.Body.String())
 	}
-	if v, _ := db.get("kallo/ring/120"); v != "45" {
+	if v, _ := db.get("kallo/ring/default/120"); v != "45" {
 		t.Fatalf("AstDB sau PATCH = %q, muốn 45", v)
 	}
 	if rec := f.do(t, "PATCH", "/api/v1/integration/extensions/120", key, `{"external_user_id":"crm-u2"}`); rec.Code != http.StatusConflict {
@@ -112,7 +112,7 @@ func TestCRMExtensionLifecycle(t *testing.T) {
 	if rec.Code != http.StatusOK || tok.Extension != "120" || tok.Password == "" || rec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("voice-token: %d %s", rec.Code, rec.Body.String())
 	}
-	if v, _ := db.get("kallo/auth/tok-120"); !strings.Contains(v, tok.Password) {
+	if v, _ := db.get("kallo/auth/tok-default-120"); !strings.Contains(v, tok.Password) {
 		t.Fatal("voice-token chưa được ghi vào AstDB")
 	}
 	if rec := f.do(t, "POST", "/api/v1/integration/extensions/199/voice-token", key, ""); rec.Code != http.StatusNotFound {
@@ -123,7 +123,7 @@ func TestCRMExtensionLifecycle(t *testing.T) {
 	if rec := f.do(t, "POST", "/api/v1/integration/extensions/120/status", key, `{"status":"break"}`); rec.Code != http.StatusOK {
 		t.Fatalf("status break: %d %s", rec.Code, rec.Body.String())
 	}
-	if len(qp.calls) != 1 || qp.calls[0].ext != "120" || !qp.calls[0].paused {
+	if len(qp.calls) != 1 || qp.calls[0].ext != "120@default.kallo.local" || !qp.calls[0].paused {
 		t.Fatalf("QueuePause không được gọi đúng: %+v", qp.calls)
 	}
 
@@ -131,10 +131,10 @@ func TestCRMExtensionLifecycle(t *testing.T) {
 	if rec := f.do(t, "DELETE", "/api/v1/integration/extensions/120", key, ""); rec.Code != http.StatusNoContent {
 		t.Fatalf("DELETE: %d", rec.Code)
 	}
-	if _, ok := db.get("kallo/auth/tok-120"); ok {
+	if _, ok := db.get("kallo/auth/tok-default-120"); ok {
 		t.Fatal("xóa máy nhánh phải thu hồi voice-token")
 	}
-	if _, ok := db.get("kallo/ring/120"); ok {
+	if _, ok := db.get("kallo/ring/default/120"); ok {
 		t.Fatal("xóa máy nhánh phải xóa khóa đổ chuông")
 	}
 }

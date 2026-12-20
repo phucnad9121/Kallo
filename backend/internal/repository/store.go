@@ -29,6 +29,8 @@ type Store interface {
 	DeleteAgent(tenantID, id string) error
 
 	ListExtensions(tenantID string) []domain.Extension
+	// ListAllExtensions trả máy nhánh của mọi tenant (provisioning sinh một file PJSIP chung).
+	ListAllExtensions() []domain.Extension
 	CreateExtension(ext domain.Extension) error
 	DeleteExtension(tenantID, id string) error
 	// UpdateExtension ghi đè tên hiển thị, user CRM và thời gian đổ chuông; ErrConflict nếu user CRM đã có máy nhánh khác.
@@ -179,6 +181,22 @@ func (m *MemoryStore) ListExtensions(tenantID string) []domain.Extension {
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Number < out[j].Number })
+	return out
+}
+
+func (m *MemoryStore) ListAllExtensions() []domain.Extension {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]domain.Extension, 0, len(m.extensions))
+	for _, e := range m.extensions {
+		out = append(out, e)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].TenantID != out[j].TenantID {
+			return out[i].TenantID < out[j].TenantID
+		}
+		return out[i].Number < out[j].Number
+	})
 	return out
 }
 

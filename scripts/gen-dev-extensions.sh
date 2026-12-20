@@ -35,13 +35,37 @@ random_password() {
   else od -An -N10 -tx1 /dev/urandom | tr -d ' \n'; fi
 }
 
-# Khối auth dự phòng cho voice-token: Asterisk tìm "tok-<số>" trong AstDB trước (token backend
-# cấp, xem sorcery.conf); không có thì dùng khối này, mật khẩu ngẫu nhiên không ai biết, nên
-# đăng nhập bằng token cũ/đã thu hồi luôn thất bại mà mật khẩu cố định vẫn dùng được.
-token_fallback() {
+# Tenant và domain SIP của máy nhánh dev (khớp backend/internal/tenancy): endpoint "<số>@<domain>".
+TENANT=default
+SUFFIX=$(sed -n 's/^SIP_DOMAIN_SUFFIX=//p' .env 2>/dev/null | tr -d '\r')
+DOMAIN="$TENANT.${SUFFIX:-kallo.local}"
+
+# Một máy nhánh: endpoint/aor "<số>@<domain>", auth cố định "<tenant>-<số>" và auth dự phòng cho
+# voice-token "tok-<tenant>-<số>". Asterisk tìm token trong AstDB trước (backend cấp, xem
+# sorcery.conf); không có thì dùng khối dự phòng, mật khẩu ngẫu nhiên không ai biết, nên đăng nhập
+# bằng token cũ/đã thu hồi luôn thất bại mà mật khẩu cố định vẫn dùng được.
+ext_block() { # $1 = số, $2 = mật khẩu cố định
   cat <<CONF
 
-[tok-$1]
+[$1@$DOMAIN](webrtc-endpoint-template)
+type=endpoint
+aors=$1@$DOMAIN
+auth=$TENANT-$1,tok-$TENANT-$1
+callerid="Ext $1" <$1>
+set_var=TENANT=$TENANT
+
+[$1@$DOMAIN]
+type=aor
+max_contacts=5
+remove_existing=yes
+
+[$TENANT-$1]
+type=auth
+auth_type=digest
+username=$1
+password=$2
+
+[tok-$TENANT-$1]
 type=auth
 auth_type=digest
 username=$1
@@ -49,46 +73,26 @@ password=$(random_password)$(random_password)
 CONF
 }
 
+declare -A keep=()
 if [ -e "$OUT" ] && [ $force = 0 ]; then
-  if grep -q '^\[tok-' "$OUT"; then
+  if grep -q "^\[[0-9]*@$DOMAIN\](webrtc-endpoint-template)" "$OUT"; then
     echo "$OUT: đã có, bỏ qua (dùng --force để sinh lại)"
     exit 0
   fi
-  # File cũ chưa hỗ trợ voice-token: bổ sung mà giữ nguyên mật khẩu hiện có.
-  upgraded=$(sed -n 's/^\[\([0-9]*\)\](webrtc-endpoint-template).*/\1/p' "$OUT" | tr -d '\r')
-  sed -i -E 's/^auth=([0-9]+)\r?$/auth=\1,tok-\1/' "$OUT"
-  for e in $upgraded; do token_fallback "$e" >> "$OUT"; done
-  echo "$OUT: đã bổ sung auth voice-token cho: $(echo $upgraded)"
-  exit 0
+  # File định dạng cũ ([101] không có domain): chuyển sang "<số>@<domain>", giữ nguyên mật khẩu.
+  while read -r u pw; do keep[$u]=$pw; done < <(awk -F= '{ sub(/\r$/, "") } /^\[/ { skip = ($0 ~ /^\[tok-/) } !skip && $1=="username" { u=$2 } !skip && $1=="password" { print u " " $2 }' "$OUT")
+  exts=("${!keep[@]}")
+  echo "$OUT: chuyển sang endpoint theo tenant ($DOMAIN), giữ mật khẩu cho: ${exts[*]}"
 fi
 
 umask 077 # file tạo ra chỉ chủ sở hữu đọc được
 {
   echo "; FILE TỰ SINH bởi scripts/gen-dev-extensions.sh. KHÔNG sửa tay, KHÔNG commit (có mật khẩu)."
   echo "; Giải thích từng tham số: xem pjsip_dev_extensions.conf.example"
-  for e in "${exts[@]}"; do
-    pw=$(random_password)
-    [ ${#pw} -eq 20 ] || { echo "Không sinh được mật khẩu ngẫu nhiên" >&2; exit 1; }
-    cat <<CONF
-
-[$e](webrtc-endpoint-template)
-type=endpoint
-aors=$e
-auth=$e,tok-$e
-callerid="Ext $e" <$e>
-
-[$e]
-type=aor
-max_contacts=5
-remove_existing=yes
-
-[$e]
-type=auth
-auth_type=digest
-username=$e
-password=$pw
-CONF
-    token_fallback "$e"
+  for e in $(printf '%s\n' "${exts[@]}" | sort); do
+    pw=${keep[$e]:-$(random_password)}
+    [ ${#pw} -ge 16 ] || { echo "Không sinh được mật khẩu ngẫu nhiên" >&2; exit 1; }
+    ext_block "$e" "$pw"
   done
 } > "$OUT.tmp"
 mv "$OUT.tmp" "$OUT"

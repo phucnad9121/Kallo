@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 )
 
 // Cấu hình viễn thông (SIP Trunk, đầu số DID, định tuyến vào/ra) theo tenant.
@@ -351,7 +353,7 @@ func (s *Server) handleConfigPreview(w http.ResponseWriter, r *http.Request) {
 	var pj, ext strings.Builder
 	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
 		pj.WriteString(renderPJSIP(sortedValues(c.trunks)))
-		ext.WriteString(renderDialplan(sortedValues(c.inbound), sortedValues(c.outbound)))
+		ext.WriteString(renderDialplan(claimsFrom(r).TenantID, sortedValues(c.inbound), sortedValues(c.outbound)))
 	})
 	writeJSON(w, http.StatusOK, map[string]string{"pjsip": pj.String(), "extensions": ext.String()})
 }
@@ -374,17 +376,17 @@ func renderPJSIP(trunks []Trunk) string {
 	return b.String()
 }
 
-func renderDialplan(in []InboundRoute, out []OutboundRoute) string {
+func renderDialplan(tenantID string, in []InboundRoute, out []OutboundRoute) string {
 	var b strings.Builder
 	b.WriteString("[from-trunk]\n")
 	for _, r := range in {
 		switch r.TargetType {
 		case "queue":
-			fmt.Fprintf(&b, "exten => %s,1,Queue(%s)\n", r.DID, r.Target)
+			fmt.Fprintf(&b, "exten => %s,1,Set(TENANT=%s)\n same => n,Queue(%s)\n", r.DID, tenantID, tenancy.QueueName(tenantID, r.Target))
 		case "extension":
-			fmt.Fprintf(&b, "exten => %s,1,Dial(PJSIP/%s,30)\n", r.DID, r.Target)
+			fmt.Fprintf(&b, "exten => %s,1,Set(TENANT=%s)\n same => n,Dial(PJSIP/%s,30)\n", r.DID, tenantID, tenancy.Endpoint(tenantID, r.Target))
 		case "ivr":
-			fmt.Fprintf(&b, "exten => %s,1,Goto(%s,s,1)\n", r.DID, r.Target)
+			fmt.Fprintf(&b, "exten => %s,1,Set(TENANT=%s)\n same => n,Goto(%s,s,1)\n", r.DID, tenantID, r.Target)
 		}
 	}
 	b.WriteString("\n[outbound]\n")

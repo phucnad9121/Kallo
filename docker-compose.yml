@@ -12,6 +12,8 @@ services:
     environment:
       TZ: ${TZ}
       AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
+      # Đuôi domain SIP theo tenant (<tenant>.<suffix>); dialplan [sub-tenant] đọc qua ENV().
+      SIP_DOMAIN_SUFFIX: ${SIP_DOMAIN_SUFFIX:-kallo.local}
       # SIP Trunk Viettel: gen-trunk.sh đọc các biến này; dialplan đọc VIETTEL_HOTLINE.
       VIETTEL_TRUNK_HOST: ${VIETTEL_TRUNK_HOST:-}
       VIETTEL_TRUNK_OUT_PORT: ${VIETTEL_TRUNK_OUT_PORT:-}
@@ -193,6 +195,7 @@ services:
       WEBHOOK_ALLOW_HTTP: ${WEBHOOK_ALLOW_HTTP:-false}
       # Origin trình duyệt được gọi API ("*" khi dev; production đặt https://<domain>,https://<crm>).
       CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      SIP_DOMAIN_SUFFIX: ${SIP_DOMAIN_SUFFIX:-kallo.local}
       # STUN/TURN trả kèm voice-token, ví dụ turn:kallo.vn:3478?transport=udp,turn:kallo.vn:3478?transport=tcp
       TURN_URLS: ${TURN_URLS:-}
       TURN_USER: ${TURN_USER}

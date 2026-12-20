@@ -34,6 +34,7 @@ type Config struct {
 	RecordingURLTTL   time.Duration // thời hạn URL ghi âm cho hệ thống ngoài
 	WebhookAllowHTTP  bool          // cho phép đăng ký webhook http:// (chỉ nên bật khi dev)
 	CORSOrigin        string        // origin được phép gọi API từ trình duyệt ("*" khi dev)
+	SIPDomainSuffix   string        // đuôi domain SIP theo tenant: <tenant>.<suffix>
 	TURNURLs          []string      // ví dụ turn:kallo.vn:3478?transport=udp, trả kèm voice-token
 	TURNUser          string
 	TURNPassword      string
@@ -64,6 +65,7 @@ func Load() Config {
 		RecordingURLTTL:   durationOr("RECORDING_URL_TTL", time.Hour),
 		WebhookAllowHTTP:  os.Getenv("WEBHOOK_ALLOW_HTTP") == "true",
 		CORSOrigin:        envOr("CORS_ORIGIN", "*"),
+		SIPDomainSuffix:   envOr("SIP_DOMAIN_SUFFIX", "kallo.local"),
 		TURNURLs:          splitList(os.Getenv("TURN_URLS")),
 		TURNUser:          os.Getenv("TURN_USER"),
 		TURNPassword:      os.Getenv("TURN_PASSWORD"),
