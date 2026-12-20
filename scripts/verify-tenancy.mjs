@@ -57,6 +57,12 @@ await j('/pbx/trunks', acme, { name: 'vt-verify', provider: 'viettel', host: '19
 const dd = await j('/pbx/dids', acme, { number: DID, kind: 'hotline', trunk: 'vt-verify' });
 const rr = await j('/pbx/routes/inbound', acme, { did: DID, target_type: 'extension', target: '101' }, 'PUT');
 row('gán DID + định tuyến vào máy 101 của acme', dd.code === 201 && rr.code === 200, `${dd.code} / ${rr.code}`);
+// Khởi động lại backend sau khi xóa khóa DID trong AstDB: cấu hình phải nạp lại từ Postgres.
+ast('database deltree did'); ast('database deltree didroute');
+execFileSync('docker', ['restart', 'kallo-backend']);
+for (let i = 0; i < 30; i++) { await sleep(1000); if ((await fetch(API + '/health').catch(() => null))?.ok) break; }
+const dl = await j('/pbx/dids', acme);
+row('sau khởi động lại backend vẫn còn DID và khóa AstDB', dl.body?.some?.(x => x.number === DID) && ast('database show did').includes(DID), `dids=${dl.body?.length}`);
 const before = { a: c.acme101.invites.length, d: c.def101.invites.length };
 ast(`channel originate Local/${DID}@from-trunk application Wait 3`); await sleep(1500);
 row('gọi DID -> 101@acme đổ chuông, 101@default không', c.acme101.invites.length > before.a && c.def101.invites.length === before.d, `acme101 +${c.acme101.invites.length - before.a}, def101 +${c.def101.invites.length - before.d}`);
@@ -64,6 +70,6 @@ await j('/pbx/dids/' + DID, acme, undefined, 'DELETE');
 row('xóa DID gỡ khỏi AstDB', !/did\/02499990001/.test(ast('database show did')), 'database show did');
 for (const s of [...Object.values(c), wrong]) s.close();
 for (const n of made) await j('/integration/extensions/' + n, acme, undefined, 'DELETE');
-psql("DELETE FROM call_logs WHERE tenant_id='acme'; DELETE FROM extensions WHERE tenant_id='acme'; DELETE FROM queues WHERE tenant_id='acme'; DELETE FROM users WHERE tenant_id='acme'; DELETE FROM tenants WHERE id='acme'");
+psql("DELETE FROM call_logs WHERE tenant_id='acme'; DELETE FROM extensions WHERE tenant_id='acme'; DELETE FROM queues WHERE tenant_id='acme'; DELETE FROM pbx_config WHERE tenant_id='acme'; DELETE FROM users WHERE tenant_id='acme'; DELETE FROM tenants WHERE id='acme'");
 console.log();
 console.log(fails ? `KẾT QUẢ TENANCY: ${fails} FAIL` : 'KẾT QUẢ TENANCY: TẤT CẢ PASS'); process.exit(fails ? 1 : 0);

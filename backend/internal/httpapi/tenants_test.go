@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -114,5 +115,45 @@ func TestDIDRoutingWritesAstDB(t *testing.T) {
 	call(t, srv, "DELETE", "/api/v1/pbx/dids/02471001000", acme, "")
 	if _, ok := db.get("did/02471001000"); ok {
 		t.Fatal("xóa DID phải xóa AstDB")
+	}
+}
+
+func TestTelecomConfigSurvivesRestart(t *testing.T) {
+	tm := auth.NewTokenManager("test-secret-for-tenants-0123456789abcdef")
+	ps := repository.NewMemoryPBXConfigStore()
+	srv := NewServer(nil, WithTokenManager(tm), WithPBXConfigStore(ps))
+	acme, _ := tm.Sign(auth.Claims{Sub: "u2", TenantID: "acme", Role: "admin"}, time.Hour)
+	call(t, srv, "POST", "/api/v1/pbx/trunks", acme, `{"name":"vt","provider":"viettel","host":"1.2.3.4","auth_mode":"register","username":"u","password":"trunk-secret"}`)
+	call(t, srv, "POST", "/api/v1/pbx/dids", acme, `{"number":"02471001000","kind":"hotline","trunk":"vt"}`)
+	call(t, srv, "PUT", "/api/v1/pbx/routes/inbound", acme, `{"did":"02471001000","target_type":"extension","target":"101"}`)
+	call(t, srv, "POST", "/api/v1/pbx/routes/outbound", acme, `{"prefix":"0X.","trunk":"vt"}`)
+
+	// "Khởi động lại": server mới cùng kho, nạp lại rồi đẩy AstDB.
+	db := &fakeAstDB{kv: map[string]string{}}
+	srv2 := NewServer(nil, WithTokenManager(tm), WithPBXConfigStore(ps), WithAstDB(db))
+	n, err := srv2.LoadTelecom(context.Background())
+	if err != nil || n != 1 {
+		t.Fatalf("LoadTelecom = %d, %v", n, err)
+	}
+	if v, _ := db.get("did/02471001000"); v != "acme" {
+		t.Fatalf("did = %q", v)
+	}
+	if v, _ := db.get("didroute/02471001000"); v != "extension:101" {
+		t.Fatalf("didroute = %q", v)
+	}
+	for path, want := range map[string]string{"/api/v1/pbx/trunks": `"name":"vt"`, "/api/v1/pbx/dids": "02471001000", "/api/v1/pbx/routes/outbound": `"prefix":"0X."`} {
+		rec := call(t, srv2, "GET", path, acme, "")
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("%s sau khởi động lại thiếu %s: %s", path, want, rec.Body.String())
+		}
+		if strings.Contains(rec.Body.String(), "trunk-secret") {
+			t.Fatalf("%s lộ mật khẩu trunk", path)
+		}
+	}
+	// Số DID vẫn thuộc acme: tenant khác không gán trùng được.
+	beta, _ := tm.Sign(auth.Claims{Sub: "u3", TenantID: "beta", Role: "admin"}, time.Hour)
+	call(t, srv2, "POST", "/api/v1/pbx/trunks", beta, `{"name":"vt","provider":"viettel","host":"1.2.3.4","auth_mode":"ip"}`)
+	if rec := call(t, srv2, "POST", "/api/v1/pbx/dids", beta, `{"number":"02471001000","kind":"hotline","trunk":"vt"}`); rec.Code != http.StatusConflict {
+		t.Fatalf("DID trùng sau khởi động lại phải 409: %d", rec.Code)
 	}
 }
