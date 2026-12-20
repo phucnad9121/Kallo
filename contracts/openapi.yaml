@@ -11,6 +11,16 @@ security:
   - BearerAuth: []
 
 paths:
+  /ready:
+    get:
+      operationId: getReadiness
+      security: []
+      summary: Dependency readiness, không thay nghiệm thu audio
+      responses:
+        "200":
+          description: Các dependency bắt buộc phản hồi
+        "503":
+          description: Có dependency chưa sẵn sàng hoặc chưa cấu hình probe
   /health:
     get:
       operationId: getHealth

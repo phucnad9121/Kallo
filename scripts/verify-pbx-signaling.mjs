@@ -20,6 +20,7 @@ context.globalThis = context; vm.createContext(context);
 vm.runInContext(fs.readFileSync('packages/sdk/dist/voice-sdk.iife.js', 'utf8'), context);
 const create = (extension) => new context.KalloVoiceSDK.VoiceSDK({ tokenProvider: () => post('/voice-token', { extension }, access) });
 const caller = create('102'), receiver = create('103');
+const observed = [];
 async function rejectedCall(timeout = 10000) {
   const target = UserAgent.makeURI(`sip:103@${caller.sip.domain}`);
   const session = new Inviter(caller.ua, target, { inviteWithoutSdp: true });
@@ -27,7 +28,7 @@ async function rejectedCall(timeout = 10000) {
     return await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('Không nhận được kết quả SIP trong giới hạn test')), timeout);
       void session.invite({ requestDelegate: {
-        onReject: (response) => { clearTimeout(timer); resolve(response.message.statusCode); },
+        onReject: (response) => { observed.push(session.request.callId); clearTimeout(timer); resolve(response.message.statusCode); },
         onAccept: () => { clearTimeout(timer); reject(new Error('Cuộc gọi test âm tính được nhấc máy ngoài dự kiến')); },
       } }).catch((error) => { clearTimeout(timer); reject(error); });
     });
@@ -44,9 +45,26 @@ try {
   offBusy();
   const ring = execFileSync('docker', ['exec', 'kallo-asterisk', 'asterisk', '-rx', 'database get kallo/ring/default 103'], { encoding: 'utf8' });
   const seconds = Number(/Value:\s*(\d+)/.exec(ring)?.[1] || 30);
-  if (seconds <= 30) {
+  if (seconds <= 30 && !process.argv.includes('--skip-no-answer')) {
     assert.equal(await rejectedCall(40000), 480);
     console.log('PASS: máy 103 có đăng ký nhưng không nghe, bên gọi nhận SIP 480 sau timeout.');
-  } else console.log('SKIP: ring timeout 103 vượt 30 giây; kiểm tra không nghe theo cấu hình thực tế.');
+  } else console.log('SKIP: chưa chạy trường hợp không nghe trong lượt thử này.');
+  if (process.argv.includes('--trace')) {
+    for (const sipCallId of observed) {
+      let found = false;
+      for (let attempt=0;attempt<25;attempt++) {
+        const raw = execFileSync('docker',['logs','--since','2m','kallo-backend'],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
+        const records = raw.split('\n').flatMap((line)=>{try{return [JSON.parse(line)];}catch{return [];}});
+        const correlation = records.find((row)=>row.msg==='voice call correlation' && row.sip_call_id===sipCallId && row.linked_id);
+        if (correlation) {
+          const response = await fetch(`http://127.0.0.1:8081/api/v1/calls/lookup?linked_id=${encodeURIComponent(correlation.linked_id)}`,{headers:{Authorization:`Bearer ${access}`},signal:AbortSignal.timeout(3000)});
+          if(response.ok){const cdr=await response.json();if(cdr.linked_id===correlation.linked_id){found=true;break;}}
+        }
+        await new Promise((resolve)=>setTimeout(resolve,200));
+      }
+      assert.ok(found,'Thiếu chuỗi SIP Call-ID -> AMI Linkedid -> CDR');
+    }
+    console.log('PASS: SIP Call-ID đối chiếu được AMI Linkedid và đúng CDR, không in thông tin xác thực.');
+  }
 } finally { await caller.destroy(); await receiver.destroy(); }
 console.log('Chưa kiểm tra hold/audio/REFER giữa ba thiết bị; cần nghiệm thu riêng.');

@@ -22,6 +22,17 @@ func NewController(sender ActionSender) *Controller {
 	return &Controller{sender: sender}
 }
 
+func (c *Controller) Ping(ctx context.Context) error {
+	response, err := c.sender.SendAction(ctx, map[string]string{"Action": "Ping"})
+	if err != nil {
+		return err
+	}
+	if response["Response"] != "Success" || response["Ping"] != "Pong" {
+		return fmt.Errorf("ami ping failed")
+	}
+	return nil
+}
+
 // Originate khởi tạo cuộc gọi Click-to-call: gọi máy agent trước rồi nối tới số đích.
 // agentExt là tên endpoint ("101@acme.kallo.local"); kênh nhận biến TENANT để dialplan định tuyến đúng tenant.
 func (c *Controller) Originate(ctx context.Context, agentExt, targetNumber, dialContext string) error {

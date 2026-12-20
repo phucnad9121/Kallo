@@ -18,9 +18,19 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   const elapsedSec = ref(0);
   const mediaStatus = ref(sdk.getMediaStatus());
   const mediaStats = ref<VoiceMediaStats | null>(null);
+  const mediaSamples = ref<VoiceMediaStats[]>([]);
   const mediaIssue = ref('');
   const microphoneMessage = ref('');
   const mediaBusy = ref(false);
+  const diagnostics = ref<Array<{ timestamp: string; event: string; sessionId?: string; sipCallId?: string; state?: string; statusCode?: number }>>([]);
+  sdk.on('diagnostic', (event) => { diagnostics.value = [...diagnostics.value.slice(-199), event]; });
+  function downloadDiagnostics() {
+    const blob = new Blob([JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), connection: regStatus.value,
+      events: diagnostics.value, media: mediaStats.value, mediaSamples: mediaSamples.value }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a'); link.href = url; link.download = `kallo-diagnostics-${Date.now()}.json`; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   const transferStatus = ref<{ message: string; state: string } | null>(null);
   sdk.on('transferState', (status) => { transferStatus.value = status; });
   const forceRelay = ref(false);
@@ -35,7 +45,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     mediaStatus.value = status;
     if (['ready', 'idle'].includes(status.microphone) && !['blocked', 'error'].includes(status.playback)) mediaIssue.value = '';
   });
-  sdk.on('mediaStats', (stats) => { mediaStats.value = stats; });
+  sdk.on('mediaStats', (stats) => { mediaStats.value = stats; mediaSamples.value = [...mediaSamples.value.slice(-59), stats]; });
   sdk.on('mediaDevicesChanged', () => {
     microphoneMessage.value = 'Danh sách thiết bị âm thanh vừa thay đổi. Kiểm tra loa/tai nghe; thử lại micro nếu thiết bị bị ngắt.';
   });
@@ -196,6 +206,8 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     incomingCall.value = null;
     stopTimer();
     await stopped;
+    diagnostics.value = [];
+    mediaSamples.value = [];
   }
 
   async function call(target: string) {
@@ -287,6 +299,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     mediaStats,
     mediaIssue,
     mediaBusy,
+    downloadDiagnostics,
     transferStatus,
     forceRelay,
     turnTransport,

@@ -313,6 +313,60 @@ function fakeOutgoing(h) {
   return { session, pc };
 }
 
+test('cuộc gọi bị từ chối dọn phiên, báo đúng mã SIP và không làm mất đăng ký', async () => {
+  for (const statusCode of [403, 404, 480, 486, 488, 503]) {
+    const h = harness(); const { session } = fakeOutgoing(h);
+    session.invite = async (options) => { await session.bye(); options.requestDelegate.onReject({ message: { statusCode } }); };
+    await h.sdk.call('102');
+    assert.equal(h.sdk.getState(), null); assert.equal(h.sdk.getConnectionState(), 'registered');
+    assert.ok(h.events.some((event) => event.code === 'CALL_REJECTED'));
+    assert.equal(h.events.filter((event) => event.name === 'callEnded').length, 1);
+    await h.sdk.unregister();
+  }
+});
+
+test('INVITE lỗi vẫn gọi lại được trên cùng SDK; sự kiện phiên cũ không xóa phiên mới', async () => {
+  const h = harness(); const old = fakeOutgoing(h);
+  old.session.invite = async () => { throw new Error('transport failed'); };
+  await assert.rejects(h.sdk.call('102'), /transport failed/);
+  assert.equal(h.sdk.getState(), null);
+  const next = fakeOutgoing(h); await h.sdk.call('103');
+  await old.session.bye(); assert.equal(h.sdk.session, next.session);
+  await h.sdk.hangup();
+});
+
+test('cúp máy dọn UI và micro ngay, không chờ BYE trên mạng đã mất', async () => {
+  const track = new Track(), h = harness({ getUserMedia: async () => new Stream([track]) });
+  const { session } = fakeOutgoing(h); await h.sdk.call('102');
+  let complete; session.bye = () => new Promise((resolve) => { complete = resolve; });
+  const ending = h.sdk.hangup(); await flush();
+  assert.equal(h.sdk.getState(), null); assert.equal(track.readyState, 'ended');
+  assert.equal(h.events.filter((event) => event.name === 'callEnded').length, 1);
+  complete(); await ending; await h.sdk.unregister();
+});
+
+test('hủy khi token còn chờ không gửi INVITE muộn hoặc mở micro', async () => {
+  const pending = deferred(); let captures = 0;
+  const h = harness({ getUserMedia: async () => { captures++; return new Stream([new Track()]); } });
+  const { session } = fakeOutgoing(h); h.sdk.ua.configuration = {};
+  h.sdk.config = { tokenProvider: () => pending.promise };
+  const calling = h.sdk.call('102'); const canceled = assert.rejects(calling, { code: 'MEDIA_CANCELLED' });
+  await h.sdk.hangup(); pending.resolve({ server:'ws://localhost/ws', extension:'101', password:'test', expires_at:new Date(Date.now()+60000).toISOString() });
+  await canceled; assert.equal(captures, 0); assert.equal(session.invited, 0); await h.sdk.unregister();
+});
+
+test('diagnostic nối sessionId với SIP Call-ID, không xuất số đích/mật khẩu/SDP', async () => {
+  const h = harness(); const { session } = fakeOutgoing(h); const diagnostics = [];
+  h.sdk.on('diagnostic', (event) => diagnostics.push(event));
+  h.sdk.sip.password = 'do-not-export-password';
+  session.request = { callId: 'trace-call-id', body: 'do-not-export-sdp' };
+  await h.sdk.call('0901234567'); await h.sdk.hangup();
+  assert.ok(diagnostics.some((event) => event.event === 'call.created' && event.sipCallId === 'trace-call-id'));
+  assert.ok(diagnostics.some((event) => event.event === 'call.ended' && event.state === 'local_hangup'));
+  const raw = JSON.stringify(diagnostics);
+  for (const secret of ['do-not-export-password', 'do-not-export-sdp', '0901234567']) assert.equal(raw.includes(secret), false);
+});
+
 test('hold chờ SIP 200, chống thao tác trùng và giữ mute qua 10 vòng hold/unhold', async () => {
   const h = harness(); const { session, pc } = fakeOutgoing(h); await h.sdk.call('102');
   let request;

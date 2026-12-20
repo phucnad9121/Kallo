@@ -567,6 +567,7 @@
               @check="sp.checkMicrophone()"
             />
             <p v-if="sp.transferStatus" role="status" aria-live="polite" class="text-xs rounded-2xl border border-stone-200 p-3">{{ sp.transferStatus.message }}</p>
+            <BaseButton variant="ghost" size="sm" icon="fa-solid fa-file-arrow-down" @click="sp.downloadDiagnostics()">Tải chẩn đoán cuộc gọi</BaseButton>
             <div
               v-if="sp.errorMsg"
               class="text-xs text-red-700 bg-red-50 border border-red-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2"

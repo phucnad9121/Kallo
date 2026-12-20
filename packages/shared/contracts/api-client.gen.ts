@@ -39,6 +39,7 @@ export function createApiClient(opts: ApiClientOptions) {
     getCallRecording: <T = unknown>(id: string) => request<T>("GET", `/calls/${encodeURIComponent(id)}/recording`),
     getGreeting: <T = unknown>() => request<T>("GET", "/pbx/greeting"),
     getHealth: <T = unknown>() => request<T>("GET", "/health"),
+    getReadiness: <T = unknown>() => request<T>("GET", "/ready"),
     getSignedRecording: <T = unknown>(id: string) => request<T>("GET", `/recordings/${encodeURIComponent(id)}`),
     issueCrmVoiceToken: <T = unknown>(body?: unknown) => request<T>("POST", "/integration/extensions/{number}/voice-token", body),
     issueVoiceToken: <T = unknown>(body?: unknown) => request<T>("POST", "/voice-token", body),

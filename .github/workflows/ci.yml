@@ -18,9 +18,45 @@ jobs:
         run: bash scripts/docs-lint.sh
 
       - name: Kiểm tra cú pháp bash scripts
-        run: bash -n scripts/*.sh
+        run: for script in scripts/*.sh; do bash -n "$script"; done
 
       - name: Kiểm tra cú pháp docker-compose.yml
         run: |
           cp .env.example .env
           docker compose config -q
+
+  backend:
+    name: Backend tests và vet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: go test ./...
+        working-directory: backend
+      - run: go vet ./...
+        working-directory: backend
+
+  frontend:
+    name: SDK và Dashboard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            packages/sdk/package-lock.json
+            packages/dashboard/package-lock.json
+      - run: npm ci
+        working-directory: packages/sdk
+      - run: npm ci
+        working-directory: packages/dashboard
+      - run: npm run typecheck && npm run build && npm test
+        working-directory: packages/sdk
+      - run: npm run typecheck && npm run build
+        working-directory: packages/dashboard
+      - run: node --test packages/dashboard/tests/*.test.mjs scripts/verify-network.test.mjs scripts/pilot-report.test.mjs

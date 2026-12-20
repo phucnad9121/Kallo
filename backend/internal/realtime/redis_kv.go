@@ -28,6 +28,17 @@ type RedisKV struct {
 	Password string // requirepass của Redis; trống = không gửi AUTH
 }
 
+func (r *RedisKV) Ping(ctx context.Context) error {
+	value, err := r.do(ctx, "PING")
+	if err != nil {
+		return err
+	}
+	if value != "PONG" {
+		return errors.New("redis ping failed")
+	}
+	return nil
+}
+
 func (r *RedisKV) SetEX(ctx context.Context, key, value string, ttl time.Duration) error {
 	sec := int(ttl.Seconds())
 	if sec < 1 {
@@ -53,6 +64,13 @@ func (r *RedisKV) do(ctx context.Context, args ...string) (string, error) {
 		return "", err
 	}
 	defer conn.Close()
+	deadline, hasDeadline := ctx.Deadline()
+	if !hasDeadline {
+		deadline = time.Now().Add(3 * time.Second)
+	}
+	_ = conn.SetDeadline(deadline)
+	stopCancel := context.AfterFunc(ctx, func() { _ = conn.Close() })
+	defer stopCancel()
 	br := bufio.NewReader(conn)
 
 	if r.Password != "" {
