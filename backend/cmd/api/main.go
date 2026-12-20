@@ -188,6 +188,7 @@ func main() {
 		}),
 		// queues.conf phụ đặt cạnh file máy nhánh (cùng volume pjsip_generated).
 		httpapi.WithPBXConfigStore(pbxCfg),
+		httpapi.WithGreetingsDir(cfg.GreetingsDir),
 		httpapi.WithTenants(tenants, &provisioning.QueueProvisioner{
 			OutPath:  filepath.Join(filepath.Dir(cfg.PJSIPGeneratedOut), "queues.conf"),
 			Reloader: amiCtrl,

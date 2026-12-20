@@ -45,9 +45,19 @@ export class SipWs {
       if (cb) cb({ code, msg: m });
       return;
     }
-    // Request đến (INVITE từ Asterisk): ghi nhận rồi trả 486 Busy để kết thúc nhanh.
+    // Request đến (INVITE từ Asterisk): ghi nhận rồi trả 486 Busy để kết thúc nhanh,
+    // hoặc nhấc máy (200 OK kèm answerSDP) khi bật autoAnswer để thử cuộc gọi đã kết nối.
     const method = m.start.split(' ')[0];
     if (method === 'INVITE') this.invites.push({ from: m.h['from'], to: m.h['to'] });
+    if (method === 'INVITE' && this.autoAnswer && !/tag=/.test(m.h['to'])) {
+      const to = `${m.h['to']};tag=${rnd()}`;
+      const contact = (/<([^>]+)>/.exec(m.h['contact'] || '') || [])[1];
+      this.dialog = { callId: m.h['call-id'], local: to, remote: m.h['from'], target: contact };
+      this.ws.send([`SIP/2.0 200 OK`, `Via: ${m.h['via']}`, `From: ${m.h['from']}`, `To: ${to}`,
+        `Call-ID: ${m.h['call-id']}`, `CSeq: ${m.h['cseq']}`, `Contact: ${this.contact}`,
+        'Content-Type: application/sdp', `Content-Length: ${Buffer.byteLength(this.autoAnswer)}`, '', this.autoAnswer].join('\r\n'));
+      return;
+    }
     const resp = (code, reason) => [
       `SIP/2.0 ${code} ${reason}`, `Via: ${m.h['via']}`, `From: ${m.h['from']}`,
       `To: ${m.h['to']}${method === 'INVITE' && !/tag=/.test(m.h['to']) ? ';tag=' + rnd() : ''}`,
@@ -106,6 +116,30 @@ export class SipWs {
     this.ws.send([`ACK ${uri} SIP/2.0`, `Via: ${msg.h['via']}`, 'Max-Forwards: 70', `From: ${msg.h['from']}`,
       `To: ${msg.h['to']}`, `Call-ID: ${msg.h['call-id']}`, `CSeq: ${msg.h['cseq'].split(' ')[0]} ACK`, 'Content-Length: 0', '', ''].join('\r\n'));
   }
+
+  // ACK cho 200 OK của INVITE mình gửi (giao dịch mới, branch mới) và ghi nhận dialog.
+  ack2xx(msg, uri) {
+    const target = (/<([^>]+)>/.exec(msg.h['contact'] || '') || [])[1] || uri;
+    this.dialog = { callId: msg.h['call-id'], local: msg.h['from'], remote: msg.h['to'], target };
+    this.ws.send([`ACK ${target} SIP/2.0`, `Via: SIP/2.0/WS ${rnd()}.invalid;branch=z9hG4bK${rnd()}`, 'Max-Forwards: 70',
+      `From: ${msg.h['from']}`, `To: ${msg.h['to']}`, `Call-ID: ${msg.h['call-id']}`,
+      `CSeq: ${msg.h['cseq'].split(' ')[0]} ACK`, 'Content-Length: 0', '', ''].join('\r\n'));
+  }
+
+  // Gửi request trong dialog hiện tại (REFER để chuyển cuộc gọi, BYE để gác máy).
+  inDialog(method, extra = []) {
+    const d = this.dialog, cseq = this.cseq++ + 1000;
+    return new Promise((res) => {
+      const t = setTimeout(() => { this.pending.delete(d.callId); res({ code: 0 }); }, 8000);
+      this.pending.set(d.callId, (r) => { clearTimeout(t); this.pending.delete(d.callId); res(r); });
+      this.ws.send([`${method} ${d.target} SIP/2.0`, `Via: SIP/2.0/WS ${rnd()}.invalid;branch=z9hG4bK${rnd()}`, 'Max-Forwards: 70',
+        `From: ${d.local}`, `To: ${d.remote}`, `Call-ID: ${d.callId}`, `CSeq: ${cseq} ${method}`, `Contact: ${this.contact}`,
+        ...extra, 'Content-Length: 0', '', ''].join('\r\n'));
+    });
+  }
+
+  refer(target) { return this.inDialog('REFER', [`Refer-To: <sip:${target}@${this.domain}>`, `Referred-By: <sip:${this.user}@${this.domain}>`]); }
+  bye() { return this.dialog ? this.inDialog('BYE') : Promise.resolve({ code: 0 }); }
 
   register() {
     const aor = `sip:${this.user}@${this.domain}`;
