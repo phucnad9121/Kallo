@@ -82,6 +82,8 @@ export interface VoiceMediaStats {
 }
 
 export interface CallInfo {
+  /** SIP Call-ID để đối chiếu log AMI/CDR; khác id nội bộ của SIP.js. */
+  sipCallId?: string;
   id: string;
   remoteNumber: string;
   remoteName?: string;
@@ -99,6 +101,7 @@ export interface VoiceSDKError {
 }
 
 export interface VoiceSDKEventMap {
+  diagnostic: { timestamp: string; event: string; sessionId?: string; sipCallId?: string; state?: string; statusCode?: number };
   transferState: { callId: string; target: string; state: 'requesting' | 'accepted' | 'ringing' | 'succeeded' | 'failed' | 'unknown'; statusCode?: number; message: string };
   mediaDevicesChanged: { callId: string };
   mediaState: VoiceMediaStatus;

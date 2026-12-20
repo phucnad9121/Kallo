@@ -12,6 +12,8 @@ import (
 
 // Config gom toàn bộ biến môi trường cho backend Go (không hard-code bí mật).
 type Config struct {
+	AsteriskWSAddr    string
+	TURNHealthAddr    string
 	HTTPAddr          string
 	DatabaseURL       string
 	RedisAddr         string
@@ -44,6 +46,8 @@ type Config struct {
 
 func Load() Config {
 	return Config{
+		AsteriskWSAddr:    envOr("ASTERISK_WS_ADDR", "asterisk:8088"),
+		TURNHealthAddr:    envOr("TURN_HEALTH_ADDR", "coturn:3478"),
 		HTTPAddr:          envOr("HTTP_ADDR", ":8080"),
 		DatabaseURL:       envOr("DATABASE_URL", ""),
 		RedisAddr:         envOr("REDIS_ADDR", "127.0.0.1:6379"),

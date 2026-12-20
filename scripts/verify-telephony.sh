@@ -72,7 +72,7 @@ rc=$?; check B6 "$(grep -Eo 'Auth: +default-1[0-9]{2}/[0-9]+' <<<"$o" | tr -s ' 
 o=$(ast "dialplan show from-internal")
 r=$(ast "dialplan show sub-record")
 ivr=$(ast "dialplan show ivr-main")
-grep -q "'_1XX'" <<<"$o" && grep -qF 'Dial(${DIAL_CONTACTS},${RING})' <<<"$o" && grep -q "'600'" <<<"$o" && grep -q 'Echo()' <<<"$o" \
+grep -q "'_1XX'" <<<"$o" && grep -qF 'Dial(${DIAL_CONTACTS},${RING},b(sub-call-trace^s^1))' <<<"$o" && grep -q "'600'" <<<"$o" && grep -q 'Echo()' <<<"$o" \
   && grep -q "'1900'" <<<"$o" && grep -q 'MixMonitor(' <<<"$r" \
   && grep -qF 'Background(${GREET})' <<<"$ivr" && grep -qF 'Queue(${QPREFIX}sales)' <<<"$ivr" && grep -q "'i'" <<<"$ivr"
 rc=$?; check B7 'from-internal có _1XX/600/1900; sub-record có MixMonitor; ivr-main có Background/Queue(${QPREFIX}sales)/i' $rc

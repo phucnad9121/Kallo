@@ -192,6 +192,8 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@kallo.local}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?thiếu ADMIN_PASSWORD trong .env, chạy make secrets}
       AMI_ADDR: asterisk:5038
+      ASTERISK_WS_ADDR: ${ASTERISK_WS_ADDR:-asterisk:8088}
+      TURN_HEALTH_ADDR: ${TURN_HEALTH_ADDR:-coturn:3478}
       # Voice-token: địa chỉ WebSocket SIP trình duyệt dùng và thời hạn mỗi token (tối thiểu 1m).
       VOICE_WS_URL: ${VOICE_WS_URL:-ws://localhost:8088/ws}
       VOICE_TOKEN_TTL: ${VOICE_TOKEN_TTL:-1h}
@@ -225,7 +227,7 @@ services:
     ports:
       - "127.0.0.1:8081:8080"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/ready"]
       interval: 10s
       timeout: 5s
       retries: 5

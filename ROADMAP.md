@@ -1,5 +1,18 @@
 # Lộ trình phát triển Kallo
 
+## Khóa chất lượng — Phase 7
+
+- [x] CI chạy Go test/vet, SDK typecheck/build/test, dashboard typecheck/build và test realtime/report.
+- [x] SDK bổ sung regression cho reject/cancel/INVITE lỗi/BYE treo, không phải reload để gọi mới; diagnostic không xuất secrets/SDP.
+- [x] Liveness tách readiness có deadline: Postgres, Redis, AMI, WS listener và TURN listener khi có cấu hình.
+- [x] Browser SIP Call-ID nối tới AMI Linkedid và CDR; có nút xuất diagnostic kỹ thuật trên dashboard.
+- [x] Có mẫu báo cáo và gate từ chối nghiệm thu nếu thiếu audio, tải media, thiết bị, pilot hoặc còn lỗi chặn chưa retest.
+- [x] Chốt mục tiêu ban đầu: 5 agent, tối đa 5 cuộc gọi đồng thời; smoke test đạt 5 REGISTER và 5 cuộc Local.
+- [ ] Kiểm chứng 5 cuộc WebRTC có âm thanh đồng thời trên môi trường đích.
+- [ ] Hoàn tất nghe thử hai thiết bị và pilot nhóm nhỏ 3–5 ngày làm việc; ghi đầy đủ mọi sự cố/reload.
+
+Quy trình và giới hạn: phần Phase 7 trong [OUTAGE_RECOVERY](docs/OUTAGE_RECOVERY.md); mẫu dữ liệu `pilot/report.example.json`.
+
 ## Thao tác tổng đài — Phase 6
 
 - [x] Hold/unhold chờ SIP 200, xử lý từ chối/timeout và không gửi chồng; giữ trạng thái mute.

@@ -101,3 +101,11 @@ Tham chiếu: [WebRTC getStats](https://developer.mozilla.org/en-US/docs/Web/API
 - `blindTransfer()` chờ NOTIFY cuối tối đa 45 giây; REFER được chấp nhận chưa đồng nghĩa chuyển thành công.
 - Sự kiện `transferState` gồm `requesting`, `accepted`, `ringing`, `succeeded`, `failed`, `unknown`, kèm target/callId/message và SIP status nếu có.
 - Thất bại/không rõ kết quả không chủ động cúp cuộc gọi gốc. Xem [nghiệm thu tổng đài](../../docs/PBX_CALL_CONTROLS.md).
+
+## 8. Chẩn đoán và dọn phiên
+
+- `CallInfo.sipCallId` liên kết sự kiện trình duyệt với SIP Call-ID, AMI Linkedid và CDR.
+- Sự kiện `diagnostic` cung cấp timestamp, event, sessionId, sipCallId và state/statusCode nếu có.
+- Payload chẩn đoán không chứa số gọi, mật khẩu hay SDP; ứng dụng quyết định cách lưu và xuất.
+- `hangup()` dọn trạng thái và micro ngay cả khi BYE/CANCEL còn chờ mạng; lỗi gọi không buộc tạo lại SDK.
+- Dashboard giữ tối đa 200 sự kiện và 60 mẫu media, cho tải JSON trước khi logout hoặc tải lại trang.

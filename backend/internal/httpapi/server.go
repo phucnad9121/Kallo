@@ -21,31 +21,32 @@ const claimsKey ctxKey = "claims"
 
 // Server đóng gói HTTP router và các dependency của Core API.
 type Server struct {
-	mux         *http.ServeMux
-	logger      *slog.Logger
-	store       repository.Store
-	tokens      *auth.TokenManager
-	provisioner *provisioning.PJSIPProvisioner
-	queueSyncer QueueSyncer
-	queuePauser QueuePauser
-	hub         *realtime.Hub
-	presence    *realtime.PresenceService
-	aiWorker    *ai.Worker
-	insights    ai.InsightStore
-	corsOrigin  string
-	loginLimit  *loginLimiter
-	bhStore     *businessHoursStore
-	cbStore     *callbackStore
-	blStore     *blacklistStore
-	telecom     *telecomStore
-	integ       integrationConfig
-	astdb       AstDBWriter
-	blSyncer    BlacklistSyncer
-	spyCtrl     SpyController
-	voiceTokens *voiceTokenStore
-	tenants     repository.TenantStore
-	queueProv   *provisioning.QueueProvisioner
+	mux          *http.ServeMux
+	logger       *slog.Logger
+	store        repository.Store
+	tokens       *auth.TokenManager
+	provisioner  *provisioning.PJSIPProvisioner
+	queueSyncer  QueueSyncer
+	queuePauser  QueuePauser
+	hub          *realtime.Hub
+	presence     *realtime.PresenceService
+	aiWorker     *ai.Worker
+	insights     ai.InsightStore
+	corsOrigin   string
+	loginLimit   *loginLimiter
+	bhStore      *businessHoursStore
+	cbStore      *callbackStore
+	blStore      *blacklistStore
+	telecom      *telecomStore
+	integ        integrationConfig
+	astdb        AstDBWriter
+	blSyncer     BlacklistSyncer
+	spyCtrl      SpyController
+	voiceTokens  *voiceTokenStore
+	tenants      repository.TenantStore
+	queueProv    *provisioning.QueueProvisioner
 	greetingsDir string
+	readiness    map[string]func(context.Context) error
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -72,6 +73,8 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	}
 	s.mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	s.mux.HandleFunc("GET /health", s.handleHealth)
+	s.mux.HandleFunc("GET /ready", s.handleReadiness)
+	s.mux.HandleFunc("GET /api/v1/ready", s.handleReadiness)
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	s.mux.HandleFunc("GET /ws", s.hub.ServeWS(s.tokens))
 	s.registerExtensionRoutes()

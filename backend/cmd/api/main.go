@@ -152,12 +152,16 @@ func main() {
 				case <-ctx.Done():
 					return
 				case ev := <-amiClient.Events():
+					if ev["Event"] == "UserEvent" && ev["UserEvent"] == "KalloCallTrace" {
+						logger.Info("voice call correlation", "tenant_id", ev["Tenant"], "sip_call_id", ev["SipCallId"], "linked_id", ev["Linkedid"], "unique_id", ev["Uniqueid"])
+					}
 					for _, de := range tracker.Handle(ev) {
 						if de.Type == "call.ended" {
 							ended := de.Payload.(contracts.CallEnded)
 							_ = ami.AttachRecording(cfg.RecordingsDir, &ended)
 							de.Payload = ended
-							_, _ = ingestor.SaveFromCallEnded(de.TenantID, ended)
+							_, saveErr := ingestor.SaveFromCallEnded(de.TenantID, ended)
+							logger.Info("voice call cdr", "tenant_id", de.TenantID, "linked_id", ended.LinkedId, "cdr_id", "call-"+ended.LinkedId, "stored", saveErr == nil)
 							_, _ = aiWorker.EnqueueFromCallEnded(de.TenantID, ended)
 							if cl, err := store.GetCallLogByLinkedID(de.TenantID, ended.LinkedId); err == nil {
 								if view, ok := callView.Load().(func(domain.CallLog) httpapi.CallView); ok {
@@ -176,7 +180,27 @@ func main() {
 	}
 
 	// 4. Dựng HTTP API + WebSocket Server với đầy đủ dependency thật
+	checks := map[string]func(context.Context) error{
+		"postgres": func(ctx context.Context) error {
+			if sqlDB == nil {
+				return errors.New("postgres not configured")
+			}
+			return sqlDB.PingContext(ctx)
+		},
+		"redis": kv.Ping,
+		"asterisk_ami": func(ctx context.Context) error {
+			if amiCtrl == nil {
+				return errors.New("ami not configured")
+			}
+			return amiCtrl.Ping(ctx)
+		},
+		"asterisk_ws": listenerProbe(cfg.AsteriskWSAddr),
+	}
+	if len(cfg.TURNURLs) > 0 {
+		checks["turn_listener"] = listenerProbe(cfg.TURNHealthAddr)
+	}
 	opts := []httpapi.Option{
+		httpapi.WithReadiness(checks),
 		httpapi.WithStore(store),
 		httpapi.WithCORSOrigin(cfg.CORSOrigin),
 		httpapi.WithTokenManager(auth.NewTokenManager(cfg.JWTSecret)),

@@ -71,6 +71,14 @@ export class VoiceSDK {
   protected controlCancellations = new Set<() => void>();
   protected holdPending = false;
   protected transferPending = false;
+  protected callSequence = 0;
+  protected locallyEndedCall = -1;
+
+  protected diagnostic(event: string, info: CallInfo | null = this.callInfo, state?: string, statusCode?: number): void {
+    this.emitter.emit('diagnostic', { timestamp: new Date().toISOString(), event,
+      ...(info ? { sessionId: info.id, ...(info.sipCallId ? { sipCallId: info.sipCallId } : {}) } : {}),
+      ...(state ? { state } : {}), ...(statusCode ? { statusCode } : {}) });
+  }
 
   protected control(timeout: number, send: (finish: (error?: Error) => void) => void): Promise<void> {
     return new Promise((resolve, reject) => {
@@ -89,8 +97,12 @@ export class VoiceSDK {
 
   constructor(config?: VoiceSDKConfig) {
     if (config) this.init(config);
+    this.emitter.on('incomingCall', (info) => this.diagnostic('call.incoming', info));
+    this.emitter.on('callStarted', (info) => this.diagnostic('call.started', info));
+    this.emitter.on('callEnded', (info) => this.diagnostic('call.ended', info, info.reason));
     this.emitter.on('mediaState', (status) => {
       if (!this.session || status.callId !== this.session.id) return;
+      this.diagnostic('media.state', this.callInfo, status.connection);
       if (['disconnected', 'failed', 'closed'].includes(status.connection)) this.waitForCallRecovery('media');
       else if (status.connection === 'connected') this.clearCallRecovery('media');
     });
@@ -388,9 +400,11 @@ export class VoiceSDK {
     }
     if (this.session) throw new Error('Đang có cuộc gọi hoạt động');
     const inviter = this.createInviter(targetNumber);
+    const sequence = ++this.callSequence, lifecycle = this.lifecycle;
     this.session = inviter;
     this.callInfo = {
       id: inviter.id,
+      ...(inviter.request?.callId ? { sipCallId: inviter.request.callId } : {}),
       remoteNumber: targetNumber,
       direction: 'outbound',
       state: 'connecting',
@@ -399,13 +413,20 @@ export class VoiceSDK {
     };
     this.media.begin(inviter.id);
     this.bindSession(inviter);
+    this.diagnostic('call.created');
     try {
       // Backend restart có thể đã thu hồi token, dù socket SIP vẫn còn kết nối.
       if (this.config?.tokenProvider) await this.refreshToken();
       if (this.session !== inviter) throw new MediaCancelled();
       await this.media.acquire(this.getSDHOptions(targetNumber).constraints ?? { audio: true }, inviter.id);
       if (this.session !== inviter) throw new MediaCancelled();
-      await inviter.invite();
+      await inviter.invite({ requestDelegate: { onReject: (response) => {
+        if (this.callSequence !== sequence || this.lifecycle !== lifecycle || this.locallyEndedCall === sequence) return;
+        const code = response.message.statusCode || 0;
+        this.diagnostic('call.rejected', { id: inviter.id, sipCallId: inviter.request?.callId } as CallInfo, undefined, code);
+        const message = code === 486 || code === 600 ? 'Máy đích đang bận.' : code === 408 || code === 480 ? 'Máy đích không nghe hoặc chưa sẵn sàng.' : code === 403 ? 'Cuộc gọi bị từ chối quyền truy cập.' : code === 404 ? 'Không tìm thấy số đích.' : `Không kết nối được cuộc gọi (SIP ${code}).`;
+        this.emitter.emit('error', { code: 'CALL_REJECTED', message });
+      } } });
     } catch (err) {
       // Ví dụ người dùng từ chối micro: trả UI về rảnh để gọi lại được.
       if (this.session === inviter) {
@@ -450,11 +471,12 @@ export class VoiceSDK {
   async hangup(): Promise<void> {
     const s = this.session;
     if (!s) return;
+    // Dọn UI/micro ngay cả khi CANCEL/BYE không tới được tổng đài.
+    this.endLocalSession('local_hangup');
     switch (s.state) {
       case SessionState.Initial:
         if (s instanceof Inviter) {
           // Hủy cả khi người dùng còn đang nhìn hộp xin quyền micro, chưa gửi INVITE.
-          this.endLocalSession();
           await s.dispose();
           break;
         }
@@ -599,8 +621,10 @@ export class VoiceSDK {
     }
     const remote = invitation.remoteIdentity;
     this.session = invitation;
+    this.callSequence++;
     this.callInfo = {
       id: invitation.id,
+      ...(invitation.request?.callId ? { sipCallId: invitation.request.callId } : {}),
       remoteNumber: remote.uri.user || 'unknown',
       remoteName: remote.displayName || undefined,
       direction: 'inbound',
@@ -789,6 +813,7 @@ export class VoiceSDK {
   protected setConnectionState(state: VoiceConnectionState): void {
     if (this.connectionState === state) return;
     this.connectionState = state;
+    this.diagnostic('connection.state', this.callInfo, state);
     this.emitter.emit('connectionState', { state, extension: this.sip?.extension ?? '' });
   }
 
@@ -816,11 +841,12 @@ export class VoiceSDK {
     this.offlineHandler = null;
   }
 
-  protected endLocalSession(): void {
+  protected endLocalSession(reason?: string): void {
     if (!this.callInfo) { this.media.stop(); return; }
+    this.locallyEndedCall = this.callSequence;
     const ended: CallInfo = { ...this.callInfo, state: 'ended' };
     this.cleanupSession();
-    this.emitter.emit('callEnded', ended);
+    this.emitter.emit('callEnded', { ...ended, ...(reason ? { reason } : {}) });
   }
 
   protected clearCallRecovery(reason?: string): void {
