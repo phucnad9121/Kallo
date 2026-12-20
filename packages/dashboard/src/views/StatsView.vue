@@ -1,7 +1,10 @@
 <template>
   <div class="space-y-6">
     <!-- Page Header -->
-    <PageHeader title="Báo cáo & Thống kê">
+    <PageHeader
+      title="Báo cáo & Thống kê"
+      subtitle="Theo dõi hiệu suất tổng đài, chỉ số SLA hàng đợi, phân bổ giờ cao điểm và ước tính cước viễn thông"
+    >
       <template #actions>
         <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" :loading="loading" @click="load">
           Làm mới dữ liệu
@@ -15,22 +18,25 @@
         hero
         label="Tổng cuộc gọi"
         :value="totalCalls"
+        hint="Tổng hợp từ dữ liệu CDR"
         icon="fa-solid fa-phone-volume"
       />
       <MetricTile
         label="Tỉ lệ nghe máy"
         :value="`${overallAnswerRate}%`"
-        :hint="`${totalAnswered} đã kết nối`"
+        :hint="`${totalAnswered} cuộc gọi đã kết nối`"
         icon="fa-solid fa-circle-check"
       />
       <MetricTile
         label="Thời lượng trung bình"
         :value="`${overallAvgDuration}s`"
+        hint="Tính trên toàn bộ cuộc gọi"
         icon="fa-solid fa-stopwatch"
       />
       <MetricTile
         label="Agent có dữ liệu"
         :value="agents.length"
+        hint="Máy nhánh đã xử lý cuộc gọi"
         icon="fa-solid fa-headset"
       />
     </div>
@@ -38,7 +44,7 @@
     <!-- Row 2: Section A — Queue SLA Dashboard -->
     <BaseCard
       title="Chỉ số SLA hàng đợi"
-      :subtitle="`Ngưỡng mục tiêu ≤ ${slaThreshold} giây`"
+      :subtitle="`Tỉ lệ cuộc gọi được bắt máy trong ngưỡng mục tiêu ≤ ${slaThreshold} giây`"
       icon="fa-solid fa-gauge-high"
     >
       <template #actions>
@@ -82,28 +88,31 @@
 
         <!-- 3 Balanced SLA Sub-KPIs -->
         <div class="lg:col-span-7 grid gap-4 sm:grid-cols-3">
-          <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/75 space-y-1.5">
+          <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/75 space-y-1">
             <div class="text-[13px] font-medium text-slate-500">Thời gian chờ TB</div>
-            <div class="text-[28px] font-bold font-mono text-slate-900 leading-tight">
+            <div class="text-[22px] font-bold font-mono text-slate-900 leading-tight">
               {{ sla.avg_wait_seconds.toFixed(1) }}<span class="text-sm font-medium text-slate-500 ml-0.5">giây</span>
             </div>
+            <div class="text-xs text-slate-500">Trước khi agent nhấc máy</div>
           </div>
 
-          <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/75 space-y-1.5">
+          <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/75 space-y-1">
             <div class="text-[13px] font-medium text-slate-500">Cuộc gọi bỏ ngang</div>
-            <div class="text-[28px] font-bold font-mono text-slate-900 leading-tight">
+            <div class="text-[22px] font-bold font-mono text-slate-900 leading-tight">
               {{ sla.abandoned_calls }}<span class="text-sm font-medium text-slate-500 ml-1">cuộc</span>
             </div>
+            <div class="text-xs text-slate-500">Nhỡ, bận hoặc cúp sớm</div>
           </div>
 
-          <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/75 space-y-1.5">
+          <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/75 space-y-1">
             <div class="text-[13px] font-medium text-slate-500">Tỉ lệ bỏ ngang</div>
             <div
-              class="text-[28px] font-bold font-mono leading-tight"
+              class="text-[22px] font-bold font-mono leading-tight"
               :class="sla.abandon_rate > 20 ? 'text-amber-600' : 'text-slate-900'"
             >
               {{ Math.round(sla.abandon_rate) }}<span class="text-sm font-medium ml-0.5">%</span>
             </div>
+            <div class="text-xs text-slate-500">Trên tổng số cuộc gọi</div>
           </div>
         </div>
       </div>
@@ -114,11 +123,12 @@
       <ChartContainer
         class="lg:col-span-7"
         title="Lưu lượng cuộc gọi theo ngày"
+        subtitle="So sánh tổng cuộc gọi tiếp nhận và số cuộc đã nghe máy"
         icon="fa-solid fa-calendar-days"
         :empty="!daily.length"
         empty-icon="fa-solid fa-chart-column"
-        empty-title="Chưa có dữ liệu theo ngày"
-        empty-description="Biểu đồ sẽ hiển thị khi có bản ghi CDR."
+        empty-title="Chưa có dữ liệu thống kê theo ngày"
+        empty-description="Biểu đồ lưu lượng và tỉ lệ nghe máy sẽ hiển thị ngay khi hệ thống ghi nhận bản ghi CDR."
       >
         <template #legend>
           <span class="inline-flex items-center gap-2">
@@ -204,6 +214,7 @@
       <BaseCard
         class="lg:col-span-5"
         title="Bảng xếp hạng hiệu suất Agent"
+        subtitle="Sắp xếp theo số cuộc gọi đã tiếp nhận thành công"
         icon="fa-solid fa-trophy"
       >
         <div v-if="sortedAgents.length" class="space-y-3.5 flex-1">
@@ -264,12 +275,13 @@
     <div class="grid gap-6 lg:grid-cols-12 items-stretch">
       <ChartContainer
         class="lg:col-span-7"
-        title="Phân bổ theo khung giờ (Peak Hours)"
+        title="Phân bổ cuộc gọi theo khung giờ (Peak Hours)"
+        subtitle="Tính trực tiếp từ thời điểm phát sinh các bản ghi CDR thực tế"
         icon="fa-solid fa-clock"
         :empty="!hasPeakData"
         empty-icon="fa-regular fa-clock"
-        empty-title="Chưa có dữ liệu khung giờ"
-        empty-description="Biểu đồ sẽ tự động tổng hợp từ lịch sử CDR."
+        empty-title="Chưa có dữ liệu phân bổ khung giờ"
+        empty-description="Khi có cuộc gọi phát sinh, biểu đồ khung giờ cao điểm sẽ tự động tổng hợp từ lịch sử CDR."
       >
         <template #legend>
           <span class="inline-flex items-center gap-2">
@@ -342,6 +354,7 @@
       <BaseCard
         class="lg:col-span-5"
         title="Ước tính cước viễn thông (Billing)"
+        subtitle="Tổng hợp theo thời lượng đàm thoại và đơn giá SIP Trunk tham khảo"
         icon="fa-solid fa-receipt"
       >
         <div class="flex-1 flex flex-col justify-between gap-6">
@@ -350,26 +363,35 @@
             <div class="text-[13px] font-medium text-slate-500">Tổng thời lượng đàm thoại</div>
             <div class="flex items-baseline gap-2 mt-1.5">
               <span class="text-4xl font-bold font-mono text-slate-900 leading-none">{{ totalMinutes }}</span>
-              <span class="text-sm font-medium text-slate-500">phút</span>
+              <span class="text-sm font-medium text-slate-500">phút (làm tròn block phút)</span>
             </div>
           </div>
 
           <!-- Clean Itemized Breakdown (No heavy dark fills) -->
           <div class="space-y-3.5 text-sm">
             <div class="flex items-center justify-between gap-3 py-2 border-b border-slate-100">
-              <span class="font-medium text-slate-800">Cuộc gọi nội bộ WebRTC</span>
+              <div>
+                <div class="font-medium text-slate-800">Cuộc gọi nội bộ WebRTC</div>
+                <div class="text-xs text-slate-500">Giữa máy nhánh qua Internet / LAN</div>
+              </div>
               <span class="font-mono font-semibold text-[#16A34A]">0 đ</span>
             </div>
 
             <div class="flex items-center justify-between gap-3 py-2 border-b border-slate-100">
-              <span class="font-medium text-slate-800">Đơn giá SIP Trunk</span>
+              <div>
+                <div class="font-medium text-slate-800">Đơn giá SIP Trunk tham khảo</div>
+                <div class="text-xs text-slate-500">Áp dụng khi đấu nối nhà mạng PSTN</div>
+              </div>
               <span class="font-mono font-medium text-slate-700">800 đ / phút</span>
             </div>
           </div>
 
           <!-- Subtle Highlighted Total Row -->
           <div class="p-4 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-between gap-3">
-            <span class="text-sm font-semibold text-[#15803D]">Ước tính cước SIP Trunk</span>
+            <div>
+              <div class="text-sm font-semibold text-[#15803D]">Ước tính cước SIP Trunk</div>
+              <div class="text-xs text-slate-600 mt-0.5">Nếu toàn bộ phút gọi đi qua đầu số PSTN</div>
+            </div>
             <div class="text-2xl font-bold font-mono text-[#15803D] whitespace-nowrap">
               {{ estimatedCost }} đ
             </div>
