@@ -15,6 +15,8 @@ export interface VoiceToken {
   password: string;
   /** Thời điểm hết hạn, ISO 8601. SDK tự xin token mới trước thời điểm này. */
   expires_at: string;
+  /** STUN/TURN do máy chủ cấp; SDK dùng khi config không khai báo iceServers. */
+  ice_servers?: IceServerConfig[];
 }
 
 /** Hàm lấy voice-token; SDK gọi khi đăng ký, khi sắp hết hạn và khi bị từ chối 401. */

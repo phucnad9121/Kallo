@@ -33,6 +33,15 @@ type VoiceToken struct {
 	Extension string    `json:"extension"`
 	Password  string    `json:"password"`
 	ExpiresAt time.Time `json:"expires_at"`
+	// IceServers là STUN/TURN trình duyệt dùng để xuyên NAT (từ TURN_URLS); trống thì bỏ qua.
+	IceServers []IceServer `json:"ice_servers,omitempty"`
+}
+
+// IceServer khớp RTCIceServer của trình duyệt.
+type IceServer struct {
+	URLs       []string `json:"urls"`
+	Username   string   `json:"username,omitempty"`
+	Credential string   `json:"credential,omitempty"`
 }
 
 type voiceTokenEntry struct {
@@ -47,6 +56,7 @@ type voiceTokenStore struct {
 	server string
 	now    func() time.Time
 	byExt  map[string]voiceTokenEntry // tenantID/ext -> token đang hiệu lực
+	ice    []IceServer
 	syncer VoiceTokenSyncer
 }
 
@@ -72,7 +82,7 @@ func (v *voiceTokenStore) issue(ctx context.Context, tenantID, ext string) (Voic
 		}
 		v.byExt[key] = e
 	}
-	return VoiceToken{Server: v.server, Extension: ext, Password: e.password, ExpiresAt: e.expiresAt}, nil
+	return VoiceToken{Server: v.server, Extension: ext, Password: e.password, ExpiresAt: e.expiresAt, IceServers: v.ice}, nil
 }
 
 // revoke thu hồi ngay token của một máy nhánh (đổi người dùng / xóa nhân viên).

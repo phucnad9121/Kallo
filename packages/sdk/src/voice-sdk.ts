@@ -12,6 +12,7 @@ import type { SessionDescriptionHandler } from 'sip.js/lib/platform/web';
 import { TypedEventEmitter } from './events';
 import type {
   CallInfo,
+  IceServerConfig,
   VoiceSDKConfig,
   VoiceSDKEventName,
   VoiceSDKListener,
@@ -33,6 +34,7 @@ const TOKEN_REFRESH_MIN_MS = 30_000;
 export class VoiceSDK {
   protected config: VoiceSDKConfig | null = null;
   protected sip: SipCredentials | null = null;
+  protected tokenIceServers: IceServerConfig[] | undefined;
   protected tokenTimer: ReturnType<typeof setTimeout> | null = null;
   protected emitter = new TypedEventEmitter();
   protected ua: UserAgent | null = null;
@@ -73,6 +75,7 @@ export class VoiceSDK {
       throw err;
     }
     this.sip = { server: tok.server, extension: tok.extension, password: tok.password };
+    if (tok.ice_servers?.length) this.tokenIceServers = tok.ice_servers;
     // SIP.js đọc mật khẩu từ configuration mỗi khi bị thách thức (401), nên đổi tại chỗ là đủ.
     if (this.ua) this.ua.configuration.authorizationPassword = tok.password;
     this.scheduleTokenRefresh(new Date(tok.expires_at).getTime() - Date.now());
@@ -96,8 +99,10 @@ export class VoiceSDK {
 
   protected getPeerConfig(): RTCConfiguration {
     const cfg: RTCConfiguration = {};
-    if (this.config?.iceServers?.length) {
-      cfg.iceServers = this.config.iceServers as RTCIceServer[];
+    // Ưu tiên iceServers khai báo trong config, nếu không thì dùng TURN máy chủ trả kèm voice-token.
+    const ice = this.config?.iceServers?.length ? this.config.iceServers : this.tokenIceServers;
+    if (ice?.length) {
+      cfg.iceServers = ice as RTCIceServer[];
     }
     if (this.config?.iceTransportPolicy) {
       cfg.iceTransportPolicy = this.config.iceTransportPolicy;

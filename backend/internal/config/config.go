@@ -33,6 +33,10 @@ type Config struct {
 	PublicBaseURL     string        // địa chỉ công khai của API, dùng dựng URL ghi âm ký tạm thời
 	RecordingURLTTL   time.Duration // thời hạn URL ghi âm cho hệ thống ngoài
 	WebhookAllowHTTP  bool          // cho phép đăng ký webhook http:// (chỉ nên bật khi dev)
+	CORSOrigin        string        // origin được phép gọi API từ trình duyệt ("*" khi dev)
+	TURNURLs          []string      // ví dụ turn:kallo.vn:3478?transport=udp, trả kèm voice-token
+	TURNUser          string
+	TURNPassword      string
 }
 
 func Load() Config {
@@ -59,6 +63,10 @@ func Load() Config {
 		PublicBaseURL:     envOr("PUBLIC_BASE_URL", "http://localhost:8081"),
 		RecordingURLTTL:   durationOr("RECORDING_URL_TTL", time.Hour),
 		WebhookAllowHTTP:  os.Getenv("WEBHOOK_ALLOW_HTTP") == "true",
+		CORSOrigin:        envOr("CORS_ORIGIN", "*"),
+		TURNURLs:          splitList(os.Getenv("TURN_URLS")),
+		TURNUser:          os.Getenv("TURN_USER"),
+		TURNPassword:      os.Getenv("TURN_PASSWORD"),
 	}
 }
 
@@ -101,6 +109,16 @@ func (c Config) Validate() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func splitList(v string) []string {
+	var out []string
+	for _, p := range strings.Split(v, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func envOr(key, fallback string) string {

@@ -99,6 +99,18 @@ func WithVoiceTokens(server string, ttl time.Duration, syncer VoiceTokenSyncer) 
 	}
 }
 
+// WithIceServers gắn STUN/TURN vào mọi voice-token (gọi sau WithVoiceTokens).
+func WithIceServers(ice []IceServer) Option {
+	return func(s *Server) {
+		if s.voiceTokens != nil {
+			s.voiceTokens.ice = ice
+		}
+	}
+}
+
+// WithCORSOrigin giới hạn origin được gọi API từ trình duyệt (mặc định "*").
+func WithCORSOrigin(origin string) Option { return func(s *Server) { s.corsOrigin = origin } }
+
 func WithStore(st repository.Store) Option          { return func(s *Server) { s.store = st } }
 func WithTokenManager(tm *auth.TokenManager) Option { return func(s *Server) { s.tokens = tm } }
 func WithProvisioner(p *provisioning.PJSIPProvisioner) Option {

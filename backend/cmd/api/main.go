@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -168,6 +169,7 @@ func main() {
 	// 4. Dựng HTTP API + WebSocket Server với đầy đủ dependency thật
 	opts := []httpapi.Option{
 		httpapi.WithStore(store),
+		httpapi.WithCORSOrigin(cfg.CORSOrigin),
 		httpapi.WithTokenManager(auth.NewTokenManager(cfg.JWTSecret)),
 		httpapi.WithHub(hub),
 		httpapi.WithPresence(presence),
@@ -187,6 +189,7 @@ func main() {
 			httpapi.WithSpyController(amiCtrl),
 			httpapi.WithVoiceTokens(cfg.VoiceWSURL, cfg.VoiceTokenTTL, amiCtrl),
 			httpapi.WithAstDB(amiCtrl),
+			httpapi.WithIceServers(iceServers(cfg)),
 		)
 		// Token của lần chạy trước không còn được theo dõi để thu hồi: xóa hết, trình duyệt sẽ xin lại.
 		if err := amiCtrl.DBDelTree(ctx, "kallo/auth"); err != nil {
@@ -220,6 +223,19 @@ func main() {
 		logger.Error("server exited", "error", err)
 		os.Exit(1)
 	}
+}
+
+// iceServers dựng STUN/TURN trả cho trình duyệt: STUN không cần mật khẩu, TURN dùng TURN_USER/TURN_PASSWORD.
+func iceServers(cfg config.Config) []httpapi.IceServer {
+	var out []httpapi.IceServer
+	for _, u := range cfg.TURNURLs {
+		if strings.HasPrefix(u, "stun:") {
+			out = append(out, httpapi.IceServer{URLs: []string{u}})
+		} else {
+			out = append(out, httpapi.IceServer{URLs: []string{u}, Username: cfg.TURNUser, Credential: cfg.TURNPassword})
+		}
+	}
+	return out
 }
 
 // recordingSignKey tách khóa ký URL ghi âm khỏi JWT_SECRET (cùng gốc, khác mục đích).
