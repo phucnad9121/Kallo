@@ -52,6 +52,7 @@ func main() {
 		integ    repository.IntegrationStore = repository.NewMemoryIntegrationStore()
 		insStore ai.InsightStore             = ai.NewMemoryInsightStore()
 		tenants  repository.TenantStore      = repository.NewMemoryTenantStore()
+		pbxCfg   repository.PBXConfigStore    = repository.NewMemoryPBXConfigStore()
 		sqlDB    *sql.DB
 	)
 	if cfg.DatabaseURL != "" {
@@ -75,6 +76,7 @@ func main() {
 		insStore = pg
 		integ = pg
 		tenants = pg
+		pbxCfg = pg
 		logger.Info("postgres connected and migrated")
 	}
 
@@ -185,6 +187,7 @@ func main() {
 			Reloader: amiCtrl,
 		}),
 		// queues.conf phụ đặt cạnh file máy nhánh (cùng volume pjsip_generated).
+		httpapi.WithPBXConfigStore(pbxCfg),
 		httpapi.WithTenants(tenants, &provisioning.QueueProvisioner{
 			OutPath:  filepath.Join(filepath.Dir(cfg.PJSIPGeneratedOut), "queues.conf"),
 			Reloader: amiCtrl,
@@ -208,6 +211,12 @@ func main() {
 	}
 
 	apiSrv := httpapi.NewServer(logger, opts...)
+	// Trunk/DID/định tuyến đã lưu: nạp lại và đẩy khóa did/didroute vào AstDB.
+	if n, err := apiSrv.LoadTelecom(ctx); err != nil {
+		logger.Warn("load pbx config failed", "error", err)
+	} else {
+		logger.Info("pbx config loaded", "dids_synced", n)
+	}
 	callView.Store(apiSrv.CallView)
 	if amiCtrl != nil {
 		// AstDB mất khi container Asterisk được tạo lại: đẩy lại thời gian đổ chuông.
