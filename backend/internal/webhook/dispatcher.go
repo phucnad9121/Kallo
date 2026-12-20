@@ -85,17 +85,25 @@ type Delivery struct {
 	LastError  string    `json:"last_error,omitempty"`
 	NextAt     time.Time `json:"next_at,omitempty"`
 	UpdatedAt  time.Time `json:"updated_at"`
-	body       []byte
+	Body       []byte    `json:"-"`
 }
 
-// Dispatcher giữ hàng đợi gửi trong bộ nhớ (cùng mô hình với worker AI).
-// Lưu ý: khởi động lại backend thì các lần thử lại đang chờ bị mất; CRM bù bằng đối soát GET /calls?since=.
+// DeliveryStore lưu lần gửi xuống kho bền vững (Postgres); nil thì chỉ giữ trong bộ nhớ.
+type DeliveryStore interface {
+	SaveDelivery(d Delivery) error
+	// LoadDeliveries trả lần gửi đang pending và lịch sử gần đây (cũ trước).
+	LoadDeliveries(recent int) (pending, history []Delivery, err error)
+}
+
+// Dispatcher giữ hàng đợi gửi trong bộ nhớ và ghi từng thay đổi xuống DeliveryStore (nếu có)
+// để khởi động lại backend không mất lần thử lại đang chờ.
 type Dispatcher struct {
 	src     EndpointSource
 	client  *http.Client
 	logger  *slog.Logger
 	Backoff []time.Duration // khoảng chờ trước mỗi lần thử lại; hết danh sách thì đánh dấu failed
 	Now     func() time.Time
+	store   DeliveryStore
 
 	mu      sync.Mutex
 	pending []*Delivery
@@ -112,6 +120,35 @@ func NewDispatcher(src EndpointSource, logger *slog.Logger) *Dispatcher {
 		logger:  logger,
 		Backoff: []time.Duration{10 * time.Second, time.Minute, 5 * time.Minute, 30 * time.Minute, 2 * time.Hour},
 		Now:     func() time.Time { return time.Now().UTC() },
+	}
+}
+
+// UseStore gắn kho bền vững và nạp lại hàng đợi đang chờ cùng lịch sử gần đây.
+func (d *Dispatcher) UseStore(st DeliveryStore) (int, error) {
+	pending, history, err := st.LoadDeliveries(200)
+	if err != nil {
+		return 0, err
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.store = st
+	for i := range pending {
+		dl := pending[i]
+		d.pending = append(d.pending, &dl)
+	}
+	for _, h := range history {
+		h.Body = nil
+		d.recent = append(d.recent, h)
+	}
+	return len(pending), nil
+}
+
+func (d *Dispatcher) persist(dl *Delivery) {
+	if d.store == nil {
+		return
+	}
+	if err := d.store.SaveDelivery(*dl); err != nil {
+		d.logger.Error("webhook delivery save failed", "delivery", dl.ID, "error", err)
 	}
 }
 
@@ -133,10 +170,12 @@ func (d *Dispatcher) Publish(tenantID, event string, data any) {
 		if !slices.Contains(ep.Events, event) {
 			continue
 		}
-		d.pending = append(d.pending, &Delivery{
+		dl := &Delivery{
 			ID: "dlv_" + randHex(12), EndpointID: ep.ID, TenantID: tenantID, Event: event,
-			Status: "pending", NextAt: now, UpdatedAt: now, body: body,
-		})
+			Status: "pending", NextAt: now, UpdatedAt: now, Body: body,
+		}
+		d.pending = append(d.pending, dl)
+		d.persist(dl)
 	}
 }
 
@@ -176,7 +215,7 @@ func (d *Dispatcher) attempt(ctx context.Context, dl *Delivery) {
 		d.record(dl)
 		return
 	}
-	code, err := d.send(ctx, ep, dl.Event, dl.ID, dl.body)
+	code, err := d.send(ctx, ep, dl.Event, dl.ID, dl.Body)
 	dl.LastCode, dl.UpdatedAt = code, d.Now()
 	if err == nil {
 		dl.Status, dl.LastError, dl.NextAt = "delivered", "", time.Time{}
@@ -221,10 +260,11 @@ func (d *Dispatcher) send(ctx context.Context, ep domain.WebhookEndpoint, event,
 
 // record lưu bản chụp trạng thái vào lịch sử (giữ 200 bản gần nhất).
 func (d *Dispatcher) record(dl *Delivery) {
+	d.persist(dl)
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	snap := *dl
-	snap.body = nil
+	snap.Body = nil
 	for i := range d.recent {
 		if d.recent[i].ID == dl.ID {
 			d.recent[i] = snap

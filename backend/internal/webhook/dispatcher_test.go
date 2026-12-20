@@ -110,3 +110,61 @@ func TestRotatedSecretSignsBothUntilExpiry(t *testing.T) {
 		t.Fatalf("hết hạn thì không ký bí mật cũ: %s", h)
 	}
 }
+
+type memDeliveryStore struct{ m map[string]Delivery }
+
+func (s *memDeliveryStore) SaveDelivery(d Delivery) error { s.m[d.ID] = d; return nil }
+func (s *memDeliveryStore) LoadDeliveries(int) (p, h []Delivery, _ error) {
+	for _, d := range s.m {
+		if d.Status == "pending" {
+			p = append(p, d)
+		}
+		h = append(h, d)
+	}
+	return p, h, nil
+}
+
+func TestPendingDeliverySurvivesRestart(t *testing.T) {
+	fail := true
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Header.Get(HeaderDelivery))
+		if fail {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+	}))
+	defer srv.Close()
+	src := repository.NewMemoryIntegrationStore()
+	_ = src.SaveWebhook(domain.WebhookEndpoint{ID: "wh1", TenantID: "t1", URL: srv.URL, Secret: "s", Events: []string{EventCallEnded}})
+	st := &memDeliveryStore{m: map[string]Delivery{}}
+
+	d1 := NewDispatcher(src, nil)
+	if _, err := d1.UseStore(st); err != nil {
+		t.Fatal(err)
+	}
+	d1.Publish("t1", EventCallEnded, map[string]string{"x": "1"})
+	d1.ProcessDue(context.Background()) // lần 1 lỗi 503 -> chờ thử lại
+	if len(st.m) != 1 {
+		t.Fatalf("phải lưu 1 lần gửi, có %d", len(st.m))
+	}
+	// "Khởi động lại": dispatcher mới nạp từ kho, tua thời gian qua mốc thử lại.
+	fail = false
+	d2 := NewDispatcher(src, nil)
+	n, _ := d2.UseStore(st)
+	if n != 1 {
+		t.Fatalf("phải nạp lại 1 lần gửi pending, có %d", n)
+	}
+	d2.Now = func() time.Time { return time.Now().UTC().Add(time.Hour) }
+	d2.ProcessDue(context.Background())
+	if len(got) != 2 || got[0] != got[1] {
+		t.Fatalf("thử lại phải giữ cùng delivery id: %v", got)
+	}
+	for _, d := range st.m {
+		if d.Status != "delivered" || d.Attempts != 2 {
+			t.Fatalf("trạng thái sau thử lại: %+v", d)
+		}
+	}
+	if len(d2.Deliveries("t1", "wh1")) != 1 {
+		t.Fatal("lịch sử phải có 1 lần gửi")
+	}
+}

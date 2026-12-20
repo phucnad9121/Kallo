@@ -102,6 +102,14 @@ func main() {
 	aiWorker := ai.NewWorker(insStore, ai.NewPipelineHandler(sttClient, llmClient))
 	// Webhook gửi sang CRM: call.ended (kèm CDR + URL ghi âm) và call.ai_done (kết quả AI).
 	dispatcher := webhook.NewDispatcher(integ, logger)
+	if sqlDB != nil {
+		// Lần gửi webhook chưa xong của lần chạy trước được nạp lại và thử tiếp.
+		if n, err := dispatcher.UseStore(webhook.PGDeliveryStore{DB: sqlDB}); err != nil {
+			logger.Warn("load webhook deliveries failed", "error", err)
+		} else {
+			logger.Info("webhook deliveries loaded", "pending", n)
+		}
+	}
 	go dispatcher.Run(ctx)
 	var callView atomic.Value // func(domain.CallLog) httpapi.CallView, gán sau khi dựng API
 	aiWorker.SetNotifier(aiDoneFanout{bridge: bridge, dispatcher: dispatcher, insights: insStore, store: store})
