@@ -13,7 +13,7 @@ import { defaultSessionDescriptionHandlerFactory } from 'sip.js/lib/platform/web
 import type { SessionDescriptionHandler, SessionDescriptionHandlerOptions } from 'sip.js/lib/platform/web';
 import { TypedEventEmitter } from './events';
 import { VoiceMedia, MediaCancelled } from './media';
-import { validateNetwork } from './network';
+import { selectIceServers, validateNetwork } from './network';
 import type {
   CallInfo,
   IceServerConfig,
@@ -101,7 +101,7 @@ export class VoiceSDK {
       throw err;
     }
     if (lifecycle !== this.lifecycle || this.destroyed) throw new ConnectionCancelled();
-    validateNetwork(tok.server, this.config?.iceServers ?? tok.ice_servers, this.config?.iceTransportPolicy === 'relay');
+    validateNetwork(tok.server, selectIceServers(this.config?.iceServers ?? tok.ice_servers, this.config?.turnTransport), this.config?.iceTransportPolicy === 'relay');
     this.sip = { server: tok.server, extension: tok.extension, password: tok.password, ...(tok.domain ? { domain: tok.domain } : {}) };
     this.tokenIceServers = tok.ice_servers;
     // SIP.js đọc mật khẩu từ configuration mỗi khi bị thách thức (401), nên đổi tại chỗ là đủ.
@@ -136,7 +136,7 @@ export class VoiceSDK {
   protected getPeerConfig(): RTCConfiguration {
     const cfg: RTCConfiguration = {};
     // Mảng rỗng là cấu hình có chủ đích: không rơi về TURN của token hoặc STUN mặc định.
-    const ice = this.config?.iceServers ?? this.tokenIceServers;
+    const ice = selectIceServers(this.config?.iceServers ?? this.tokenIceServers, this.config?.turnTransport);
     if (this.sip) validateNetwork(this.sip.server, ice, this.config?.iceTransportPolicy === 'relay');
     if (ice !== undefined) {
       cfg.iceServers = ice as RTCIceServer[];

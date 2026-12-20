@@ -55,9 +55,13 @@ for protocol in udp tcp; do
 done
 
 # 4. Từ chối mật khẩu sai
-bad_out=$(docker exec kallo-coturn timeout 5 turnutils_uclient -y -n 1 -m 1 -u "$TURN_USER" -w "sai-mat-khau-123" -p 3478 127.0.0.1 2>&1 || true)
-if echo "$bad_out" | grep -qiE "401|error|Unauthorized|Wrong|failed" && ! echo "$bad_out" | grep -Eq 'tot_recv_msgs=[1-9]'; then
-  row "TURN-4" PASS "mật khẩu TURN sai bị từ chối"
+bad_out=$(docker exec kallo-coturn timeout 8 turnutils_uclient -v -y -c -n 1 -m 1 -u "$TURN_USER" -w "sai-mat-khau-123" -p 3478 127.0.0.1 2>&1 || true)
+# uclient lặp challenge mà không in mã 401. Cần có nhiều phản hồi thật và không
+# được cấp relay; timeout/im lặng đơn thuần không được tính PASS.
+bad_responses=$(printf '%s\n' "$bad_out" | grep -c 'allocate response received' || true)
+if [ "$bad_responses" -ge 3 ] && \
+   ! echo "$bad_out" | grep -qiE 'Received relay addr|INFO success|unknown allocate response|tot_recv_msgs=[1-9]'; then
+  row "TURN-4" PASS "mật khẩu sai nhận challenge lặp, không được cấp relay"
 else
   row "TURN-4" FAIL "không thấy từ chối khi sai mật khẩu TURN"
 fi

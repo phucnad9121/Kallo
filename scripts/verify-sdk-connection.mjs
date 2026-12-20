@@ -14,15 +14,18 @@ if (fs.existsSync('.env')) {
 }
 const extension = env.SDK_TEST_EXTENSION || '102';
 const server = env.SDK_TEST_WS || 'ws://localhost:8088/ws';
-const domain = env.SDK_TEST_DOMAIN;
 if (!['localhost', '127.0.0.1', '[::1]'].includes(new URL(server).hostname)) {
   throw new Error('Bài kiểm tra này chỉ dùng cho SIP WebSocket local');
 }
 const configFile = fs.readFileSync('infra/asterisk/conf/pjsip_dev_extensions.conf', 'utf8');
 const sections = configFile.split(/(?=^\[)/m);
-const auth = sections.find((section) => section.match(/^\[([^\]]+)\]/)?.[1] === extension && /^type=auth\s*$/m.test(section));
+// Cấu hình mới đặt auth theo tenant (default-102), cấu hình cũ đặt tên 102.
+const auth = sections.find((section) => !/^\[tok-/.test(section) && /^type=auth\s*$/m.test(section) &&
+  section.match(/^username=(.+)$/m)?.[1].trim() === extension);
 const password = auth?.match(/^password=(.+)$/m)?.[1].trim();
 if (!password) throw new Error('Không tìm thấy mật khẩu máy nhánh thử trong file dev bị git ignore');
+const endpoint = sections.find((section) => section.startsWith(`[${extension}@`) && /^type=endpoint\s*$/m.test(section));
+const domain = env.SDK_TEST_DOMAIN || endpoint?.match(/^\[[^@\]]+@([^\]]+)\]/)?.[1];
 
 const listeners = new Map();
 const context = {

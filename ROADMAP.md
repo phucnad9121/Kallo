@@ -6,6 +6,9 @@
 - [x] Cấu hình NAT Asterisk tĩnh, TURN/UDP/TCP và overlay TURN/TLS; đối chiếu cổng RTP/relay/firewall.
 - [x] Dashboard ép relay trước khi kết nối; chẩn đoán cặp ICE được chọn và giao thức tới TURN.
 - [x] Có preflight không in secrets, test cấu hình và hướng dẫn triển khai/ma trận tại [NETWORK_TESTING](docs/NETWORK_TESTING.md).
+- [x] Stack local đồng bộ tenant và Redis AUTH; infra/telephony, relay UDP/TCP, REGISTER/reconnect, API/WS/CDR đạt kiểm tra thực tế.
+- [x] SDK/dashboard có lựa chọn TURN UDP/TCP/TLS; 59 test SDK đạt, có kiểm tra token qua dashboard proxy.
+- [ ] Kiểm chứng proxy HTTPS/WSS local bằng `scripts/verify-https-wss.mjs` (lượt đầu chưa đạt; chờ kiểm tra Docker).
 - [ ] Triển khai lên IP public/tên miền thật; kiểm chứng chứng chỉ, NAT, TURN TCP/TLS từ mạng ngoài.
 - [ ] Đủ 5 cuộc/tổ hợp Wi-Fi A/A, A/B, Wi-Fi/4G, 4G/Wi-Fi, ép relay/mạng khác; không còn lỗi một chiều chưa rõ nguyên nhân.
 

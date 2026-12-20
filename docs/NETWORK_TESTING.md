@@ -2,6 +2,8 @@
 
 Trạng thái: đã chuẩn bị cấu hình; chưa nghiệm thu internet khi chưa có IP public/tên miền.
 Không dùng số echo 600 để thay thế cuộc gọi giữa hai thiết bị thật.
+Local đã cập nhật stack: infra/telephony, Redis AUTH, relay UDP/TCP, SIP reconnect, API/WS/CDR đạt.
+Admin local dùng `ADMIN_PASSWORD` trong `.env`; không đưa mật khẩu vào báo cáo/PR.
 
 ## Chuẩn bị máy chủ
 
@@ -51,6 +53,8 @@ HTTPS Caddy hiện có không tự chuyển tiếp TURN. Chưa coi trường h�
 
 ```sh
 node scripts/verify-network.mjs
+node scripts/verify-network-live.mjs
+node scripts/verify-https-wss.mjs
 bash scripts/test-turn-network.sh
 docker compose -f docker-compose.yml -f docker-compose.network.yml --profile prod config --quiet
 docker compose -f docker-compose.yml -f docker-compose.network.yml --profile prod up -d --build
@@ -58,6 +62,9 @@ bash scripts/verify-turn-relay.sh
 ```
 
 Lệnh `up` có thể khởi động lại dịch vụ: thực hiện lúc không còn cuộc gọi.
+`verify-network-live.mjs` chỉ thử local, không mở media; đã đạt API/event WS/token/SIP.
+`verify-https-wss.mjs` thử Caddy tạm, chỉ tiến trình con tin CA test; lượt đầu chưa đạt.
+Script HTTPS chỉ đổi SIP URL trong bộ thử, không chứng minh backend đã cấp WSS public đúng.
 `test-turn-network.sh` kiểm chứng cấu hình local trong container tạm, không thay Coturn đang chạy.
 Script thử UDP/TCP/TLS qua UDP echo peer riêng; chứng chỉ TLS test chỉ được tin bằng CA tạm.
 TLS client-to-client của uclient từng hụt 1–2/10 gói; peer riêng đạt ba lượt liên tiếp.
@@ -68,18 +75,17 @@ Kiểm tra Network của trình duyệt: API và event WS cùng origin, SIP dùn
 Không có URL `localhost`/`127.0.0.1` trong token cho thiết bị ở xa; SIP domain tenant nội bộ
 khác với địa chỉ mạng WebSocket, không bắt buộc là DNS public.
 Dashboard/SDK ưu tiên `iceServers` do ứng dụng cấp, sau đó `ice_servers` trong voice-token.
-SDK: `new VoiceSDK({ tokenProvider, iceTransportPolicy: 'relay' })` để ép relay.
-Dashboard: ngắt máy nhánh, mở “Kiểm tra đường mạng”, bật relay, kết nối lại rồi gọi.
+SDK: `new VoiceSDK({ tokenProvider, iceTransportPolicy: 'relay', turnTransport: 'tcp' })` để ép TCP.
+Dashboard: ngắt máy nhánh, mở “Kiểm tra đường mạng”, bật relay, chọn UDP/TCP/TLS rồi kết nối lại.
 Mở “Chẩn đoán âm thanh”: phải có `Đường kết nối = relay`, gói gửi/nhận tăng ở cả hai máy.
 `Trình duyệt tới TURN` cho biết udp/tcp/tls nếu trình duyệt cung cấp; thiếu là chưa xác định.
 Không kết luận từ danh sách candidate đơn thuần: chỉ đọc cặp đã được ICE chọn.
 
 ## UDP bị hạn chế và ghi nhận kết quả
 
-- Trên môi trường thử, đặt `TURN_URLS` chỉ còn `turn:turn.example.org:3478?transport=tcp`,
-  restart backend rồi ngắt/kết nối lại máy nhánh.
+- Máy chủ cần cấp đủ URL UDP/TCP/TLS trong `TURN_URLS`; dashboard chọn “Chỉ TURN/TCP”.
 - Ép relay; chặn UDP **ở thiết bị thử** và xác nhận vẫn nghe hai chiều.
-- Lặp lại với duy nhất `turns:turn.example.org:5349?transport=tcp` để xác nhận TLS.
+- Ngắt máy nhánh, chọn “Chỉ TURN/TLS”, kết nối lại và gọi để xác nhận TLS.
 - Khôi phục đầy đủ URL sau thử. Không chặn UDP của máy chủ vì sẽ ngắt đoạn relay/RTP.
 - Mỗi lỗi ghi thời gian, callId, mạng hai bên, trình duyệt, SIP/media state, cặp candidate,
   giao thức, packet counters, loss/jitter/RTT trước/sau; không xuất SDP, IP hay credentials.

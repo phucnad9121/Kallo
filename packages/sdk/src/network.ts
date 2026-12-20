@@ -1,5 +1,18 @@
 import type { IceServerConfig } from './types';
 
+export function selectIceServers(ice: IceServerConfig[] | undefined, transport: 'auto' | 'udp' | 'tcp' | 'tls' = 'auto'): IceServerConfig[] | undefined {
+  if (transport === 'auto') return ice;
+  const selected = (ice ?? []).flatMap((entry) => {
+    const urls = (typeof entry.urls === 'string' ? [entry.urls] : entry.urls).filter((url) => {
+      if (transport === 'tls') return /^turns:[^?#]+(?:\?transport=tcp)?$/i.test(url);
+      return new RegExp(`^turn:[^?#]+${transport === 'udp' ? '(?:\\?transport=udp)?' : '\\?transport=tcp'}$`, 'i').test(url);
+    });
+    return urls.length ? [{ ...entry, urls }] : [];
+  });
+  if (!selected.length) throw Object.assign(new Error(`Chưa có URL TURN/${transport.toUpperCase()} phù hợp. Kiểm tra TURN_URLS trên máy chủ.`), { code: 'NETWORK_CONFIG_ERROR' });
+  return selected;
+}
+
 export function validateNetwork(server: string, ice: IceServerConfig[] | undefined, relay: boolean): void {
   const fail = (message: string): never => { throw Object.assign(new Error(message), { code: 'NETWORK_CONFIG_ERROR' }); };
   const local = (host: string) => /^(localhost|.*\.localhost|127(?:\.\d+){3}|\[::1\]|0\.0\.0\.0)$/i.test(host.replace(/\.$/, ''));

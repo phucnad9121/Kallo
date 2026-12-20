@@ -86,6 +86,29 @@ async function loadSDK(browserGlobals = {}) {
   return { VoiceSDK: ctx.KalloVoiceSDK.VoiceSDK, timers };
 }
 
+test('chọn TURN UDP/TCP/TLS chỉ giữ URL phù hợp và không sửa token gốc', async () => {
+  const { VoiceSDK } = await loadSDK();
+  const urls = ['stun:turn.example:3478', 'turn:turn.example:3478', 'turn:turn.example:3478?transport=udp',
+    'turn:turn.example:3478?transport=tcp', 'turns:turn.example:5349?transport=tcp'];
+  const iceServers = [{ urls, username: 'test', credential: 'test' }];
+  const expected = { udp: urls.slice(1, 3), tcp: [urls[3]], tls: [urls[4]] };
+  for (const turnTransport of ['udp', 'tcp', 'tls']) {
+    const sdk = new VoiceSDK({ server: 'ws://localhost/ws', extension: '102', password: 'test', iceServers,
+      iceTransportPolicy: 'relay', turnTransport });
+    assert.deepEqual(Array.from(sdk.getPeerConfig().iceServers[0].urls), expected[turnTransport]);
+    assert.equal(sdk.getPeerConfig().iceTransportPolicy, 'relay');
+  }
+  assert.equal(iceServers[0].urls, urls);
+  assert.equal(urls.length, 5);
+});
+
+test('chọn TURN/TLS khi máy chủ chỉ có TURN/UDP báo lỗi rõ ràng', async () => {
+  const { VoiceSDK } = await loadSDK();
+  const sdk = new VoiceSDK({ server: 'ws://localhost/ws', extension: '102', password: 'test', turnTransport: 'tls',
+    iceTransportPolicy: 'relay', iceServers: [{ urls: 'turn:turn.example:3478?transport=udp', username: 'test', credential: 'test' }] });
+  assert.throws(() => sdk.getPeerConfig(), (error) => error.code === 'NETWORK_CONFIG_ERROR' && /TURN\/TLS/.test(error.message));
+});
+
 test('voice-token: lấy token, cập nhật thông tin SIP và hẹn làm mới ở 80% thời hạn', async () => {
   const { VoiceSDK, timers } = await loadSDK();
   let calls = 0;

@@ -28,6 +28,8 @@ interface VoiceSDKBaseConfig {
   displayName?: string;
   iceServers?: IceServerConfig[];
   iceTransportPolicy?: "all" | "relay";
+  /** Chọn URL TURN để chẩn đoán mạng; dùng cùng iceTransportPolicy='relay' để ép đường đi. */
+  turnTransport?: "auto" | "udp" | "tcp" | "tls";
   autoReconnect?: boolean;
 }
 
