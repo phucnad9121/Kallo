@@ -96,8 +96,12 @@ export class VoiceSDK {
 
   protected getPeerConfig(): RTCConfiguration {
     const cfg: RTCConfiguration = {};
-    if (this.config?.iceServers?.length) {
+    if (this.config?.iceServers !== undefined) {
       cfg.iceServers = this.config.iceServers as RTCIceServer[];
+    } else if (this.sip && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(this.sip.server).hostname)) {
+      // SIP.js mặc định gọi STUN Google và có thể chờ 5 giây trước INVITE.
+      // Local không cần STUN ngoài; mảng rỗng ghi đè mặc định của SIP.js.
+      cfg.iceServers = [];
     }
     if (this.config?.iceTransportPolicy) {
       cfg.iceTransportPolicy = this.config.iceTransportPolicy;
@@ -105,9 +109,19 @@ export class VoiceSDK {
     return cfg;
   }
 
-  protected getSDHOptions(): SessionDescriptionHandlerOptions {
+  protected getSDHOptions(targetNumber?: string): SessionDescriptionHandlerOptions {
+    const echoTest = targetNumber === '600' ||
+      (this.callInfo?.direction === 'outbound' && this.callInfo.remoteNumber === '600');
+    // Để trình duyệt tự chọn độ trễ/bộ đệm theo thiết bị và mạng, ưu tiên thoại mono.
+    // Echo không tự tăng gain micro: tránh khuếch đại tiếng loa thu ngược vào mic.
+    const audio: MediaTrackConstraints = {
+      channelCount: { ideal: 1 },
+      echoCancellation: { ideal: true },
+      noiseSuppression: { ideal: true },
+      autoGainControl: { ideal: !echoTest },
+    };
     return {
-      constraints: { audio: true, video: false },
+      constraints: { audio, video: false },
     };
   }
 
@@ -222,7 +236,7 @@ export class VoiceSDK {
     if (!target) throw new Error(`Số đích không hợp lệ: ${targetNumber}`);
 
     const inviter = new Inviter(this.ua, target, {
-      sessionDescriptionHandlerOptions: this.getSDHOptions(),
+      sessionDescriptionHandlerOptions: this.getSDHOptions(targetNumber),
     });
     this.session = inviter;
     this.callInfo = {
@@ -234,7 +248,17 @@ export class VoiceSDK {
       held: false,
     };
     this.bindSession(inviter);
-    await inviter.invite();
+    try {
+      await inviter.invite();
+    } catch (err) {
+      // Ví dụ người dùng từ chối micro: trả UI về rảnh để gọi lại được.
+      if (this.session === inviter) {
+        const ended: CallInfo = { ...this.callInfo!, state: 'ended' };
+        this.cleanupSession();
+        this.emitter.emit('callEnded', ended);
+      }
+      throw err;
+    }
   }
 
   async answer(): Promise<void> {
@@ -381,7 +405,9 @@ export class VoiceSDK {
 
     const remoteStream = new MediaStream();
     for (const receiver of pc.getReceivers()) {
-      if (receiver.track) remoteStream.addTrack(receiver.track);
+      if (receiver.track?.kind !== 'audio') continue;
+      // Giữ jitter buffer tự thích nghi; ép đệm thấp có thể làm audio thiếu gói và giật.
+      remoteStream.addTrack(receiver.track);
     }
     if (!this.remoteAudio) {
       this.remoteAudio = document.createElement('audio');
@@ -389,6 +415,10 @@ export class VoiceSDK {
       this.remoteAudio.style.display = 'none';
       document.body.appendChild(this.remoteAudio);
     }
+    // Hạn chế vòng loa -> micro -> Echo -> loa của số chẩn đoán.
+    // Gán mỗi cuộc gọi để cuộc gọi bình thường sau đó có lại âm lượng đầy đủ.
+    this.remoteAudio.volume = this.callInfo?.direction === 'outbound' &&
+      this.callInfo.remoteNumber === '600' ? 0.35 : 1;
     this.remoteAudio.srcObject = remoteStream;
     void this.remoteAudio.play().catch(() => undefined);
   }

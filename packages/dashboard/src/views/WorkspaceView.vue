@@ -1,11 +1,11 @@
 ﻿<template>
-  <div class="space-y-5">
+  <div class="workspace-page space-y-5 min-w-0">
     <!-- Top Workspace Header -->
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="shrink-0 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Bàn làm việc Agent</h1>
-        <p class="text-xs text-slate-500 mt-0.5">
-          Quản lý hồ sơ khách hàng, tiếp nhận cuộc gọi Screen Pop và ghi chú chăm sóc tại một nơi
+        <h1 class="text-xl font-bold text-slate-900 tracking-tight">Bàn làm việc</h1>
+        <p class="text-sm text-slate-500 mt-1">
+          Chọn khách hàng, thực hiện cuộc gọi và lưu nội dung trao đổi.
         </p>
       </div>
 
@@ -41,7 +41,7 @@
     </div>
 
     <!-- Inline Add Customer Drawer -->
-    <BaseCard v-if="showAddForm" title="Thêm hồ sơ khách hàng mới" icon="fa-solid fa-user-plus">
+    <BaseCard v-if="showAddForm" class="workspace-add-form !h-auto shrink-0" title="Thêm hồ sơ khách hàng mới" icon="fa-solid fa-user-plus">
       <form @submit.prevent="addCustomer" class="grid gap-3 sm:grid-cols-5 items-end">
         <BaseInput v-model="newCust.name" label="Họ và tên" placeholder="Nguyễn Văn A" icon="fa-solid fa-user" required />
         <BaseInput v-model="newCust.phone" label="Số điện thoại / Ext" placeholder="102" icon="fa-solid fa-phone" required />
@@ -55,11 +55,14 @@
       </form>
     </BaseCard>
 
-    <!-- 3-Pane Contact Center Workspace -->
-    <div class="grid gap-5 lg:grid-cols-12 items-start">
-      <!-- PANE 1: Customer Directory (3 cols) -->
-      <div class="lg:col-span-3 bg-white border border-slate-200/80 rounded-3xl shadow-xs overflow-hidden flex flex-col">
-        <div class="p-4 border-b border-slate-100 space-y-3">
+    <!-- Hai cột phụ cố định, ưu tiên chiều rộng cho hồ sơ ở giữa. -->
+    <div class="workspace-columns grid gap-4 items-start lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px] 2xl:grid-cols-[270px_minmax(0,1fr)_320px]">
+      <aside aria-label="Danh sách khách hàng" class="workspace-directory order-2 xl:order-1 min-w-0 bg-white border border-stone-200 rounded-3xl overflow-hidden flex flex-col xl:sticky xl:top-5">
+        <div class="shrink-0 p-4 border-b border-stone-100 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-stone-900">Khách hàng</h2>
+            <span class="text-xs text-stone-500">{{ filteredCustomers.length }} / {{ customers.length }}</span>
+          </div>
           <div class="relative">
             <i class="fa-solid fa-magnifying-glass text-xs text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
             <input
@@ -83,32 +86,33 @@
           </div>
         </div>
 
-        <div class="divide-y divide-slate-100 max-h-[600px] overflow-auto">
+        <div tabindex="0" aria-label="Cuộn danh sách khách hàng" class="workspace-customer-list divide-y divide-stone-100 max-h-80 xl:max-h-[calc(100dvh-21rem)] overflow-y-auto">
           <div
             v-for="c in filteredCustomers"
             :key="c.id"
-            @click="selectedId = c.id"
-            class="p-3.5 cursor-pointer transition flex items-center justify-between gap-2"
-            :class="selectedId === c.id ? 'bg-[#ECFDF5]' : 'hover:bg-slate-50'"
+            class="px-3 py-1.5 transition flex items-center justify-between gap-1 border-l-2"
+            :class="selectedId === c.id ? 'bg-stone-100/80 border-l-stone-900' : 'hover:bg-stone-50 border-l-transparent'"
           >
-            <div class="flex items-center gap-2.5 min-w-0">
+            <button type="button" :aria-pressed="selectedId === c.id" @click="selectedId = c.id" class="flex flex-1 items-center gap-2.5 min-w-0 text-left py-2 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-900">
               <span
                 class="w-9 h-9 rounded-full text-xs font-bold flex items-center justify-center shrink-0"
-                :class="selectedId === c.id ? 'bg-[#16A34A] text-white' : 'bg-slate-100 text-slate-600'"
+                :class="selectedId === c.id ? 'bg-stone-900 text-white' : 'bg-stone-100 text-stone-600'"
               >
                 {{ initials(c.name) }}
               </span>
-              <div class="min-w-0">
-                <div class="text-xs font-bold text-slate-900 truncate">{{ c.name }}</div>
-                <div class="text-[11px] text-slate-500 truncate">{{ c.company || 'Khách lẻ' }}</div>
-                <div class="font-mono text-[11px] font-semibold text-[#0A0A0A]">{{ c.phone }}</div>
-              </div>
-            </div>
+              <span class="min-w-0">
+                <span class="block text-xs font-bold text-slate-900 truncate">{{ c.name }}</span>
+                <span class="block text-[11px] text-slate-500 truncate">{{ c.company || 'Khách lẻ' }}</span>
+                <span class="block font-mono text-[11px] font-semibold text-[#0A0A0A]">{{ c.phone }}</span>
+              </span>
+            </button>
             <button
               type="button"
-              @click.stop="callNumber(c.phone)"
-              title="Gọi ngay"
-              class="w-8 h-8 rounded-full bg-[#ECFDF5] text-[#0A0A0A] hover:bg-[#16A34A] hover:text-white flex items-center justify-center transition shrink-0"
+              @click="callNumber(c.phone)"
+              :disabled="!!sp.activeCall || !!sp.incomingCall"
+              :aria-label="`Gọi ${c.name}`"
+              :title="`Gọi ${c.name}`"
+              class="w-8 h-8 rounded-full bg-white text-stone-600 hover:bg-stone-900 hover:text-white flex items-center justify-center transition shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               <i class="fa-solid fa-phone text-xs"></i>
             </button>
@@ -121,10 +125,10 @@
             description="Thử từ khóa khác hoặc bấm Thêm khách hàng."
           />
         </div>
-      </div>
+      </aside>
 
       <!-- PANE 2: Customer Profile, Care Notes & Real Call History (5 cols) -->
-      <div class="lg:col-span-5 space-y-5">
+      <section aria-label="Hồ sơ và chăm sóc khách hàng" tabindex="0" class="workspace-details order-3 xl:order-2 min-w-0 space-y-4">
         <!-- Unknown Incoming Caller Banner -->
         <div
           v-if="unknownCallerNumber"
@@ -146,15 +150,15 @@
 
         <template v-if="selectedCustomer">
           <!-- Profile Header Card -->
-          <div class="bg-white border border-slate-200/80 rounded-3xl p-6 shadow-xs space-y-4">
+          <div class="bg-white border border-stone-200 rounded-3xl p-5 space-y-4">
             <div class="flex flex-wrap items-start justify-between gap-4">
-              <div class="flex items-center gap-3.5">
-                <span class="w-14 h-14 rounded-2xl bg-[#16A34A] text-white text-lg font-extrabold flex items-center justify-center shrink-0">
+              <div class="flex items-center gap-3 min-w-0">
+                <span class="w-11 h-11 rounded-2xl bg-stone-100 text-stone-800 text-sm font-bold flex items-center justify-center shrink-0">
                   {{ initials(selectedCustomer.name) }}
                 </span>
-                <div>
-                  <div class="flex items-center gap-2">
-                    <h2 class="text-lg font-bold text-slate-900">{{ selectedCustomer.name }}</h2>
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-base font-bold text-slate-900 break-words">{{ selectedCustomer.name }}</h2>
                     <BaseBadge :tone="selectedCustomer.tier === 'VIP' ? 'warning' : 'success'" icon="fa-solid fa-star">
                       {{ selectedCustomer.tier }}
                     </BaseBadge>
@@ -164,33 +168,53 @@
                     <span class="font-mono font-bold text-[#0A0A0A]">
                       <i class="fa-solid fa-phone mr-1"></i>{{ selectedCustomer.phone }}
                     </span>
-                    <span v-if="selectedCustomer.email">
+                    <span v-if="selectedCustomer.email" class="break-all">
                       <i class="fa-regular fa-envelope mr-1 text-slate-400"></i>{{ selectedCustomer.email }}
                     </span>
                   </div>
                 </div>
               </div>
 
-              <BaseButton icon="fa-solid fa-phone" size="sm" @click="callNumber(selectedCustomer.phone)">
-                Gọi ngay
+              <BaseButton icon="fa-solid fa-phone" size="sm" :disabled="!!sp.activeCall || !!sp.incomingCall" class="!bg-stone-900 hover:!bg-stone-800 !shadow-none" @click="callNumber(selectedCustomer.phone)">
+                Gọi khách hàng
               </BaseButton>
             </div>
           </div>
 
+          <nav aria-label="Nội dung chăm sóc khách hàng" class="flex flex-wrap gap-1 p-1 bg-stone-100/80 rounded-2xl">
+            <button
+              v-for="tab in activityTabs"
+              :key="tab.id"
+              type="button"
+              :aria-pressed="activePanel === tab.id"
+              class="flex flex-1 items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-stone-900"
+              :class="activePanel === tab.id ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-900'"
+              @click="activePanel = tab.id"
+            >
+              <i :class="tab.icon"></i>
+              {{ tab.label }}
+              <span v-if="tab.id === 'callbacks' && pendingCallbacks.length" class="rounded-full bg-amber-100 text-amber-800 px-1.5 py-0.5 text-[10px]">{{ pendingCallbacks.length }}</span>
+            </button>
+          </nav>
+
           <!-- Care Notes Card -->
-          <BaseCard title="Ghi chú chăm sóc" subtitle="Lưu nhanh nội dung trao đổi trong và sau cuộc gọi" icon="fa-solid fa-note-sticky">
+          <BaseCard v-if="activePanel === 'notes'" class="!h-auto" title="Ghi chú chăm sóc" icon="fa-solid fa-note-sticky">
             <div class="space-y-3">
-              <form @submit.prevent="addNote" class="flex gap-2">
-                <input
+              <form @submit.prevent="addNote" class="space-y-2.5">
+                <label for="workspace-care-note" class="block text-xs font-medium text-stone-600">Nội dung trao đổi</label>
+                <textarea
+                  id="workspace-care-note"
                   v-model="noteDraft"
-                  type="text"
+                  rows="3"
                   placeholder="Nhập ghi chú cuộc gọi, lịch hẹn gọi lại..."
-                  class="flex-1 bg-slate-50 border border-slate-200 rounded-full px-4 py-2 text-xs text-slate-800 focus:outline-none focus:bg-white focus:border-[#16A34A]"
-                />
-                <BaseButton type="submit" size="sm" icon="fa-solid fa-plus">Lưu</BaseButton>
+                  class="w-full resize-y bg-stone-50 border border-stone-200 rounded-2xl px-3.5 py-3 text-sm text-stone-800 focus:outline-none focus:bg-white focus:border-stone-500"
+                ></textarea>
+                <div class="flex justify-end">
+                  <BaseButton type="submit" size="sm" icon="fa-solid fa-check" :disabled="!noteDraft.trim()" class="!bg-stone-900 hover:!bg-stone-800 !shadow-none">Lưu ghi chú</BaseButton>
+                </div>
               </form>
 
-              <div v-if="selectedCustomer.notes.length" class="space-y-2 max-h-48 overflow-auto pr-1">
+              <div v-if="selectedCustomer.notes.length" class="workspace-record-list space-y-2 max-h-72 overflow-auto pr-1 border-t border-stone-100 pt-3">
                 <div
                   v-for="(n, idx) in selectedCustomer.notes"
                   :key="idx"
@@ -208,7 +232,9 @@
 
           <!-- Real Call History for This Customer -->
           <BaseCard
-            title="Lịch sử cuộc gọi gần đây"
+            v-if="activePanel === 'history'"
+            class="!h-auto"
+            title="Lịch sử cuộc gọi"
             :subtitle="`Các cuộc gọi liên quan tới số ${selectedCustomer.phone}`"
             icon="fa-solid fa-clock-rotate-left"
           >
@@ -226,7 +252,7 @@
                 </div>
                 <div class="flex items-center gap-2">
                   <BaseBadge :tone="call.disposition === 'ANSWERED' ? 'success' : 'warning'">
-                    {{ call.disposition }}
+                    {{ callStatusLabel(call.disposition) }}
                   </BaseBadge>
                   <RouterLink
                     :to="'/app/calls/' + call.id"
@@ -247,9 +273,11 @@
           </BaseCard>
           <!-- Missed-call Callbacks Card -->
           <BaseCard
+            v-if="activePanel === 'callbacks'"
+            class="!h-auto"
             title="Cuộc gọi nhỡ cần gọi lại"
             :subtitle="`${pendingCallbacks.length} cuộc gọi nhỡ chưa xử lý`"
-            icon="fa-solid fa-phone-missed"
+            icon="fa-solid fa-phone-volume"
           >
             <template #actions>
               <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" @click="loadCallbacks">
@@ -257,7 +285,7 @@
               </BaseButton>
             </template>
 
-            <div v-if="pendingCallbacks.length" class="space-y-2 max-h-56 overflow-auto pr-1">
+            <div v-if="pendingCallbacks.length" class="workspace-record-list space-y-2 max-h-56 overflow-auto pr-1">
               <div
                 v-for="cb in pendingCallbacks"
                 :key="cb.call_id"
@@ -266,7 +294,7 @@
                 <div class="min-w-0">
                   <div class="font-mono font-bold text-slate-900">
                     {{ cb.caller }}
-                    <span class="text-[10px] font-sans font-semibold text-amber-700 ml-1">({{ cb.disposition }})</span>
+                    <span class="text-[10px] font-sans font-semibold text-amber-700 ml-1">({{ callStatusLabel(cb.disposition) }})</span>
                   </div>
                   <div class="text-[11px] text-slate-500 mt-0.5">{{ formatDate(cb.missed_at) }}</div>
                 </div>
@@ -286,20 +314,21 @@
             <p v-else class="text-xs text-slate-400 italic">Không có cuộc gọi nhỡ nào đang chờ gọi lại.</p>
           </BaseCard>
         </template>
-      </div>
+        <EmptyState v-else icon="fa-solid fa-address-card" title="Chưa có hồ sơ khách hàng" description="Thêm khách hàng để bắt đầu chăm sóc và lưu ghi chú." />
+      </section>
 
       <!-- PANE 3: Integrated Native Softphone (4 cols) -->
-      <div class="lg:col-span-4">
-        <div class="bg-white border border-slate-200/80 rounded-3xl shadow-xs overflow-hidden">
+      <aside aria-label="Điều khiển cuộc gọi" class="workspace-phone order-1 xl:order-3 lg:col-span-2 xl:col-span-1 min-w-0 xl:sticky xl:top-5">
+        <div class="workspace-phone-card bg-white border border-slate-200/80 rounded-3xl shadow-xs overflow-hidden">
           <!-- Softphone Header -->
-          <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+          <div class="shrink-0 px-4 py-3.5 border-b border-stone-100 flex flex-wrap gap-2 items-center justify-between">
             <div class="flex items-center gap-2.5">
-              <span class="w-9 h-9 rounded-2xl bg-[#16A34A] text-white flex items-center justify-center text-sm">
+              <span class="w-9 h-9 rounded-2xl bg-stone-100 text-stone-700 flex items-center justify-center text-sm">
                 <i class="fa-solid fa-headset"></i>
               </span>
               <div>
-                <div class="text-sm font-bold text-slate-900">Softphone tích hợp</div>
-                <div class="text-[11px] text-slate-500">WebRTC trực tiếp trên trình duyệt</div>
+                <div class="text-sm font-bold text-slate-900">Điện thoại</div>
+                <div class="text-[11px] text-slate-500">{{ sp.isOnline ? `Máy nhánh ${sp.extension}` : 'Kết nối máy nhánh để nghe gọi' }}</div>
               </div>
             </div>
 
@@ -307,11 +336,11 @@
               :tone="sp.isOnline ? 'success' : sp.regStatus === 'error' ? 'danger' : 'neutral'"
               :icon="sp.isOnline ? 'fa-solid fa-circle-dot' : 'fa-solid fa-circle'"
             >
-              {{ sp.isOnline ? `Online (${sp.extension})` : sp.regStatus === 'connecting' ? 'Đang nối...' : 'Offline' }}
+              {{ sp.isOnline ? 'Online' : sp.regStatus === 'connecting' ? 'Đang nối...' : 'Offline' }}
             </BaseBadge>
           </div>
 
-          <div class="p-5 space-y-4">
+          <div tabindex="0" aria-label="Cuộn điều khiển điện thoại" class="workspace-phone-body p-4 space-y-3">
             <!-- Incoming Call Alert -->
             <div
               v-if="sp.incomingCall"
@@ -360,6 +389,13 @@
 
             <!-- Connected Dialer & Active Call Controls -->
             <template v-else>
+              <p
+                v-if="(showKeypad && dialNumber.trim() === '600') || sp.activeCall?.remoteNumber === '600'"
+                class="text-xs text-stone-600 bg-stone-50 border border-stone-200 rounded-2xl px-3.5 py-2.5"
+              >
+                <i class="fa-solid fa-headphones mr-1.5"></i>
+                Số 600 thử micro bằng cách phát lại giọng nói. Dùng tai nghe để tránh vọng.
+              </p>
               <!-- Active Call Box -->
               <div
                 v-if="sp.activeCall"
@@ -368,7 +404,7 @@
                 <div class="flex items-center justify-between">
                   <div>
                     <div class="text-xs text-stone-400">
-                      {{ sp.activeCall.held ? 'Đang giữ máy' : sp.activeCall.state === 'active' ? 'Đang nói chuyện' : 'Đang đổ chuông...' }}
+                      {{ sp.activeCall.held ? 'Đang giữ máy' : sp.activeCall.state === 'active' ? 'Đang nói chuyện' : sp.activeCall.state === 'connecting' ? 'Đang kết nối...' : 'Đang đổ chuông...' }}
                     </div>
                     <div class="text-base font-extrabold mt-0.5">
                       {{ callerDisplayName(sp.activeCall.remoteNumber) }}
@@ -438,11 +474,33 @@
                 </button>
               </div>
 
-              <!-- Dial Input -->
-              <div class="relative">
+              <div v-if="!sp.activeCall && !sp.incomingCall && !showKeypad" class="rounded-2xl bg-stone-50 px-4 py-5 text-center space-y-1.5">
+                <i class="fa-solid fa-headset text-lg text-stone-400 mb-1"></i>
+                <div class="text-sm font-semibold text-stone-800">{{ sp.agentStatus === 'break' ? 'Đang tạm nghỉ' : 'Sẵn sàng nghe gọi' }}</div>
+                <p class="text-xs leading-relaxed text-stone-500">Chọn khách hàng để gọi, hoặc mở bàn phím nhập số.</p>
+              </div>
+              <div class="flex items-center gap-2">
+              <BaseButton
+                variant="secondary"
+                icon="fa-solid fa-keyboard"
+                size="sm"
+                class="flex-1"
+                :aria-expanded="showKeypad"
+                aria-controls="workspace-dialpad"
+                @click="showKeypad = !showKeypad"
+              >
+                {{ showKeypad ? 'Ẩn bàn phím' : 'Mở bàn phím' }}
+              </BaseButton>
+              <BaseButton v-if="!sp.activeCall && !sp.incomingCall" variant="ghost" size="sm" icon="fa-solid fa-right-from-bracket" title="Ngắt kết nối máy nhánh" aria-label="Ngắt kết nối máy nhánh" @click="sp.disconnect()" />
+              </div>
+
+              <div v-if="showKeypad" id="workspace-dialpad" class="space-y-3">
+              <!-- Chỉ nhập số đích khi chưa gọi; trong cuộc gọi dùng phím DTMF. -->
+              <div v-if="!sp.activeCall" class="relative">
                 <input
                   v-model="dialNumber"
                   type="text"
+                  aria-label="Số điện thoại hoặc máy nhánh cần gọi"
                   placeholder="Nhập số cần gọi..."
                   @keyup.enter="callNumber(dialNumber)"
                   class="w-full bg-slate-50 border border-slate-200 rounded-2xl py-2.5 pl-4 pr-10 text-center font-mono text-lg font-bold text-slate-900 tracking-wider focus:outline-none focus:bg-white focus:border-[#16A34A]"
@@ -463,8 +521,9 @@
                   v-for="k in keypad"
                   :key="k.d"
                   type="button"
+                  :disabled="!!sp.activeCall && sp.activeCall.state !== 'active'"
                   @click="pressKey(k.d)"
-                  class="py-2.5 rounded-2xl bg-slate-50 border border-slate-100 hover:bg-[#ECFDF5] hover:border-stone-200 hover:text-[#0A0A0A] transition flex flex-col items-center justify-center active:scale-95"
+                  class="min-h-11 py-1.5 rounded-2xl bg-slate-50 border border-slate-100 hover:bg-[#ECFDF5] hover:border-stone-200 hover:text-[#0A0A0A] transition flex flex-col items-center justify-center active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <span class="text-base font-bold leading-none">{{ k.d }}</span>
                   <span v-if="k.s" class="text-[9px] text-slate-400 font-semibold mt-0.5">{{ k.s }}</span>
@@ -472,11 +531,11 @@
               </div>
 
               <!-- Dial & Disconnect Row -->
-              <div v-if="!sp.activeCall" class="flex gap-2">
-                <BaseButton icon="fa-solid fa-phone" class="flex-1" @click="callNumber(dialNumber)">
+              <div v-if="!sp.activeCall" class="workspace-dial-action flex gap-2">
+                <BaseButton icon="fa-solid fa-phone" class="flex-1" :disabled="!dialNumber.trim() || !!sp.incomingCall" @click="callNumber(dialNumber)">
                   Gọi ngay
                 </BaseButton>
-                <BaseButton variant="secondary" icon="fa-solid fa-right-from-bracket" title="Ngắt máy nhánh" @click="sp.disconnect()" />
+              </div>
               </div>
             </template>
 
@@ -489,7 +548,7 @@
             </div>
           </div>
         </div>
-      </div>
+      </aside>
     </div>
   </div>
 </template>
@@ -600,6 +659,23 @@ const extInput = ref(sp.extension || '101');
 const dialNumber = ref('');
 const showTransfer = ref(false);
 const transferTo = ref('');
+const showKeypad = ref(false);
+const activePanel = ref<'notes' | 'history' | 'callbacks'>('notes');
+const activityTabs = [
+  { id: 'notes', label: 'Ghi chú', icon: 'fa-regular fa-note-sticky' },
+  { id: 'history', label: 'Lịch sử gọi', icon: 'fa-solid fa-clock-rotate-left' },
+  { id: 'callbacks', label: 'Cần gọi lại', icon: 'fa-solid fa-phone-volume' },
+] as const;
+
+function callStatusLabel(status: string) {
+  return ({ ANSWERED: 'Đã nghe', NO_ANSWER: 'Không trả lời', BUSY: 'Máy bận',
+    FAILED: 'Thất bại', CANCELLED: 'Đã hủy', CANCELED: 'Đã hủy' } as Record<string, string>)[status] || status;
+}
+
+watch([() => sp.isOnline, () => sp.activeCall?.id], () => {
+  showKeypad.value = false;
+  showTransfer.value = false;
+});
 
 function persistCustomers() {
   localStorage.setItem('kallo_crm_customers', JSON.stringify(customers.value));
@@ -746,3 +822,75 @@ onMounted(() => {
   void loadCallbacks();
 });
 </script>
+
+<style scoped>
+@media (min-width: 1280px) {
+  .workspace-page {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    gap: 1rem;
+    overflow: hidden;
+  }
+  .workspace-page > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0;
+  }
+  .workspace-add-form {
+    max-height: 40%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .workspace-columns {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    overflow: hidden;
+  }
+  .workspace-directory,
+  .workspace-phone {
+    position: static;
+    height: 100%;
+    min-height: 0;
+  }
+  .workspace-customer-list {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  .workspace-details {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  /* Mỗi cột chỉ có một vùng cuộn; không cuộn lồng danh sách trong hồ sơ. */
+  .workspace-record-list {
+    max-height: none;
+    overflow: visible;
+  }
+  .workspace-phone-card {
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
+    min-height: 0;
+  }
+  .workspace-phone-body {
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .workspace-customer-list,
+  .workspace-details,
+  .workspace-phone-body {
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+  }
+  .workspace-dial-action {
+    position: sticky;
+    bottom: -1rem;
+    z-index: 1;
+    padding-block: 0.5rem;
+    background: white;
+  }
+}
+</style>

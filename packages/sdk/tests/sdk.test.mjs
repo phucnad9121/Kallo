@@ -12,8 +12,27 @@ test('IIFE bundle tồn tại và xuất KalloVoiceSDK', () => {
   assert.ok(code.includes('voice-widget'), 'bundle phải đăng ký custom element voice-widget');
 });
 
+test('local không dùng STUN ngoài; server từ xa và TURN cấu hình riêng giữ nguyên', async () => {
+  const { VoiceSDK } = await loadSDK();
+  for (const host of ['localhost', '127.0.0.1', '[::1]']) {
+    const sdk = new VoiceSDK({ server: `ws://${host}:8088/ws`, extension: '101', password: 'test' });
+    const config = sdk.getPeerConfig();
+    assert.ok(Array.isArray(config.iceServers));
+    assert.equal(config.iceServers.length, 0);
+  }
+  const remote = new VoiceSDK({ server: 'wss://pbx.example/ws', extension: '101', password: 'test' });
+  assert.equal(remote.getPeerConfig().iceServers, undefined);
+  const servers = [{ urls: 'turn:turn.example:3478', username: 'test', credential: 'test' }];
+  const relay = new VoiceSDK({ server: 'ws://localhost/ws', extension: '101', password: 'test',
+    iceServers: servers, iceTransportPolicy: 'relay' });
+  assert.equal(relay.getPeerConfig().iceServers, servers);
+  assert.equal(relay.getPeerConfig().iceTransportPolicy, 'relay');
+  const noStun = new VoiceSDK({ server: 'wss://pbx.example/ws', extension: '101', password: 'test', iceServers: [] });
+  assert.equal(noStun.getPeerConfig().iceServers.length, 0);
+});
+
 // Nạp bundle IIFE vào một sandbox Node (không có DOM thật) để thử logic voice-token.
-async function loadSDK() {
+async function loadSDK(browserGlobals = {}) {
   const vm = await import('node:vm');
   const timers = [];
   const ctx = {
@@ -24,6 +43,7 @@ async function loadSDK() {
     // Ghi lại hẹn giờ thay vì chạy thật, để kiểm tra thời điểm làm mới token.
     setTimeout: (fn, ms) => (timers.push({ fn, ms }), timers.length),
     clearTimeout: () => undefined,
+    ...browserGlobals,
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -47,6 +67,87 @@ test('voice-token: lấy token, cập nhật thông tin SIP và hẹn làm mới
   assert.equal(timers.length, 1);
   const ms = timers[0].ms;
   assert.ok(ms > 47 * 60_000 && ms <= 48 * 60_000, `làm mới sau ~48 phút, nhận ${ms}ms`);
+});
+
+test('thu thoại giữ chống vọng và không ép độ trễ của thiết bị', async () => {
+  const { VoiceSDK } = await loadSDK();
+  const { constraints } = new VoiceSDK().getSDHOptions();
+  assert.equal(constraints.video, false);
+  assert.equal(constraints.audio.channelCount.ideal, 1);
+  assert.equal('latency' in constraints.audio, false);
+  assert.equal(constraints.audio.echoCancellation.ideal, true);
+  for (const constraint of Object.values(constraints.audio)) {
+    assert.equal('exact' in constraint, false);
+    assert.equal('min' in constraint, false);
+    assert.equal('max' in constraint, false);
+  }
+});
+
+test('echo 600 không tự khuếch đại mic, cuộc gọi thường giữ AGC', async () => {
+  const { VoiceSDK } = await loadSDK();
+  const sdk = new VoiceSDK();
+  assert.equal(sdk.getSDHOptions('600').constraints.audio.autoGainControl.ideal, false);
+  assert.equal(sdk.getSDHOptions('102').constraints.audio.autoGainControl.ideal, true);
+  sdk.callInfo = { direction: 'outbound', remoteNumber: '600' };
+  assert.equal(sdk.getSDHOptions().constraints.audio.autoGainControl.ideal, false);
+  sdk.callInfo = { direction: 'inbound', remoteNumber: '600' };
+  assert.equal(sdk.getSDHOptions().constraints.audio.autoGainControl.ideal, true);
+});
+
+test('echo giảm âm lượng, giữ đệm tự thích nghi và khôi phục âm lượng cho cuộc gọi sau', async () => {
+  const tracks = [];
+  const audio = { autoplay: false, style: {}, play: async () => {} };
+  const { VoiceSDK } = await loadSDK({
+    MediaStream: class { addTrack(track) { tracks.push(track); } },
+    document: { createElement: () => audio, body: { appendChild() {} } },
+  });
+  const sdk = new VoiceSDK();
+  const voice = { track: { kind: 'audio' }, jitterBufferTarget: null };
+  const video = { track: { kind: 'video' }, jitterBufferTarget: null };
+  const session = { sessionDescriptionHandler: { peerConnection: {
+    getReceivers: () => [voice, video],
+  } } };
+  sdk.callInfo = { direction: 'outbound', remoteNumber: '102' };
+  sdk.attachRemoteAudio(session);
+  assert.equal(voice.jitterBufferTarget, null);
+  assert.equal(audio.volume, 1);
+  sdk.callInfo.remoteNumber = '600';
+  sdk.attachRemoteAudio(session);
+  assert.equal(voice.jitterBufferTarget, null);
+  assert.equal(audio.volume, 0.35);
+  sdk.callInfo.remoteNumber = '102';
+  sdk.attachRemoteAudio(session);
+  assert.equal(audio.volume, 1);
+  assert.equal(video.jitterBufferTarget, null);
+  assert.ok(tracks.every((track) => track.kind === 'audio'));
+  assert.ok(audio.srcObject);
+  sdk.cleanupSession();
+  assert.equal(audio.srcObject, null);
+});
+
+test('vẫn phát echo khi trình duyệt thiếu hoặc không cho ghi bộ đệm', async () => {
+  let played = 0;
+  const tracks = [];
+  const { VoiceSDK } = await loadSDK({
+    MediaStream: class { addTrack(track) { tracks.push(track); } },
+    document: {
+      createElement: () => ({ style: {}, play: async () => { played++; } }),
+      body: { appendChild() {} },
+    },
+  });
+  const sdk = new VoiceSDK();
+  sdk.callInfo = { direction: 'outbound', remoteNumber: '600' };
+  const unsupported = { track: { kind: 'audio' } };
+  const readonly = { track: { kind: 'audio' },
+    get jitterBufferTarget() { return null; },
+    set jitterBufferTarget(_) { throw new Error('unsupported'); },
+  };
+  sdk.attachRemoteAudio({ sessionDescriptionHandler: { peerConnection: {
+    getReceivers: () => [unsupported, readonly],
+  } } });
+  assert.equal(tracks.length, 2);
+  assert.equal(played, 1);
+  assert.equal('jitterBufferTarget' in unsupported, false);
 });
 
 test('voice-token: token sắp hết hạn vẫn hẹn tối thiểu 30 giây, lỗi provider phát sự kiện TOKEN_ERROR', async () => {

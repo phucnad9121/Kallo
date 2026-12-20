@@ -116,9 +116,12 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     if (!clean) return;
     errorMsg.value = '';
     try {
-      await sdk.call(clean);
+      const pendingCall = sdk.call(clean);
+      // SDK tạo session đồng bộ trước khi đợi micro/ICE: phản hồi UI ngay.
       activeCall.value = sdk.getState();
+      await pendingCall;
     } catch (e) {
+      activeCall.value = sdk.getState();
       errorMsg.value = e instanceof Error ? e.message : String(e);
       throw e;
     }

@@ -153,7 +153,15 @@ done
 bad=""
 for sp in asterisk:5038 asterisk:8088 postgres:5432 redis:6379; do
   b=$(docker port "kallo-${sp%:*}" "${sp#*:}/tcp" 2>/dev/null | tr -d '\r')
-  [[ -n "$b" && "$b" != *0.0.0.0* && "$b" == 127.0.0.1:* ]] || bad+="$sp "
+  # Cổng host có thể khác cổng container (Redis local dùng 6380 -> 6379).
+  # Kiểm tra từng binding để không bỏ sót một binding public bổ sung.
+  if [ -z "$b" ]; then
+    bad+="$sp (chưa publish) "
+  else
+    while IFS= read -r binding; do
+      [[ "$binding" =~ ^127\.0\.0\.1:[0-9]+$ ]] || bad+="$sp ($binding) "
+    done <<<"$b"
+  fi
 done
 [ -z "$bad" ] && ev+="4 cổng nhạy cảm chỉ ở 127.0.0.1" || { ok=1; ev+="cổng publish sai: $bad"; }
 check A12 "$ev" $ok

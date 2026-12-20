@@ -1,5 +1,7 @@
 # Kallo
 
+Kiểm thử nghe gọi local: [kết quả Phase 0 và checklist nghiệm thu](docs/LOCAL_BASELINE.md).
+
 Tổng đài ảo tích hợp AI: Asterisk (PJSIP, WebRTC) + backend Go + Vue 3 + SDK bọc SIP.js.
 Hiện tại repo có hạ tầng (Asterisk, Coturn, Postgres, Redis) và hai máy nhánh WebRTC 101, 102.
 

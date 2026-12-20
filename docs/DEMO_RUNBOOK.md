@@ -1,5 +1,8 @@
 # Kịch bản Demo thiết bị thật (Wi-Fi / 4G) & Video dự phòng
 
+Ưu tiên hiện tại: [kiểm thử local và kết quả Phase 0](LOCAL_BASELINE.md).
+Các bước CRM demo bên dưới là kịch bản cũ, chưa được xác nhận trong Phase 0.
+
 Tài liệu hướng dẫn trình diễn hệ thống Kallo từ đầu đến cuối trên máy thật, mạng Wi-Fi / 4G (qua Coturn TURN relay) và chuẩn bị video dự phòng trước buổi bảo vệ.
 
 ## 1. Chuẩn bị trước khi demo (5 phút)
@@ -10,9 +13,9 @@ Tài liệu hướng dẫn trình diễn hệ thống Kallo từ đầu đến c
    mingw32-make verify
    node scripts/verify-e2e.mjs
    ```
-2. Khởi chạy Dashboard & CRM Demo:
-   - Dashboard Vue: `cd packages/dashboard && npm run dev` (http://localhost:5173)
-   - CRM Demo (tại thư mục gốc `D:\Kallo`): `npx serve -l 3000 .` (http://localhost:3000/demo/crm-demo.html)
+2. Dashboard hiện chạy qua Docker tại http://localhost:5173; không cần chạy thêm Vite dev.
+   - Dùng trang Bàn làm việc để kết nối máy nhánh bằng voice-token.
+   - Repo hiện không có `demo/crm-demo.html`; không dùng đường dẫn CRM cũ để nghiệm thu.
 3. Xem mật khẩu máy nhánh `101`, `102`: `mingw32-make creds`.
 
 ## 2. Kịch bản chạy demo chính (7 bước — khoảng 5 phút)
