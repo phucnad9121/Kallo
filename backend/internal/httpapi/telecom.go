@@ -81,6 +81,32 @@ func (t *telecomStore) with(tenantID string, fn func(c *telecomConfig)) {
 	fn(c)
 }
 
+// didOwner trả tenant đang giữ số DID ("" nếu chưa ai giữ).
+func (t *telecomStore) didOwner(number string) string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for ten, c := range t.byTen {
+		if _, ok := c.dids[number]; ok {
+			return ten
+		}
+	}
+	return ""
+}
+
+var reExtNumber = regexp.MustCompile(`^[0-9]{2,6}$`)
+
+// validInboundTarget: đích được ghi vào AstDB và dùng trong dialplan nên kiểm tra chặt.
+func validInboundTarget(ir InboundRoute) bool {
+	switch ir.TargetType {
+	case "queue":
+		return reQueueName.MatchString(ir.Target)
+	case "extension":
+		return reExtNumber.MatchString(ir.Target)
+	default: // ivr: hiện chỉ có kịch bản chính
+		return ir.Target == "main"
+	}
+}
+
 func sortedValues[T any](m map[string]T) []T {
 	keys := make([]string, 0, len(m))
 	for k := range m {
@@ -233,8 +259,14 @@ func (s *Server) handleCreateDID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d.CreatedAt = time.Now().UTC()
+	tenantID := claimsFrom(r).TenantID
+	// Một số DID chỉ thuộc một tenant: cuộc gọi vào được định tuyến theo số.
+	if owner := s.telecom.didOwner(d.Number); owner != "" {
+		writeError(w, http.StatusConflict, "did already exists")
+		return
+	}
 	status, msg := http.StatusCreated, ""
-	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+	s.telecom.with(tenantID, func(c *telecomConfig) {
 		if _, ok := c.trunks[d.Trunk]; !ok {
 			status, msg = http.StatusBadRequest, "trunk not found"
 		} else if _, ok := c.dids[d.Number]; ok {
@@ -247,15 +279,27 @@ func (s *Server) handleCreateDID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, status, msg)
 		return
 	}
+	// did/<số> = tenant: [from-trunk] đọc để biết cuộc gọi vào thuộc tenant nào.
+	if s.astdb != nil {
+		if err := s.astdb.DBPut(r.Context(), "did", d.Number, tenantID); err != nil {
+			s.logger.Warn("astdb did put failed", "did", d.Number, "error", err)
+		}
+	}
 	writeJSON(w, status, d)
 }
 
 func (s *Server) handleDeleteDID(w http.ResponseWriter, r *http.Request) {
 	num := r.PathValue("number")
+	owned := false
 	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		_, owned = c.dids[num]
 		delete(c.dids, num)
 		delete(c.inbound, num) // bỏ luôn định tuyến vào của số này
 	})
+	if owned && s.astdb != nil {
+		_ = s.astdb.DBDel(r.Context(), "did", num)
+		_ = s.astdb.DBDel(r.Context(), "didroute", num)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -277,7 +321,7 @@ func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "target_type must be queue, extension or ivr")
 		return
 	}
-	if ir.Target == "" || strings.ContainsAny(ir.Target, " ,;()") {
+	if !validInboundTarget(ir) {
 		writeError(w, http.StatusBadRequest, "target is invalid")
 		return
 	}
@@ -291,12 +335,25 @@ func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "did not found")
 		return
 	}
+	// didroute/<số> = "<loại>:<đích>": [from-trunk] rẽ nhánh theo đây (chưa có thì vào IVR).
+	if s.astdb != nil {
+		if err := s.astdb.DBPut(r.Context(), "didroute", ir.DID, ir.TargetType+":"+ir.Target); err != nil {
+			s.logger.Warn("astdb didroute put failed", "did", ir.DID, "error", err)
+		}
+	}
 	writeJSON(w, http.StatusOK, ir)
 }
 
 func (s *Server) handleDeleteInbound(w http.ResponseWriter, r *http.Request) {
 	did := r.PathValue("did")
-	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) { delete(c.inbound, did) })
+	owned := false
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		_, owned = c.inbound[did]
+		delete(c.inbound, did)
+	})
+	if owned && s.astdb != nil {
+		_ = s.astdb.DBDel(r.Context(), "didroute", did)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -386,7 +443,7 @@ func renderDialplan(tenantID string, in []InboundRoute, out []OutboundRoute) str
 		case "extension":
 			fmt.Fprintf(&b, "exten => %s,1,Set(TENANT=%s)\n same => n,Dial(PJSIP/%s,30)\n", r.DID, tenantID, tenancy.Endpoint(tenantID, r.Target))
 		case "ivr":
-			fmt.Fprintf(&b, "exten => %s,1,Set(TENANT=%s)\n same => n,Goto(%s,s,1)\n", r.DID, tenantID, r.Target)
+			fmt.Fprintf(&b, "exten => %s,1,Set(TENANT=%s)\n same => n,Goto(ivr-main,s,1)\n", r.DID, tenantID)
 		}
 	}
 	b.WriteString("\n[outbound]\n")

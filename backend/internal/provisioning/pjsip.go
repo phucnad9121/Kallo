@@ -45,14 +45,7 @@ func (p *PJSIPProvisioner) Sync(ctx context.Context, exts []domain.Extension) er
 		fmt.Fprintf(&b, "\n[%s]\ntype=auth\nauth_type=digest\nusername=%s\npassword=%s\n", tok, e.Number, randomHex(20))
 	}
 	if p.OutPath != "" {
-		if err := os.MkdirAll(filepath.Dir(p.OutPath), 0o755); err != nil {
-			return err
-		}
-		tmp := p.OutPath + ".tmp"
-		if err := os.WriteFile(tmp, []byte(b.String()), 0o644); err != nil {
-			return err
-		}
-		if err := os.Rename(tmp, p.OutPath); err != nil {
+		if err := writeAtomic(p.OutPath, b.String()); err != nil {
 			return err
 		}
 	}
@@ -60,6 +53,18 @@ func (p *PJSIPProvisioner) Sync(ctx context.Context, exts []domain.Extension) er
 		return p.Reloader.ReloadPJSIP(ctx)
 	}
 	return nil
+}
+
+// writeAtomic ghi file qua file tạm rồi đổi tên để Asterisk không đọc phải file dở dang.
+func writeAtomic(path, content string) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(content), 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 func randomHex(n int) string {

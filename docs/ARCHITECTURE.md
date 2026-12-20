@@ -82,4 +82,6 @@ flowchart LR
 - Endpoint gắn `TENANT`; dialplan `[sub-tenant]` dựng `TDOMAIN`/`QPREFIX`, mọi tra cứu theo tenant: gọi nội bộ, `blacklist/<tenant>`,
   `pbx/<tenant>/bh_*`, `kallo/ring/<tenant>`, ChanSpy, queue `<tenant>-<tên>` (tenant `default` giữ tên cũ).
 - Backend tách tenant từ tên kênh `PJSIP/<số>@<domain>-…` (`internal/tenancy`) để CDR, sự kiện WebSocket, webhook và presence vào đúng tenant.
+- Tạo tenant: `POST /api/v1/tenants` (admin tenant `default`) tạo admin và queue; backend sinh `pjsip_generated/queues.conf`.
+  Số DID gọi vào: AstDB `did/<số>` = tenant, `didroute/<số>` = đích; lời chào riêng `sounds/<tenant>/ivr-greeting.wav`.
 - `domain_alias` cho `localhost`/`127.0.0.1` giữ tương thích softphone đăng nhập bằng mật khẩu của tenant `default`.

@@ -78,6 +78,18 @@ func (c *Controller) ReloadPJSIP(ctx context.Context) error {
 	return nil
 }
 
+// ReloadQueues nạp lại queues.conf (gồm file queue sinh theo tenant).
+func (c *Controller) ReloadQueues(ctx context.Context) error {
+	resp, err := c.sender.SendAction(ctx, map[string]string{"Action": "Command", "Command": "queue reload all"})
+	if err != nil {
+		return err
+	}
+	if resp["Response"] == "Error" {
+		return fmt.Errorf("queue reload failed: %s", resp["Message"])
+	}
+	return nil
+}
+
 // QueuePause tạm dừng hoặc mở lại nhận cuộc gọi trong tất cả hàng đợi cho máy nhánh agent.
 func (c *Controller) QueuePause(ctx context.Context, extension string, paused bool, reason string) error {
 	pausedStr := "false"

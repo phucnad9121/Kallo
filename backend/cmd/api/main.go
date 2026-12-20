@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"os/signal"
 	"strings"
 	"sync/atomic"
@@ -50,6 +51,7 @@ func main() {
 		store    repository.Store            = repository.NewMemoryStore()
 		integ    repository.IntegrationStore = repository.NewMemoryIntegrationStore()
 		insStore ai.InsightStore             = ai.NewMemoryInsightStore()
+		tenants  repository.TenantStore      = repository.NewMemoryTenantStore()
 		sqlDB    *sql.DB
 	)
 	if cfg.DatabaseURL != "" {
@@ -72,6 +74,7 @@ func main() {
 		store = pg
 		insStore = pg
 		integ = pg
+		tenants = pg
 		logger.Info("postgres connected and migrated")
 	}
 
@@ -181,6 +184,11 @@ func main() {
 			OutPath:  cfg.PJSIPGeneratedOut,
 			Reloader: amiCtrl,
 		}),
+		// queues.conf phụ đặt cạnh file máy nhánh (cùng volume pjsip_generated).
+		httpapi.WithTenants(tenants, &provisioning.QueueProvisioner{
+			OutPath:  filepath.Join(filepath.Dir(cfg.PJSIPGeneratedOut), "queues.conf"),
+			Reloader: amiCtrl,
+		}),
 	}
 	if amiCtrl != nil {
 		opts = append(
@@ -208,6 +216,9 @@ func main() {
 		// thành "101@<tenant>.<suffix>").
 		if err := apiSrv.ReprovisionAll(ctx); err != nil {
 			logger.Warn("reprovision pjsip failed", "error", err)
+		}
+		if err := apiSrv.SyncQueues(ctx); err != nil {
+			logger.Warn("sync queues failed", "error", err)
 		}
 	}
 	go apiSrv.RunVoiceTokenRevoker(ctx)

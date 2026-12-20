@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Kiểm tra tách tenant ở tầng Asterisk trên stack đang chạy (node scripts/verify-tenancy.mjs):
 // tenant default và tenant thử "acme" cùng có máy 101, đăng ký bằng voice-token qua WebSocket,
-// gọi nội bộ không lẫn nhau, CDR ghi đúng tenant. Tự tạo và dọn tenant thử.
+// gọi nội bộ không lẫn nhau, CDR ghi đúng tenant; tenant tạo qua API có queue riêng và số DID
+// gọi vào đổ đúng máy của tenant. Tự tạo và dọn tenant thử.
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -20,8 +21,11 @@ const webrtcSDP = ['v=0', 'o=- 1 1 IN IP4 127.0.0.1', 's=-', 'c=IN IP4 127.0.0.1
 class WebRTCSip extends SipWs { async call(target) { const uri = `sip:${target}@${this.domain}`; const r = await this.request('INVITE', uri, uri, [], webrtcSDP); if (r.msg && r.code >= 300) this.ack(r.msg, uri); return r; } }
 
 const psql = (sql) => execFileSync('docker', ['exec', 'kallo-postgres', 'sh', '-c', `psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qtc "${sql}"`], { encoding: 'utf8' });
-psql("INSERT INTO tenants (id, name) VALUES ('acme', 'ACME (verify-tenancy)') ON CONFLICT DO NOTHING");
+const ast = (cmd) => execFileSync('docker', ['exec', 'kallo-asterisk', 'asterisk', '-rx', cmd], { encoding: 'utf8' });
 const def = jwt({ sub: 'user-admin', tenant_id: 'default', role: 'admin' });
+const nt = await j('/tenants', def, { id: 'acme', name: 'ACME (verify-tenancy)', admin_email: 'admin@acme.verify', admin_password: crypto.randomBytes(12).toString('hex') });
+row('tạo tenant acme qua API', nt.code === 201 && nt.body?.sip_domain === 'acme.kallo.local', `${nt.code} ${nt.body?.sip_domain}`);
+row('queue acme-sales có trong Asterisk', /acme-sales has/.test(ast('queue show acme-sales')), 'queue show acme-sales');
 const acme = jwt({ sub: 'acme-admin', tenant_id: 'acme', role: 'admin' });
 const made = [];
 for (const n of ['101', '102']) { const r = await j('/integration/extensions', acme, { external_user_id: 'acme-' + n, number: n }); made.push(n); row(`acme tạo máy nhánh ${n}`, r.code === 201 || r.code === 200, `${r.code} ${r.body?.number}`); }
@@ -47,8 +51,19 @@ const ca = await j('/calls?page_size=5', acme), cd = await j('/calls?page_size=5
 const acmeIds = new Set((ca.body?.items || []).map(x => x.linked_id));
 row('CDR cuộc gọi acme ghi vào tenant acme', ca.body?.total >= 1, `acme total=${ca.body?.total}`);
 row('CDR acme không lộ sang tenant default', !(cd.body?.items || []).some(x => acmeIds.has(x.linked_id)), 'không trùng linked_id');
+// Số DID của acme, đích máy 101: giả lập cuộc gọi từ nhà mạng bằng kênh Local vào [from-trunk].
+const DID = '02499990001';
+await j('/pbx/trunks', acme, { name: 'vt-verify', provider: 'viettel', host: '192.0.2.1', port: 5060, auth_mode: 'ip', codecs: 'alaw' });
+const dd = await j('/pbx/dids', acme, { number: DID, kind: 'hotline', trunk: 'vt-verify' });
+const rr = await j('/pbx/routes/inbound', acme, { did: DID, target_type: 'extension', target: '101' }, 'PUT');
+row('gán DID + định tuyến vào máy 101 của acme', dd.code === 201 && rr.code === 200, `${dd.code} / ${rr.code}`);
+const before = { a: c.acme101.invites.length, d: c.def101.invites.length };
+ast(`channel originate Local/${DID}@from-trunk application Wait 3`); await sleep(1500);
+row('gọi DID -> 101@acme đổ chuông, 101@default không', c.acme101.invites.length > before.a && c.def101.invites.length === before.d, `acme101 +${c.acme101.invites.length - before.a}, def101 +${c.def101.invites.length - before.d}`);
+await j('/pbx/dids/' + DID, acme, undefined, 'DELETE');
+row('xóa DID gỡ khỏi AstDB', !/did\/02499990001/.test(ast('database show did')), 'database show did');
 for (const s of [...Object.values(c), wrong]) s.close();
 for (const n of made) await j('/integration/extensions/' + n, acme, undefined, 'DELETE');
-psql("DELETE FROM call_logs WHERE tenant_id='acme'; DELETE FROM extensions WHERE tenant_id='acme'; DELETE FROM tenants WHERE id='acme'");
+psql("DELETE FROM call_logs WHERE tenant_id='acme'; DELETE FROM extensions WHERE tenant_id='acme'; DELETE FROM queues WHERE tenant_id='acme'; DELETE FROM users WHERE tenant_id='acme'; DELETE FROM tenants WHERE id='acme'");
 console.log();
 console.log(fails ? `KẾT QUẢ TENANCY: ${fails} FAIL` : 'KẾT QUẢ TENANCY: TẤT CẢ PASS'); process.exit(fails ? 1 : 0);
