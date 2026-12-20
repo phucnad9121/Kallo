@@ -8,9 +8,15 @@ else
 BASH_BIN := bash
 endif
 
-.PHONY: up down restart logs ps cli smoke smoke-restart ext-gen creds reload backup restore verify docs-lint gen
+.PHONY: secrets firewall up down restart logs ps cli smoke smoke-restart ext-gen creds reload backup restore verify docs-lint gen
 
-up: ext-gen     ## Bật toàn bộ hạ tầng (tự sinh máy nhánh nếu chưa có)
+secrets:        ## Sinh bí mật ngẫu nhiên cho .env (chỉ thay giá trị trống/mẫu)
+	$(BASH_BIN) scripts/gen-secrets.sh
+
+firewall:       ## Tường lửa máy chủ Linux (ufw + DOCKER-USER), chạy trước fail2ban
+	sudo bash scripts/firewall-setup.sh
+
+up: secrets ext-gen ## Bật toàn bộ hạ tầng (tự sinh bí mật và máy nhánh nếu chưa có)
 	docker compose up -d
 
 down:           ## Tắt, vẫn giữ dữ liệu trong volume

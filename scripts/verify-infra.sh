@@ -46,19 +46,19 @@ if [ "${1:-}" = --restart ]; then
   echo "Ghi dữ liệu mẫu, rồi docker compose down / up -d ..."
   wait_healthy
   psql_ "CREATE TABLE IF NOT EXISTS _smoke_marker(v text); INSERT INTO _smoke_marker VALUES ('$mark')" >/dev/null
-  dc exec -T redis redis-cli set _smoke_marker "$mark" >/dev/null
+  dc exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" exec redis-cli "$@"' _ set _smoke_marker "$mark" >/dev/null
   dc exec -T asterisk runuser -u asterisk -- sh -c "echo $mark > $REC/.smoke-marker" >/dev/null
   docker compose down </dev/null && docker compose up -d </dev/null || A11_RESULT="down/up lỗi; "
   wait_healthy
   p=$(psql_ "SELECT v FROM _smoke_marker WHERE v='$mark'")
-  r=$(dc exec -T redis redis-cli get _smoke_marker)
+  r=$(dc exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" exec redis-cli "$@"' _ get _smoke_marker)
   f=$(dc exec -T asterisk cat $REC/.smoke-marker)
   for pair in "postgres_data:$p" "redisdata:$r" "recordings:$f"; do
     [ "${pair#*:}" = "$mark" ] || A11_RESULT+="mất dữ liệu ${pair%%:*}; "
   done
   # Dọn dữ liệu mẫu
   psql_ "DROP TABLE IF EXISTS _smoke_marker" >/dev/null
-  dc exec -T redis redis-cli del _smoke_marker >/dev/null
+  dc exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" exec redis-cli "$@"' _ del _smoke_marker >/dev/null
   dc exec -T asterisk rm -f $REC/.smoke-marker >/dev/null
 else
   wait_healthy
@@ -128,7 +128,7 @@ else
 fi
 
 # A9: Postgres + Redis
-p=$(dc exec -T postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'); r=$(dc exec -T redis redis-cli ping)
+p=$(dc exec -T postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"'); r=$(dc exec -T redis sh -c 'REDISCLI_AUTH="$REDIS_PASSWORD" exec redis-cli "$@"' _ ping)
 [[ "$p" == *"accepting connections"* ]] && [ "$r" = PONG ]; check A9 "$p; redis: $r" $?
 
 # A10: Coturn nghe cổng
@@ -153,7 +153,7 @@ done
 bad=""
 for sp in asterisk:5038 asterisk:8088 postgres:5432 redis:6379; do
   b=$(docker port "kallo-${sp%:*}" "${sp#*:}/tcp" 2>/dev/null | tr -d '\r')
-  [ "$b" = "127.0.0.1:${sp#*:}" ] || bad+="$sp "
+  [[ -n "$b" && "$b" != *0.0.0.0* && "$b" == 127.0.0.1:* ]] || bad+="$sp "
 done
 [ -z "$bad" ] && ev+="4 cổng nhạy cảm chỉ ở 127.0.0.1" || { ok=1; ev+="cổng publish sai: $bad"; }
 check A12 "$ev" $ok

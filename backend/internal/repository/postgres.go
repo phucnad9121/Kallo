@@ -22,11 +22,13 @@ func NewPostgresStore(db *sql.DB) *PostgresStore {
 	return &PostgresStore{db: db}
 }
 
+// SaveUser tạo hoặc cập nhật mật khẩu theo email: admin seed luôn khớp ADMIN_PASSWORD trong .env
+// (đổi .env rồi khởi động lại là mật khẩu cũ, kể cả admin123 thời dev, hết hiệu lực).
 func (p *PostgresStore) SaveUser(u domain.User) error {
 	_, err := p.db.Exec(
 		`INSERT INTO users (id, tenant_id, email, password_hash, role)
 		 VALUES ($1, $2, $3, $4, $5)
-		 ON CONFLICT (email) DO NOTHING`,
+		 ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash`,
 		u.ID, u.TenantID, u.Email, u.PasswordHash, u.Role,
 	)
 	return err

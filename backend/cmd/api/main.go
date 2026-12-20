@@ -30,6 +30,11 @@ import (
 func main() {
 	cfg := config.Load()
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	// Không cho chạy với bí mật trống hoặc mật khẩu dev: báo lỗi rõ và dừng ngay.
+	if err := cfg.Validate(); err != nil {
+		logger.Error("cấu hình bí mật không an toàn, dừng khởi động", "error", err.Error())
+		os.Exit(1)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -75,7 +80,7 @@ func main() {
 	// 2. Realtime Hub + Redis Presence + AI Worker
 	hub := realtime.NewHub()
 	bridge := realtime.NewEventBridge(hub)
-	kv := &realtime.RedisKV{Addr: cfg.RedisAddr}
+	kv := &realtime.RedisKV{Addr: cfg.RedisAddr, Password: cfg.RedisPassword}
 	presence := realtime.NewPresenceService(kv, bridge, 30*time.Second)
 
 	sttClient := ai.NewGroqSTTClient(cfg.GroqAPIKey)

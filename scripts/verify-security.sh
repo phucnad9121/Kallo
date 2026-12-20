@@ -71,6 +71,32 @@ if grep -q '^logpath = /var/log/asterisk/security' infra/fail2ban/jail.d/asteris
 else
   row "SEC-2c" FAIL "thiếu hoặc sai infra/fail2ban/jail.d/asterisk.local"
 fi
+if grep -q '^\[recidive\]' infra/fail2ban/jail.d/asterisk.local && bash -n scripts/firewall-setup.sh \
+  && bash scripts/firewall-setup.sh --dry-run | grep -q 'DOCKER-USER -i .* -j DROP'; then
+  row "SEC-2d" PASS "jail recidive + tường lửa chỉ mở 443/3478/relay, DOCKER-USER DROP phần còn lại"
+else
+  row "SEC-2d" FAIL "thiếu jail recidive hoặc scripts/firewall-setup.sh lỗi"
+fi
+
+# 6. Không còn mật khẩu dev cố định: .env đủ mạnh, mã nguồn/compose không có fallback
+if bash scripts/gen-secrets.sh --check >/dev/null; then
+  row "SEC-3a" PASS "mọi bí mật trong .env đủ dài, không còn giá trị mẫu"
+else
+  row "SEC-3a" FAIL "còn bí mật yếu: $(bash scripts/gen-secrets.sh --check | grep YẾU | awk '{print $2}' | xargs) (chạy make secrets)"
+fi
+fallback=$(git grep -nE '"admin123"\)|dev-only-jwt|(SECRET|PASSWORD):-[^}]' -- backend/cmd backend/internal/config docker-compose.yml scripts/*.mjs 2>/dev/null | grep -v _test.go || true)
+if [ -z "$fallback" ] && grep -q 'cfg.Validate()' backend/cmd/api/main.go; then
+  row "SEC-3b" PASS "không còn mật khẩu mặc định; backend tự dừng nếu bí mật yếu (config.Validate)"
+else
+  row "SEC-3b" FAIL "còn mật khẩu mặc định: ${fallback:-thiếu cfg.Validate trong main.go}"
+fi
+if docker compose logs backend 2>/dev/null | grep -q 'cấu hình bí mật không an toàn'; then
+  row "SEC-3c" FAIL "backend đang từ chối khởi động vì bí mật yếu (xem docker compose logs backend)"
+elif docker exec kallo-redis redis-cli ping 2>&1 | grep -q NOAUTH; then
+  row "SEC-3c" PASS "Redis bắt buộc AUTH (redis-cli không mật khẩu bị NOAUTH)"
+else
+  row "SEC-3c" FAIL "Redis chưa bật requirepass hoặc container chưa chạy"
+fi
 
 echo
 if [ "$FAILS" -eq 0 ]; then

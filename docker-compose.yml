@@ -143,14 +143,16 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?thiếu REDIS_PASSWORD trong .env, chạy make secrets}
     # appendonly: ghi mọi thay đổi xuống đĩa để khởi động lại không mất dữ liệu.
-    command: ["redis-server", "--appendonly", "yes"]
+    # requirepass: bắt buộc AUTH, kể cả khi cổng chỉ bind 127.0.0.1.
+    command: ["sh", "-c", 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
     volumes:
       - redisdata:/data
     ports:
       - "127.0.0.1:6380:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -175,8 +177,12 @@ services:
       HTTP_ADDR: ":8080"
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
       REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?thiếu REDIS_PASSWORD trong .env, chạy make secrets}
       MIGRATIONS_DIR: /app/migrations
-      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
+      # Không có giá trị mặc định: thiếu thì compose dừng, yếu thì backend tự dừng (config.Validate).
+      JWT_SECRET: ${JWT_SECRET:?thiếu JWT_SECRET trong .env, chạy make secrets}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@kallo.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?thiếu ADMIN_PASSWORD trong .env, chạy make secrets}
       AMI_ADDR: asterisk:5038
       # Voice-token: địa chỉ WebSocket SIP trình duyệt dùng và thời hạn mỗi token (tối thiểu 1m).
       VOICE_WS_URL: ${VOICE_WS_URL:-ws://localhost:8088/ws}
