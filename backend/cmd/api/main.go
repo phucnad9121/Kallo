@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -28,12 +29,14 @@ import (
 	"github.com/phucnad9121/kallo/backend/internal/provisioning"
 	"github.com/phucnad9121/kallo/backend/internal/realtime"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 	"github.com/phucnad9121/kallo/backend/internal/webhook"
 )
 
 func main() {
 	cfg := config.Load()
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	tenancy.SetDomainSuffix(cfg.SIPDomainSuffix)
 	// Không cho chạy với bí mật trống hoặc mật khẩu dev: báo lỗi rõ và dừng ngay.
 	if err := cfg.Validate(); err != nil {
 		logger.Error("cấu hình bí mật không an toàn, dừng khởi động", "error", err.Error())
@@ -146,18 +149,18 @@ func main() {
 								ended := de.Payload.(contracts.CallEnded)
 								_ = ami.AttachRecording(cfg.RecordingsDir, &ended)
 								de.Payload = ended
-								_, _ = ingestor.SaveFromCallEnded("default", ended)
-								_, _ = aiWorker.EnqueueFromCallEnded("default", ended)
-								if cl, err := store.GetCallLogByLinkedID("default", ended.LinkedId); err == nil {
+								_, _ = ingestor.SaveFromCallEnded(de.TenantID, ended)
+								_, _ = aiWorker.EnqueueFromCallEnded(de.TenantID, ended)
+								if cl, err := store.GetCallLogByLinkedID(de.TenantID, ended.LinkedId); err == nil {
 									if view, ok := callView.Load().(func(domain.CallLog) httpapi.CallView); ok {
-										dispatcher.Publish("default", webhook.EventCallEnded, view(cl))
+										dispatcher.Publish(de.TenantID, webhook.EventCallEnded, view(cl))
 									}
 								}
 							}
-							_ = bridge.PublishDomainEvent("default", de)
+							_ = bridge.PublishDomainEvent(de.TenantID, de)
 						}
 						if p, ok := ami.ParseAgentPresence(ev); ok {
-							_ = presence.SetStatus(ctx, "default", p)
+							_ = presence.SetStatus(ctx, ami.PresenceTenant(ev), p)
 						}
 					}
 				}
@@ -168,6 +171,7 @@ func main() {
 	// 4. Dựng HTTP API + WebSocket Server với đầy đủ dependency thật
 	opts := []httpapi.Option{
 		httpapi.WithStore(store),
+		httpapi.WithCORSOrigin(cfg.CORSOrigin),
 		httpapi.WithTokenManager(auth.NewTokenManager(cfg.JWTSecret)),
 		httpapi.WithHub(hub),
 		httpapi.WithPresence(presence),
@@ -186,6 +190,8 @@ func main() {
 			httpapi.WithBlacklistSyncer(amiCtrl),
 			httpapi.WithSpyController(amiCtrl),
 			httpapi.WithVoiceTokens(cfg.VoiceWSURL, cfg.VoiceTokenTTL, amiCtrl),
+			httpapi.WithAstDB(amiCtrl),
+			httpapi.WithIceServers(iceServers(cfg)),
 		)
 		// Token của lần chạy trước không còn được theo dõi để thu hồi: xóa hết, trình duyệt sẽ xin lại.
 		if err := amiCtrl.DBDelTree(ctx, "kallo/auth"); err != nil {
@@ -195,6 +201,15 @@ func main() {
 
 	apiSrv := httpapi.NewServer(logger, opts...)
 	callView.Store(apiSrv.CallView)
+	if amiCtrl != nil {
+		// AstDB mất khi container Asterisk được tạo lại: đẩy lại thời gian đổ chuông.
+		logger.Info("ring timeouts synced to astdb", "count", apiSrv.SyncRingTimeouts(ctx))
+		// Sinh lại endpoint của mọi tenant theo quy ước tên hiện tại (sau nâng cấp tên cũ "101"
+		// thành "101@<tenant>.<suffix>").
+		if err := apiSrv.ReprovisionAll(ctx); err != nil {
+			logger.Warn("reprovision pjsip failed", "error", err)
+		}
+	}
 	go apiSrv.RunVoiceTokenRevoker(ctx)
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -215,6 +230,19 @@ func main() {
 		logger.Error("server exited", "error", err)
 		os.Exit(1)
 	}
+}
+
+// iceServers dựng STUN/TURN trả cho trình duyệt: STUN không cần mật khẩu, TURN dùng TURN_USER/TURN_PASSWORD.
+func iceServers(cfg config.Config) []httpapi.IceServer {
+	var out []httpapi.IceServer
+	for _, u := range cfg.TURNURLs {
+		if strings.HasPrefix(u, "stun:") {
+			out = append(out, httpapi.IceServer{URLs: []string{u}})
+		} else {
+			out = append(out, httpapi.IceServer{URLs: []string{u}, Username: cfg.TURNUser, Credential: cfg.TURNPassword})
+		}
+	}
+	return out
 }
 
 // recordingSignKey tách khóa ký URL ghi âm khỏi JWT_SECRET (cùng gốc, khác mục đích).

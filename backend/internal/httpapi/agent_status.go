@@ -6,6 +6,8 @@ import (
 	"net/http"
 
 	"github.com/phucnad9121/kallo/backend/internal/contracts"
+
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 )
 
 // QueuePauser đồng bộ trạng thái tạm dừng nhận cuộc gọi của agent sang Asterisk (AMI QueuePause).
@@ -41,7 +43,7 @@ func (s *Server) handleSetAgentStatus(w http.ResponseWriter, r *http.Request) {
 
 	// 1. Đồng bộ tạm dừng/mở lại queue trên Asterisk trước
 	if s.queuePauser != nil {
-		if err := s.queuePauser.QueuePause(r.Context(), req.Extension, paused, reason); err != nil {
+		if err := s.queuePauser.QueuePause(r.Context(), tenancy.Endpoint(c.TenantID, req.Extension), paused, reason); err != nil {
 			writeError(w, http.StatusBadGateway, "sync queue pause failed: "+err.Error())
 			return
 		}

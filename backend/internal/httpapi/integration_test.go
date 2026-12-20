@@ -175,3 +175,16 @@ func TestCallsSinceLookupAndSignedRecording(t *testing.T) {
 		t.Fatalf("URL hết hạn phải 410, nhận %d", rec.Code)
 	}
 }
+
+func TestCORSOriginAllowList(t *testing.T) {
+	srv := NewServer(nil, WithCORSOrigin("https://kallo.vn, https://crm.vn"))
+	for origin, want := range map[string]string{"https://crm.vn": "https://crm.vn", "https://evil.vn": ""} {
+		req := httptest.NewRequest(http.MethodOptions, "/api/v1/auth/login", nil)
+		req.Header.Set("Origin", origin)
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Access-Control-Allow-Origin"); got != want {
+			t.Errorf("origin %s: Allow-Origin = %q, muốn %q", origin, got, want)
+		}
+	}
+}

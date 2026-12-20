@@ -493,6 +493,87 @@ paths:
         "200":
           description: OK
 
+  /integration/extensions:
+    get:
+      operationId: listCrmExtensions
+      summary: Máy nhánh của tenant, lọc theo user CRM
+      parameters:
+        - { name: external_user_id, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+    post:
+      operationId: createCrmExtension
+      summary: Tạo máy nhánh cho user CRM (tự cấp số 120-199); gọi lại cùng user trả máy nhánh cũ
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrmExtensionRequest"
+      responses:
+        "201":
+          description: Đã tạo
+        "200":
+          description: User CRM đã có máy nhánh
+
+  /integration/extensions/{number}:
+    patch:
+      operationId: updateCrmExtension
+      summary: Đổi tên hiển thị, user CRM hoặc thời gian đổ chuông (có hiệu lực ngay)
+      parameters:
+        - { name: number, in: path, required: true, schema: { type: string, pattern: "^1[0-9]{2}$" } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CrmExtensionRequest"
+      responses:
+        "200":
+          description: OK
+    delete:
+      operationId: deleteCrmExtension
+      summary: Xóa máy nhánh, thu hồi voice-token
+      parameters:
+        - { name: number, in: path, required: true, schema: { type: string, pattern: "^1[0-9]{2}$" } }
+      responses:
+        "204":
+          description: Đã xóa
+
+  /integration/extensions/{number}/voice-token:
+    post:
+      operationId: issueCrmVoiceToken
+      summary: Cấp voice-token (mật khẩu SIP tạm) cho máy nhánh cụ thể
+      parameters:
+        - { name: number, in: path, required: true, schema: { type: string, pattern: "^1[0-9]{2}$" } }
+      responses:
+        "200":
+          description: Token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VoiceToken"
+
+  /integration/extensions/{number}/status:
+    post:
+      operationId: setCrmExtensionStatus
+      summary: Tạm dừng (break) hoặc nhận lại (available) cuộc gọi từ queue
+      parameters:
+        - { name: number, in: path, required: true, schema: { type: string, pattern: "^1[0-9]{2}$" } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [available, break] }
+                reason: { type: string }
+      responses:
+        "200":
+          description: OK
+
 components:
   securitySchemes:
     BearerAuth:
@@ -626,6 +707,14 @@ components:
         tenant_id: { type: string }
         key_id: { type: string }
         events: { type: array, items: { type: string } }
+
+    CrmExtensionRequest:
+      type: object
+      properties:
+        external_user_id: { type: string, description: "ID user bên CRM, bắt buộc khi tạo" }
+        number: { type: string, pattern: "^1[0-9]{2}$", description: "Bỏ trống để tự cấp" }
+        display_name: { type: string }
+        ring_timeout: { type: integer, minimum: 5, maximum: 120, default: 30 }
 
     WebhookRequest:
       type: object

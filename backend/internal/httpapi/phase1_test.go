@@ -36,7 +36,7 @@ type fakeSpyCtrl struct {
 	lastSup, lastTarget, lastMode string
 }
 
-func (f *fakeSpyCtrl) ChanSpy(_ context.Context, sup, target, mode string) error {
+func (f *fakeSpyCtrl) ChanSpy(_ context.Context, _, sup, target, mode string) error {
 	f.lastSup, f.lastTarget, f.lastMode = sup, target, mode
 	return nil
 }
@@ -86,7 +86,7 @@ func TestPhase1CorePBXEndpoints(t *testing.T) {
 	if rr.Code != http.StatusOK || !bytes.Contains(rr.Body.Bytes(), []byte("mon-sat")) {
 		t.Fatalf("business-hours GET unexpected: %d %s", rr.Code, rr.Body.String())
 	}
-	if blSync.puts["pbx/bh_times"] != "08:30-17:30" || blSync.puts["pbx/bh_days"] != "mon-sat" || blSync.puts["pbx/bh_enabled"] != "1" {
+	if blSync.puts["pbx/t1/bh_times"] != "08:30-17:30" || blSync.puts["pbx/t1/bh_days"] != "mon-sat" || blSync.puts["pbx/t1/bh_enabled"] != "1" {
 		t.Fatalf("business-hours AstDB sync unexpected: %+v", blSync.puts)
 	}
 	for _, bad := range []BusinessHours{
@@ -116,7 +116,7 @@ func TestPhase1CorePBXEndpoints(t *testing.T) {
 
 	// 3. Blacklist + AstDB sync
 	rr = doReq(http.MethodPost, "/api/v1/blacklist", adminTok, map[string]string{"number": "0999", "reason": "spam"})
-	if rr.Code != http.StatusCreated || blSync.puts["blacklist/0999"] != "spam" {
+	if rr.Code != http.StatusCreated || blSync.puts["blacklist/t1/0999"] != "spam" {
 		t.Fatalf("blacklist add failed: %d %+v", rr.Code, blSync.puts)
 	}
 	rr = doReq(http.MethodDelete, "/api/v1/blacklist/0999", adminTok, nil)

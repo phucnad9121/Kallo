@@ -41,40 +41,41 @@ o=$(ast "pjsip show transports")
 grep -Eq 'transport-ws +ws ' <<<"$o" && grep -Eq 'transport-udp +udp ' <<<"$o"
 rc=$?; check B2 "$(grep -Eo 'transport-(ws|udp) +(ws|udp)' <<<"$o" | tr -s ' \n' ' ')" $rc
 
-# B3: endpoint
+# B3: endpoint theo tenant: "<số>@<tenant>.<SIP_DOMAIN_SUFFIX>" (tenant dev là default)
+SUFFIX=$(sed -n 's/^SIP_DOMAIN_SUFFIX=//p' .env 2>/dev/null | tr -d '\r'); D="default.${SUFFIX:-kallo.local}"
 o=$(ast "pjsip show endpoints")
-grep -Eq 'Endpoint: +101/101 ' <<<"$o" && grep -Eq 'Endpoint: +102/102 ' <<<"$o"
-rc=$?; check B3 "$(grep -Eo 'Endpoint: +1[0-9]{2}/.*[^ ]' <<<"$o" | tr -s ' \n' ' ')" $rc
+grep -Eq "Endpoint: +101@$D/101 " <<<"$o" && grep -Eq "Endpoint: +102@$D/102 " <<<"$o"
+rc=$?; check B3 "$(grep -Eo 'Endpoint: +1[0-9]{2}@[^ ]+' <<<"$o" | tr -s ' \n' ' ')" $rc
 
 # B4: gói tham số WebRTC, transport, context
 ok=0; ev=""
 for e in 101 102; do
-  o=$(ast "pjsip show endpoint $e" | sed -E 's/ +: /:/; s/^ +//; s/ +$//')
+  o=$(ast "pjsip show endpoint $e@$D" | sed -E 's/ +: /:/; s/^ +//; s/ +$//')
   for want in webrtc:yes media_encryption:dtls ice_support:true use_avpf:true rtcp_mux:true \
-      dtls_auto_generate_cert:Yes direct_media:false transport:transport-ws context:from-internal; do
+      dtls_auto_generate_cert:Yes direct_media:false transport:transport-ws context:from-internal TENANT:default; do
     grep -qxF "$want" <<<"$o" || { ok=1; ev+="$e thiếu $want; "; }
   done
 done
-check B4 "${ev:-101 và 102: webrtc=yes, DTLS, ICE, AVPF, rtcp-mux, transport-ws; codec $(grep '^allow:' <<<"$o")}" $ok
+check B4 "${ev:-101 và 102: webrtc=yes, DTLS, ICE, AVPF, rtcp-mux, transport-ws, TENANT=default; codec $(grep '^allow:' <<<"$o")}" $ok
 
 # B5: AOR
 o=$(ast "pjsip show aors")
-grep -Eq 'Aor: +101 +5' <<<"$o" && grep -Eq 'Aor: +102 +5' <<<"$o"
-rc=$?; check B5 "$(grep -Eo 'Aor: +1[0-9]{2} +[0-9]+' <<<"$o" | tr -s ' \n' ' ')(số cuối là max_contacts)" $rc
+grep -Eq "Aor: +101@$D +5" <<<"$o" && grep -Eq "Aor: +102@$D +5" <<<"$o"
+rc=$?; check B5 "$(grep -Eo 'Aor: +1[0-9]{2}@[^ ]+ +[0-9]+' <<<"$o" | tr -s ' \n' ' ')(số cuối là max_contacts)" $rc
 
 # B6: auth. Lệnh "show auths" chỉ liệt kê tên; "show auth 101" sẽ lộ mật khẩu nên không dùng.
 o=$(ast "pjsip show auths")
-grep -Eq 'Auth: +101/101' <<<"$o" && grep -Eq 'Auth: +102/102' <<<"$o"
-rc=$?; check B6 "$(grep -Eo 'Auth: +1[0-9]{2}/[0-9]+' <<<"$o" | tr -s ' \n' ' ')" $rc
+grep -Eq 'Auth: +default-101/101' <<<"$o" && grep -Eq 'Auth: +default-102/102' <<<"$o"
+rc=$?; check B6 "$(grep -Eo 'Auth: +default-1[0-9]{2}/[0-9]+' <<<"$o" | tr -s ' \n' ' ')" $rc
 
 # B7: dialplan (nội bộ _1XX, echo 600, IVR 1900, và hàm ghi âm MixMonitor)
 o=$(ast "dialplan show from-internal")
 r=$(ast "dialplan show sub-record")
 ivr=$(ast "dialplan show ivr-main")
-grep -q "'_1XX'" <<<"$o" && grep -qF 'Dial(${DIAL_CONTACTS},30)' <<<"$o" && grep -q "'600'" <<<"$o" && grep -q 'Echo()' <<<"$o" \
+grep -q "'_1XX'" <<<"$o" && grep -qF 'Dial(${DIAL_CONTACTS},${RING})' <<<"$o" && grep -q "'600'" <<<"$o" && grep -q 'Echo()' <<<"$o" \
   && grep -q "'1900'" <<<"$o" && grep -q 'MixMonitor(' <<<"$r" \
-  && grep -q 'Background(custom/ivr-greeting)' <<<"$ivr" && grep -q 'Queue(sales)' <<<"$ivr" && grep -q "'i'" <<<"$ivr"
-rc=$?; check B7 "from-internal có _1XX/600/1900; sub-record có MixMonitor; ivr-main có Background/Queue(sales)/i" $rc
+  && grep -q 'Background(custom/ivr-greeting)' <<<"$ivr" && grep -qF 'Queue(${QPREFIX}sales)' <<<"$ivr" && grep -q "'i'" <<<"$ivr"
+rc=$?; check B7 'from-internal có _1XX/600/1900; sub-record có MixMonitor; ivr-main có Background/Queue(${QPREFIX}sales)/i' $rc
 
 # B8: bắt tay WebSocket như trình duyệt (curl hết giờ là bình thường vì kết nối giữ mở)
 l=$(curl -s -i --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \

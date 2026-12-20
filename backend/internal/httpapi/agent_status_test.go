@@ -59,7 +59,7 @@ func TestAgentStatusSyncsPresenceAndQueuePause(t *testing.T) {
 	if stored.Status != "break" || !stored.Paused {
 		t.Fatalf("presence in KV not updated: %+v", stored)
 	}
-	if len(pauser.calls) != 1 || pauser.calls[0].ext != "101" || !pauser.calls[0].paused {
+	if len(pauser.calls) != 1 || pauser.calls[0].ext != "101@t1.kallo.local" || !pauser.calls[0].paused {
 		t.Fatalf("expected QueuePause(101, true), got %+v", pauser.calls)
 	}
 

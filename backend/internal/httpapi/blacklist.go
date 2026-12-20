@@ -101,7 +101,7 @@ func (s *Server) handleAddBlacklist(w http.ResponseWriter, r *http.Request) {
 	}
 	s.blStore.add(c.TenantID, entry)
 	if s.blSyncer != nil {
-		_ = s.blSyncer.DBPut(r.Context(), "blacklist", num, entry.Reason)
+		_ = s.blSyncer.DBPut(r.Context(), "blacklist/"+claimsFrom(r).TenantID, num, entry.Reason)
 	}
 	writeJSON(w, http.StatusCreated, entry)
 }
@@ -115,7 +115,7 @@ func (s *Server) handleDeleteBlacklist(w http.ResponseWriter, r *http.Request) {
 	}
 	s.blStore.remove(c.TenantID, num)
 	if s.blSyncer != nil {
-		_ = s.blSyncer.DBDel(r.Context(), "blacklist", num)
+		_ = s.blSyncer.DBDel(r.Context(), "blacklist/"+claimsFrom(r).TenantID, num)
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

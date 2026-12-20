@@ -4,17 +4,18 @@ import (
 	"strings"
 
 	"github.com/phucnad9121/kallo/backend/internal/contracts"
+
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 )
 
 // ParseAgentPresence chuyển sự kiện DeviceStateChange hoặc ExtensionStatus của Asterisk thành AgentPresence.
 func ParseAgentPresence(msg Message) (contracts.AgentPresence, bool) {
 	switch msg["Event"] {
 	case "DeviceStateChange":
-		dev := msg["Device"]
-		if !strings.HasPrefix(dev, "PJSIP/") {
+		_, ext, ok := tenancy.ParseChannel(msg["Device"])
+		if !ok {
 			return contracts.AgentPresence{}, false
 		}
-		ext := strings.TrimPrefix(dev, "PJSIP/")
 		return contracts.AgentPresence{
 			AgentId:   ext,
 			Extension: ext,
