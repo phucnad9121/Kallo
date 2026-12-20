@@ -1,4 +1,4 @@
-# Kallo
+<p align="center"><img src=".github/assets/kallo-logo.png" alt="Kallo" width="420"></p>
 
 **Tổng đài ảo WebRTC mã nguồn mở, tích hợp AI phân tích cuộc gọi.**
 
