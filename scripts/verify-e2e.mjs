@@ -19,7 +19,8 @@ const env = loadEnv();
 const API_BASE = env.API_BASE || 'http://127.0.0.1:8081';
 const WS_BASE = API_BASE.replace(/^http/, 'ws');
 const ADMIN_EMAIL = env.ADMIN_EMAIL || 'admin@kallo.local';
-const ADMIN_PASSWORD = env.ADMIN_PASSWORD || 'admin123';
+const ADMIN_PASSWORD = env.ADMIN_PASSWORD; // bắt buộc có trong .env (make secrets)
+if (!ADMIN_PASSWORD) { console.error('Thiếu ADMIN_PASSWORD trong .env, chạy make secrets'); process.exit(2); }
 
 let fails = 0;
 function row(id, status, detail) {

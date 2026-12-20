@@ -24,7 +24,8 @@ type KVStore interface {
 
 // RedisKV giao tiếp trực tiếp với Redis qua giao thức RESP2 (không cần thư viện ngoài).
 type RedisKV struct {
-	Addr string
+	Addr     string
+	Password string // requirepass của Redis; trống = không gửi AUTH
 }
 
 func (r *RedisKV) SetEX(ctx context.Context, key, value string, ttl time.Duration) error {
@@ -52,7 +53,18 @@ func (r *RedisKV) do(ctx context.Context, args ...string) (string, error) {
 		return "", err
 	}
 	defer conn.Close()
+	br := bufio.NewReader(conn)
 
+	if r.Password != "" {
+		if _, err := roundTrip(conn, br, "AUTH", r.Password); err != nil {
+			return "", fmt.Errorf("redis auth: %w", err)
+		}
+	}
+	return roundTrip(conn, br, args...)
+}
+
+// roundTrip gửi một lệnh RESP2 trên kết nối có sẵn và đọc một phản hồi.
+func roundTrip(conn net.Conn, br *bufio.Reader, args ...string) (string, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "*%d\r\n", len(args))
 	for _, a := range args {
@@ -62,7 +74,6 @@ func (r *RedisKV) do(ctx context.Context, args ...string) (string, error) {
 		return "", err
 	}
 
-	br := bufio.NewReader(conn)
 	line, err := br.ReadString('\n')
 	if err != nil {
 		return "", err

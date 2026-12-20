@@ -1,7 +1,11 @@
 package config
 
 import (
+	"errors"
+	"fmt"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -10,6 +14,7 @@ type Config struct {
 	HTTPAddr          string
 	DatabaseURL       string
 	RedisAddr         string
+	RedisPassword     string
 	MigrationsDir     string
 	JWTSecret         string
 	AdminEmail        string
@@ -32,10 +37,11 @@ func Load() Config {
 		HTTPAddr:          envOr("HTTP_ADDR", ":8080"),
 		DatabaseURL:       envOr("DATABASE_URL", ""),
 		RedisAddr:         envOr("REDIS_ADDR", "127.0.0.1:6379"),
+		RedisPassword:     os.Getenv("REDIS_PASSWORD"),
 		MigrationsDir:     envOr("MIGRATIONS_DIR", "migrations"),
-		JWTSecret:         envOr("JWT_SECRET", "dev-only-jwt-secret-change-me"),
+		JWTSecret:         os.Getenv("JWT_SECRET"),
 		AdminEmail:        envOr("ADMIN_EMAIL", "admin@kallo.local"),
-		AdminPassword:     envOr("ADMIN_PASSWORD", "admin123"),
+		AdminPassword:     os.Getenv("ADMIN_PASSWORD"),
 		AMIAddr:           envOr("AMI_ADDR", "127.0.0.1:5038"),
 		AMIUser:           envOr("AMI_USER", "kallo"),
 		AMISecret:         envOr("AMI_SECRET", ""),
@@ -48,6 +54,47 @@ func Load() Config {
 		VoiceWSURL:        envOr("VOICE_WS_URL", "ws://localhost:8088/ws"),
 		VoiceTokenTTL:     durationOr("VOICE_TOKEN_TTL", time.Hour),
 	}
+}
+
+// weakMarkers: chuỗi thường gặp trong mật khẩu mẫu/dev, gặp là coi như chưa đổi.
+var weakMarkers = []string{"doi_", "change", "dev-only", "admin123", "password", "secret", "123456"}
+
+// checkSecret báo lỗi nếu bí mật trống, quá ngắn hoặc vẫn là giá trị mẫu.
+func checkSecret(name, v string, minLen int) error {
+	if v == "" {
+		return fmt.Errorf("%s chưa được đặt", name)
+	}
+	if len(v) < minLen {
+		return fmt.Errorf("%s quá ngắn (cần ít nhất %d ký tự)", name, minLen)
+	}
+	low := strings.ToLower(v)
+	for _, m := range weakMarkers {
+		if strings.Contains(low, m) {
+			return fmt.Errorf("%s vẫn là giá trị mẫu/dev, hãy chạy make secrets", name)
+		}
+	}
+	return nil
+}
+
+// Validate dừng backend ngay khi khởi động nếu thiếu bí mật hoặc còn dùng mật khẩu dev.
+// Trả về tất cả lỗi cùng lúc để sửa .env một lần.
+func (c Config) Validate() error {
+	errs := []error{
+		checkSecret("JWT_SECRET", c.JWTSecret, 32),
+		checkSecret("ADMIN_PASSWORD", c.AdminPassword, 12),
+		checkSecret("AMI_SECRET", c.AMISecret, 16),
+		checkSecret("REDIS_PASSWORD", c.RedisPassword, 16),
+	}
+	if c.DatabaseURL != "" {
+		u, err := url.Parse(c.DatabaseURL)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("DATABASE_URL không hợp lệ: %w", err))
+		} else {
+			pw, _ := u.User.Password()
+			errs = append(errs, checkSecret("POSTGRES_PASSWORD", pw, 16))
+		}
+	}
+	return errors.Join(errs...)
 }
 
 func envOr(key, fallback string) string {

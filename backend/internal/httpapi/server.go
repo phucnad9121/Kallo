@@ -51,7 +51,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		mux:        http.NewServeMux(),
 		logger:     logger,
 		store:      repository.NewMemoryStore(),
-		tokens:     auth.NewTokenManager("dev-only-jwt-secret"),
+		tokens:     auth.NewTokenManager(randHex(32)), // main.go luôn ghi đè bằng JWT_SECRET,
 		hub:        realtime.NewHub(),
 		corsOrigin: "*",
 		loginLimit: newLoginLimiter(10, time.Minute),
