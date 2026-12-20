@@ -104,3 +104,98 @@ func TestClientLoginActionAndReconnect(t *testing.T) {
 		t.Fatalf("Ping 2 after reconnect failed: resp=%v err=%v", resp2, err)
 	}
 }
+
+func TestClientRetriesWhenAsteriskInitiallyUnavailable(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	address := ln.Addr().String()
+	ln.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	ready := make(chan struct{}, 1)
+	client := NewClient(ClientConfig{Addr: address, Username: "test", Secret: "test", InitialBackoff: 10 * time.Millisecond, MaxBackoff: 30 * time.Millisecond,
+		OnConnected: func(context.Context, *Client) {
+			select {
+			case ready <- struct{}{}:
+			default:
+			}
+		}})
+	if err = client.Start(ctx); err == nil {
+		t.Fatal("expected initial connection failure")
+	}
+	defer client.Close()
+	ln, err = net.Listen("tcp", address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	go func() {
+		conn, e := ln.Accept()
+		if e != nil {
+			return
+		}
+		defer conn.Close()
+		fmt.Fprint(conn, "Asterisk Call Manager/9.0.0\r\n")
+		reader := bufio.NewReader(conn)
+		for {
+			msg, e := ReadMessage(reader)
+			if e != nil {
+				return
+			}
+			fmt.Fprintf(conn, "Response: Success\r\nActionID: %s\r\n\r\n", msg["ActionID"])
+		}
+	}()
+	select {
+	case <-ready:
+	case <-ctx.Done():
+		t.Fatal("initial failure did not recover")
+	}
+	if _, err = client.SendAction(ctx, map[string]string{"Action": "Ping"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestClientDoesNotSilentlyDropBurstEvents(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	go func() {
+		conn, e := ln.Accept()
+		if e != nil {
+			return
+		}
+		defer conn.Close()
+		fmt.Fprint(conn, "Asterisk Call Manager/9.0.0\r\n")
+		msg, e := ReadMessage(bufio.NewReader(conn))
+		if e != nil {
+			return
+		}
+		fmt.Fprintf(conn, "Response: Success\r\nActionID: %s\r\n\r\n", msg["ActionID"])
+		for i := 0; i < 400; i++ {
+			fmt.Fprintf(conn, "Event: CoreShowChannel\r\nLinkedid: %d\r\n\r\n", i)
+		}
+		<-ctx.Done()
+	}()
+	client := NewClient(ClientConfig{Addr: ln.Addr().String(), Username: "test", Secret: "test"})
+	if err = client.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	time.Sleep(10 * time.Millisecond) // Buộc vượt buffer 256 trước khi đọc.
+	for i := 0; i < 400; i++ {
+		select {
+		case msg := <-client.Events():
+			if msg["Linkedid"] != fmt.Sprint(i) {
+				t.Fatal("event lost or reordered")
+			}
+		case <-ctx.Done():
+			t.Fatal("burst truncated")
+		}
+	}
+}

@@ -120,6 +120,67 @@ function harness(config = credentials) {
   };
 }
 
+function fakeActive(h, state = 'Established') {
+  const listeners = [];
+  const session = { id: 'outage-call', state, disposed: 0,
+    stateChange: { addListener(fn) { listeners.push(fn); } },
+    async dispose() { this.disposed++; }, sessionDescriptionHandler: { close() {} } };
+  h.sdk.session = session;
+  h.sdk.callInfo = { id: session.id, remoteNumber: '102', direction: 'outbound', state: state === 'Established' ? 'active' : 'ringing', muted: false, held: false };
+  h.sdk.bindSession(session);
+  h.sdk.on('callEnded', (info) => h.events.push({ name: 'callEnded', ...info }));
+  return session;
+}
+
+test('mất SIP ngắn giữ phiên; chỉ phục hồi Online sau REGISTER 200', async () => {
+  const h = harness(); await h.sdk.register();
+  const session = fakeActive(h);
+  h.lose(); assert.notEqual(h.sdk.getConnectionState(), 'registered');
+  assert.ok([...h.timers.values()].some((timer) => timer.ms === 30000));
+  h.behavior.register = 'manual';
+  const recovery = h.timer(1000); await flush();
+  assert.notEqual(h.sdk.getConnectionState(), 'registered');
+  h.requests.at(-1).accept(); await recovery;
+  assert.equal(h.sdk.getState().id, session.id);
+  assert.equal(h.events.filter((e) => e.name === 'callEnded').length, 0);
+  assert.equal(h.sdk.callRecoveryTimer, null);
+  await h.sdk.unregister();
+});
+
+test('mất kết nối dài kết thúc một lần, không kéo dài deadline khi lặp offline', async () => {
+  const h = harness(); await h.sdk.register(); const session = fakeActive(h);
+  h.network('offline'); const timer = h.sdk.callRecoveryTimer;
+  h.network('offline'); assert.equal(h.sdk.callRecoveryTimer, timer);
+  await h.timer(30000);
+  assert.equal(h.sdk.getState(), null); assert.equal(session.disposed, 1);
+  assert.equal(h.events.filter((e) => e.name === 'callEnded').length, 1);
+  assert.ok(h.events.some((e) => e.code === 'CALL_CONNECTION_LOST'));
+  assert.notEqual(h.sdk.getConnectionState(), 'registered');
+  h.network('online'); await h.timer(100);
+  assert.equal(h.sdk.getConnectionState(), 'registered');
+  assert.equal(h.sdk.getState(), null);
+  await h.sdk.unregister();
+});
+
+test('mất mạng khi đổ chuông có giới hạn 10 giây; cúp chủ động hủy recovery', async () => {
+  const h = harness(); await h.sdk.register(); fakeActive(h, 'Establishing');
+  h.lose(); await h.timer(10000); assert.equal(h.sdk.getState(), null);
+  await h.sdk.unregister();
+  assert.equal(h.timers.size, 0);
+});
+
+test('SIP phục hồi không xóa lỗi media; không kết thúc phiên mới bằng timer cũ', async () => {
+  const h = harness(); await h.sdk.register(); const session = fakeActive(h);
+  h.sdk.emitter.emit('mediaState', { callId: session.id, connection: 'disconnected' });
+  h.lose(); await h.timer(1000);
+  assert.equal(h.sdk.getConnectionState(), 'registered');
+  assert.notEqual(h.sdk.callRecoveryTimer, null);
+  h.sdk.emitter.emit('mediaState', { callId: session.id, connection: 'connected' });
+  assert.equal(h.sdk.callRecoveryTimer, null);
+  assert.equal(h.sdk.getState().id, session.id);
+  await h.sdk.unregister(); assert.equal(h.timers.size, 0);
+});
+
 test('đăng ký đồng thời dùng cùng một phiên và chỉ online sau SIP 200', async () => {
   const h = harness();
   h.behavior.register = 'manual';

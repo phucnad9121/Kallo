@@ -86,3 +86,10 @@ không gọi điện hoặc mở micro. Cần Node có WebSocket, Asterisk local
 
 Tham chiếu: [WebRTC getStats](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/getStats),
 [xử lý play() bị chặn](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/play).
+
+## 6. Phục hồi sau sự cố
+
+- Phiên chờ tối đa 10 giây lúc thiết lập/đổ chuông, 30 giây lúc đang nói khi mất SIP/network/media; lỗi lặp không gia hạn.
+- Hết hạn phát `callEnded` và `error.code = 'CALL_CONNECTION_LOST'`; giải phóng micro và cho phép gọi mới sau khi Registered.
+- SIP và media phải phục hồi độc lập; không dựa trên khoảng lặng. Cuộc gọi mới lấy token hiện hành trước INVITE.
+- Không bảo đảm giữ nguyên audio khi chuyển Wi-Fi/4G; xem [nghiệm thu sự cố](../../docs/OUTAGE_RECOVERY.md).
