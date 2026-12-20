@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { VoiceSDK } from '../../../sdk/src/voice-sdk';
-import type { CallInfo, VoiceToken } from '../../../sdk/src/types';
+import type { CallInfo, VoiceToken, VoiceConnectionState } from '../../../sdk/src/types';
 import { apiFetch } from '../api/client';
 
 export const useSoftphoneStore = defineStore('softphone', () => {
@@ -10,7 +10,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   // Địa chỉ WebSocket SIP do backend trả kèm voice-token (biến VOICE_WS_URL).
   const server = ref('');
   const extension = ref(localStorage.getItem('kallo_sip_ext') || '');
-  const regStatus = ref<'idle' | 'connecting' | 'registered' | 'error'>('idle');
+  const regStatus = ref<VoiceConnectionState>('idle');
   const agentStatus = ref<'available' | 'break'>('available');
   const incomingCall = ref<CallInfo | null>(null);
   const activeCall = ref<CallInfo | null>(null);
@@ -18,6 +18,8 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   const elapsedSec = ref(0);
 
   let timerId: ReturnType<typeof setInterval> | null = null;
+  let connectPromise: Promise<void> | null = null;
+  let connectVersion = 0;
 
   function startTimer() {
     stopTimer();
@@ -42,6 +44,15 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   });
 
   const isOnline = computed(() => regStatus.value === 'registered');
+  const connectionLabel = computed(() => ({
+    idle: 'Offline', connecting: 'Đang kết nối', registered: 'Online',
+    disconnected: 'Mất kết nối', reconnecting: 'Đang kết nối lại', error: 'Lỗi kết nối',
+  })[regStatus.value]);
+
+  sdk.on('connectionState', ({ state }) => {
+    regStatus.value = state;
+    if (state === 'registered' || state === 'idle') errorMsg.value = '';
+  });
 
   sdk.on('registered', (p) => {
     regStatus.value = 'registered';
@@ -50,9 +61,11 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     localStorage.setItem('kallo_sip_ext', p.extension);
   });
 
-  sdk.on('unregistered', () => {
-    regStatus.value = 'idle';
+  sdk.on('connectionLost', ({ attempt }) => {
+    errorMsg.value = `Mất kết nối tổng đài. Đang thử lại lần ${attempt}…`;
   });
+
+  sdk.on('reconnected', () => { errorMsg.value = ''; });
 
   sdk.on('incomingCall', (info) => {
     incomingCall.value = info;
@@ -71,44 +84,63 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   });
 
   sdk.on('error', (err) => {
-    regStatus.value = 'error';
+    regStatus.value = sdk.getConnectionState();
     errorMsg.value = err.message;
   });
 
   // Mật khẩu SIP không bao giờ đi qua trình duyệt: backend cấp voice-token ngắn hạn,
   // SDK tự xin lại khi sắp hết hạn. Agent luôn nhận máy nhánh được gán cho mình.
-  async function fetchVoiceToken(): Promise<VoiceToken> {
+  async function fetchVoiceToken(ext: string, version: number): Promise<VoiceToken> {
     const tok = await apiFetch<VoiceToken>('/voice-token', {
       method: 'POST',
-      body: JSON.stringify(extension.value ? { extension: extension.value } : {}),
+      body: JSON.stringify(ext ? { extension: ext } : {}),
     });
+    if (version !== connectVersion) throw new Error('Thao tác kết nối đã được hủy');
     server.value = tok.server;
     return tok;
   }
 
-  async function connect(ext: string) {
+  function connect(ext: string): Promise<void> {
+    if (connectPromise) return connectPromise;
+    const clean = ext.trim();
+    if (isOnline.value && extension.value === clean) return Promise.resolve();
+    if (activeCall.value || incomingCall.value) return Promise.reject(new Error('Hãy kết thúc cuộc gọi trước khi đổi máy nhánh'));
+    const version = ++connectVersion;
     errorMsg.value = '';
-    regStatus.value = 'connecting';
-    extension.value = ext.trim();
-    localStorage.setItem('kallo_sip_ext', extension.value);
-
-    try {
-      sdk.init({ tokenProvider: fetchVoiceToken });
+    const task = (async () => {
+      // Dọn UA/Registerer và timer cũ trước khi đổi máy nhánh.
+      const stopped = sdk.unregister();
+      regStatus.value = 'connecting';
+      await stopped;
+      if (version !== connectVersion) return;
+      extension.value = clean;
+      localStorage.setItem('kallo_sip_ext', clean);
+      sdk.init({ tokenProvider: () => fetchVoiceToken(clean, version) });
       await sdk.register();
-    } catch (e) {
-      regStatus.value = 'error';
-      errorMsg.value = e instanceof Error ? e.message : String(e);
+    })();
+    const pending = task.catch((e) => {
+      if (version === connectVersion) {
+        regStatus.value = sdk.getConnectionState();
+        errorMsg.value = e instanceof Error ? e.message : String(e);
+      }
       throw e;
-    }
+    }).finally(() => {
+      if (connectPromise === pending) connectPromise = null;
+    });
+    connectPromise = pending;
+    return pending;
   }
 
   async function disconnect() {
+    connectVersion++;
+    connectPromise = null;
     errorMsg.value = '';
-    await sdk.unregister().catch(() => undefined);
+    const stopped = sdk.unregister();
     regStatus.value = 'idle';
     activeCall.value = null;
     incomingCall.value = null;
     stopTimer();
+    await stopped;
   }
 
   async function call(target: string) {
@@ -194,6 +226,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     elapsedSec,
     formattedTimer,
     isOnline,
+    connectionLabel,
     connect,
     disconnect,
     call,

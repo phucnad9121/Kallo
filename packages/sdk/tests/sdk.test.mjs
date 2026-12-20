@@ -185,7 +185,7 @@ test('vẫn phát echo khi trình duyệt thiếu hoặc không cho ghi bộ đ�
   assert.equal('jitterBufferTarget' in unsupported, false);
 });
 
-test('voice-token: token sắp hết hạn vẫn hẹn tối thiểu 30 giây, lỗi provider phát sự kiện TOKEN_ERROR', async () => {
+test('voice-token: token đã hết hạn chờ 30 giây để tránh lặp gấp, lỗi provider phát TOKEN_ERROR', async () => {
   const { VoiceSDK, timers } = await loadSDK();
   const sdk = new VoiceSDK({
     tokenProvider: async () => ({ server: 'ws://pbx/ws', extension: '101', password: 'x', expires_at: new Date().toISOString() }),

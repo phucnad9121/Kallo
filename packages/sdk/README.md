@@ -44,5 +44,23 @@ await sdk.call('102');
 ```
 
 ## 3. Danh sách phương thức & sự kiện (khớp `contracts/sdk.d.ts`)
-- **Phương thức:** `init()`, `register()`, `unregister()`, `call(number)`, `answer()`, `hangup()`, `hold()`, `unhold()`, `mute()`, `unmute()`, `sendDTMF(tone)`, `blindTransfer(number)`, `getState()`, `on(event, fn)`, `off(event, fn)`, `destroy()`.
-- **Sự kiện:** `registered`, `unregistered`, `incomingCall`, `callStarted`, `callEnded`, `connectionLost`, `reconnected`, `error` (mã `TOKEN_ERROR` khi không lấy được voice-token).
+- **Phương thức:** `init()`, `register()`, `unregister()`, `call(number)`, `answer()`, `hangup()`, `hold()`, `unhold()`, `mute()`, `unmute()`, `sendDTMF(tone)`, `blindTransfer(number)`, `getState()`, `getConnectionState()`, `on(event, fn)`, `off(event, fn)`, `destroy()`.
+- **Sự kiện:** `connectionState`, `registered`, `unregistered`, `incomingCall`, `callStarted`, `callEnded`, `connectionLost`, `reconnected`, `error` (mã `TOKEN_ERROR` khi không lấy được voice-token).
+
+## 4. Vòng đời kết nối
+
+- `getConnectionState()` trả `idle`, `connecting`, `registered`, `disconnected`, `reconnecting` hoặc `error`.
+- `connectionState` trả `{ state, extension }`; chỉ `registered` mới cho phép gọi đi.
+- Nhiều lệnh `register()` đồng thời dùng chung một tác vụ; gọi lại khi đã đăng ký không tạo UA mới.
+- Mất socket hoặc đăng ký hết hạn chuyển khỏi Online; SDK tự thử lại với backoff tối đa 30 giây nếu bật `autoReconnect`.
+- `reconnected` chỉ phát sau khi tổng đài chấp nhận REGISTER, không phát ngay khi mở socket.
+- SDK xin lại voice-token khi phục hồi; nếu SIP từ chối token thì xin lại một lần. Sai xác thực lần cuối dừng tự thử.
+- REGISTER không có phản hồi trong 30 giây báo lỗi; có thể hủy cả khi đang chờ token hoặc socket.
+- `unregister()` hủy lịch nối lại, token timer và listener mạng; phản hồi phiên cũ bị bỏ qua.
+- Đổi máy nhánh: `await sdk.unregister()`, `sdk.init(configMoi)`, `await sdk.register()`.
+- `destroy()` dọn SDK vĩnh viễn; tạo instance mới nếu cần dùng lại.
+- Phục hồi đăng ký không bảo đảm giữ được âm thanh của cuộc gọi đang diễn ra khi đổi mạng.
+
+Kiểm tra đăng ký thật (từ gốc repo): `node scripts/verify-sdk-connection.mjs`.
+Script dùng máy nhánh dev 102 từ file bị git ignore: 20 vòng đăng ký/ngắt và phục hồi socket;
+không gọi điện hoặc mở micro. Cần Node có WebSocket, Asterisk local và bundle SDK vừa build.

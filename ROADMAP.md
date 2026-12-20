@@ -1,5 +1,13 @@
 # Lộ trình phát triển Kallo
 
+## Ổn định nghe gọi local — Phase 1 (kế hoạch hiện tại)
+- [x] Lifecycle SDK: đăng ký dùng chung tác vụ, chặn gọi khi chưa Registered; ngắt hủy timer/listener và bỏ phản hồi muộn.
+- [x] Phục hồi socket/REGISTER: giữ callback SIP.js, backoff, xin lại token, chỉ báo khôi phục sau SIP 200; sai xác thực dừng thử.
+- [x] Dashboard/widget đồng bộ trạng thái, có Hủy kết nối; đổi máy nhánh dọn phiên cũ; đăng xuất hủy ý định nối lại.
+- [x] Hồi quy tự động và script REGISTER Asterisk thật: `node scripts/verify-sdk-connection.mjs`.
+- [ ] Nghiệm thu hai trình duyệt/thiết bị, nhiều tab cùng máy nhánh và mất mạng thật theo `docs/DEMO_RUNBOOK.md`.
+
+
 Danh sách các hạng mục cần hoàn thành theo từng khối chức năng và làn phát triển song song.
 
 ---

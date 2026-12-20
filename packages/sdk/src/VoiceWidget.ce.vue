@@ -68,7 +68,7 @@
       </div>
     </div>
 
-    <div v-if="regStatus !== 'registered'" class="kallo-section">
+    <div v-if="regStatus !== 'registered' && !activeCall && !incomingCall" class="kallo-section">
       <div class="kallo-row">
         <label class="kallo-field">
           <span class="kallo-label">Máy nhánh</span>
@@ -76,6 +76,7 @@
             <i class="fa-solid fa-phone kallo-input-ico"></i>
             <input
               v-model="formExt"
+              :disabled="connecting"
               class="kallo-input has-ico"
               placeholder="101"
               autocomplete="off"
@@ -89,6 +90,7 @@
             <i class="fa-solid fa-lock kallo-input-ico"></i>
             <input
               v-model="formPass"
+              :disabled="connecting"
               type="password"
               class="kallo-input has-ico"
               placeholder="••••••"
@@ -104,6 +106,7 @@
         <i :class="connecting ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-plug'"></i>
         <span>{{ connecting ? 'Đang kết nối...' : 'Kết nối máy nhánh' }}</span>
       </button>
+      <button v-if="connecting" type="button" class="kallo-btn secondary" @click="doUnregister">Hủy kết nối</button>
     </div>
 
     <!-- Bàn phím & Điều khiển cuộc gọi -->
@@ -267,7 +270,9 @@ const formServer = ref(props.server || 'ws://localhost:8088/ws');
 const formExt = ref(props.extension || '');
 const formPass = ref(props.password || '');
 const dialNumber = ref('');
-const regStatus = ref<'idle' | 'registered' | 'error'>('idle');
+const regStatus = ref<ReturnType<VoiceSDK['getConnectionState']>>('idle');
+let registerTask: Promise<void> | null = null;
+let registerVersion = 0;
 const incomingCall = ref<CallInfo | null>(null);
 const activeCall = ref<CallInfo | null>(null);
 const showTransfer = ref(false);
@@ -302,6 +307,9 @@ const formattedTimer = computed(() => {
 const statusLabel = computed(() => {
   if (regStatus.value === 'registered') return `Online (${formExt.value})`;
   if (regStatus.value === 'error') return 'Lỗi';
+  if (regStatus.value === 'connecting') return 'Đang kết nối';
+  if (regStatus.value === 'reconnecting') return 'Đang kết nối lại';
+  if (regStatus.value === 'disconnected') return 'Mất kết nối';
   return 'Offline';
 });
 
@@ -313,15 +321,23 @@ const callStateLabel = computed(() => {
   return 'Đang kết nối...';
 });
 
+sdk.on('connectionState', ({ state }) => {
+  regStatus.value = state;
+  connecting.value = state === 'connecting' || state === 'reconnecting';
+  if (state === 'registered' || state === 'idle') errorMsg.value = '';
+});
+sdk.on('connectionLost', ({ attempt }) => {
+  errorMsg.value = `Mất kết nối tổng đài. Đang thử lại lần ${attempt}…`;
+});
+sdk.on('reconnected', () => { errorMsg.value = ''; });
 sdk.on('registered', (p) => {
+  formExt.value = p.extension;
   regStatus.value = 'registered';
   connecting.value = false;
   errorMsg.value = '';
   emit('registered', p);
 });
 sdk.on('unregistered', (p) => {
-  regStatus.value = 'idle';
-  connecting.value = false;
   emit('unregistered', p);
 });
 sdk.on('incomingCall', (info) => {
@@ -344,26 +360,35 @@ sdk.on('callEnded', (info) => {
   emit('callEnded', info);
 });
 sdk.on('error', (err) => {
-  regStatus.value = 'error';
-  connecting.value = false;
+  regStatus.value = sdk.getConnectionState();
   errorMsg.value = err.message;
   emit('error', err);
 });
 
-async function doRegister() {
+function doRegister(): Promise<void> {
+  if (registerTask) return registerTask;
   errorMsg.value = '';
   connecting.value = true;
-  try {
+  const version = ++registerVersion;
+  const task = (async () => {
+    const stopped = sdk.unregister();
+    connecting.value = true;
+    await stopped;
+    if (version !== registerVersion) return;
     if (props.tokenUrl) {
       sdk.init({ tokenProvider: fetchVoiceToken });
     } else {
       sdk.init({ server: formServer.value, extension: formExt.value, password: formPass.value });
     }
     await sdk.register();
-  } catch (e) {
-    connecting.value = false;
-    errorMsg.value = e instanceof Error ? e.message : String(e);
-  }
+  })();
+  const pending = task.catch((e) => {
+    if (version === registerVersion) errorMsg.value = e instanceof Error ? e.message : String(e);
+  }).finally(() => {
+    if (registerTask === pending) registerTask = null;
+  });
+  registerTask = pending;
+  return pending;
 }
 
 async function fetchVoiceToken(): Promise<VoiceToken> {
@@ -381,6 +406,8 @@ async function fetchVoiceToken(): Promise<VoiceToken> {
 }
 
 async function doUnregister() {
+  registerVersion++;
+  registerTask = null;
   await sdk.unregister();
 }
 
@@ -388,8 +415,9 @@ async function doCall() {
   if (!dialNumber.value.trim()) return;
   errorMsg.value = '';
   try {
-    await sdk.call(dialNumber.value.trim());
+    const pending = sdk.call(dialNumber.value.trim());
     activeCall.value = sdk.getState();
+    await pending;
   } catch (e) {
     errorMsg.value = e instanceof Error ? e.message : String(e);
   }

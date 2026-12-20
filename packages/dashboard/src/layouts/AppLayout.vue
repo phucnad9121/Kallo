@@ -49,7 +49,7 @@
             class="w-2 h-2 rounded-full shrink-0"
             :class="sp.isOnline ? 'bg-[#16A34A] animate-pulse' : 'bg-slate-300'"
           ></span>
-          <span>{{ sp.isOnline ? `Ext ${sp.extension}` : 'Softphone' }}</span>
+          <span>{{ sp.isOnline ? `Ext ${sp.extension}` : sp.connectionLabel }}</span>
           <span
             v-if="sp.activeCall && sp.activeCall.state === 'active'"
             class="font-mono text-xs font-bold text-[#16A34A]"
@@ -498,10 +498,12 @@ async function answerAndOpenWorkspace() {
   await router.push('/app/workspace');
 }
 
-function onLogout() {
-  void sp.disconnect();
+async function onLogout() {
+  // disconnect() hủy ý định kết nối đồng bộ; không giữ UI đăng nhập trong lúc chờ SIP đóng.
+  const stopped = sp.disconnect();
   auth.logout();
-  void router.push('/');
+  await router.push('/');
+  await stopped.catch(() => undefined);
 }
 
 onMounted(() => {
