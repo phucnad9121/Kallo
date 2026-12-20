@@ -41,6 +41,8 @@ type Store interface {
 	UpsertCallLog(c domain.CallLog) (bool, error)
 	ListCallLogs(f domain.CallFilter) ([]domain.CallLog, int)
 	GetCallLog(id string) (domain.CallLog, error)
+	// GetCallLogByLinkedID tìm CDR theo Linkedid của Asterisk (CRM gọi ngay sau khi cúp máy).
+	GetCallLogByLinkedID(tenantID, linkedID string) (domain.CallLog, error)
 }
 
 type MemoryStore struct {
@@ -304,6 +306,12 @@ func (m *MemoryStore) ListCallLogs(f domain.CallFilter) ([]domain.CallLog, int) 
 		if f.AgentID != "" && c.AgentID != f.AgentID {
 			continue
 		}
+		if !f.Since.IsZero() && c.EndedAt.Before(f.Since) {
+			continue
+		}
+		if !f.Until.IsZero() && !c.EndedAt.Before(f.Until) {
+			continue
+		}
 		matched = append(matched, c)
 	}
 	sort.Slice(matched, func(i, j int) bool { return matched[i].EndedAt.After(matched[j].EndedAt) })
@@ -325,6 +333,16 @@ func (m *MemoryStore) ListCallLogs(f domain.CallFilter) ([]domain.CallLog, int) 
 		end = total
 	}
 	return matched[start:end], total
+}
+
+func (m *MemoryStore) GetCallLogByLinkedID(tenantID, linkedID string) (domain.CallLog, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	c, ok := m.callsByID[m.callsByLnk[linkedID]]
+	if !ok || c.TenantID != tenantID {
+		return domain.CallLog{}, ErrNotFound
+	}
+	return c, nil
 }
 
 func (m *MemoryStore) GetCallLog(id string) (domain.CallLog, error) {

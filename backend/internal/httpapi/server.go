@@ -38,6 +38,7 @@ type Server struct {
 	cbStore     *callbackStore
 	blStore     *blacklistStore
 	telecom     *telecomStore
+	integ       integrationConfig
 	blSyncer    BlacklistSyncer
 	spyCtrl     SpyController
 	voiceTokens *voiceTokenStore
@@ -59,6 +60,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		cbStore:    newCallbackStore(),
 		blStore:    newBlacklistStore(),
 		telecom:    newTelecomStore(),
+		integ:      defaultIntegration(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -80,6 +82,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerVoiceTokenRoutes()
 	s.registerAgentRoutes()
 	s.registerTelecomRoutes()
+	s.registerIntegrationRoutes()
 	return s
 }
 
@@ -151,7 +154,14 @@ func (s *Server) requireAuth(allowedRoles []string, next http.HandlerFunc) http.
 			writeError(w, http.StatusUnauthorized, "missing bearer token")
 			return
 		}
-		claims, err := s.tokens.Verify(strings.TrimPrefix(hdr, "Bearer "))
+		raw := strings.TrimPrefix(hdr, "Bearer ")
+		var claims auth.Claims
+		var err error
+		if strings.HasPrefix(raw, apiKeyPrefix) {
+			claims, err = s.authenticateAPIKey(raw) // khóa máy-với-máy của CRM
+		} else {
+			claims, err = s.tokens.Verify(raw)
+		}
 		if err != nil {
 			writeError(w, http.StatusUnauthorized, err.Error())
 			return
@@ -178,4 +188,9 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+// decodeJSON đọc thân JSON tối đa 1 MiB.
+func decodeJSON(r *http.Request, v any) error {
+	return json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20)).Decode(v)
 }

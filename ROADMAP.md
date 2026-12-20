@@ -132,6 +132,15 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 
 ---
 
+## INT — Tích hợp CRM (Omnicom)
+- [x] **INT-1:** API key máy-với-máy theo tenant (`kallo_sk_…`, chỉ lưu SHA-256) và `GET /integration/verify` → khóa đúng 200, sai/thu hồi 401, không vào được API Dashboard.
+- [x] **INT-2:** Webhook gửi đi `call.ended` (CDR + `recording_url`) và `call.ai_done`, ký HMAC `X-Kallo-Signature`, thử lại theo backoff, xoay vòng secret (secret cũ còn 24 giờ) → CRM mô phỏng nhận đúng chữ ký.
+- [x] **INT-3:** Đối soát `GET /calls?since=&until=` và `GET /calls/lookup?linked_id=` → khớp CDR vừa cúp máy.
+- [x] **INT-4:** `recording_url` ký tạm thời (`/recordings/{id}?exp=&sig=`), không cần JWT → sửa chữ ký 403, hết hạn 410.
+- [ ] **INT-5:** API máy nhánh cho CRM: tạo extension gắn user CRM, thời gian đổ chuông, voice-token cho máy nhánh cụ thể.
+- [ ] **INT-6:** CRUD ring group và lời chào (upload/TTS) khớp `TelephonyRouting` của CRM.
+- [ ] **INT-7:** Hàng đợi webhook bền vững (Redis/asynq) để không mất lần thử lại khi khởi động lại backend.
+
 ## Thứ tự gợi ý (nhiều làn chạy song song)
 - **Làn viễn thông:** `INF-1..3` → `TEL-1..9`. Đây là nền, vì `TEL-9` tạo dữ liệu mẫu cho khối adapter.
 - **Làn hợp đồng:** `CON-1..4`, làm song song ngay từ đầu vì không phụ thuộc Asterisk.

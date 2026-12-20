@@ -308,6 +308,16 @@ func (p *PostgresStore) ListCallLogs(f domain.CallFilter) ([]domain.CallLog, int
 		args = append(args, f.AgentID)
 		idx++
 	}
+	if !f.Since.IsZero() {
+		where = append(where, fmt.Sprintf("ended_at >= $%d", idx))
+		args = append(args, f.Since)
+		idx++
+	}
+	if !f.Until.IsZero() {
+		where = append(where, fmt.Sprintf("ended_at < $%d", idx))
+		args = append(args, f.Until)
+		idx++
+	}
 	cond := strings.Join(where, " AND ")
 
 	var total int
@@ -345,6 +355,18 @@ func (p *PostgresStore) ListCallLogs(f domain.CallFilter) ([]domain.CallLog, int
 		}
 	}
 	return items, total
+}
+
+func (p *PostgresStore) GetCallLogByLinkedID(tenantID, linkedID string) (domain.CallLog, error) {
+	var id string
+	err := p.db.QueryRow(`SELECT id FROM call_logs WHERE tenant_id = $1 AND linked_id = $2`, tenantID, linkedID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.CallLog{}, ErrNotFound
+	}
+	if err != nil {
+		return domain.CallLog{}, err
+	}
+	return p.GetCallLog(id)
 }
 
 func (p *PostgresStore) GetCallLog(id string) (domain.CallLog, error) {
