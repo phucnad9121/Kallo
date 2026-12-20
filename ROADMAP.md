@@ -1,5 +1,18 @@
 # Lộ trình phát triển Kallo
 
+## Thao tác tổng đài — Phase 6
+
+- [x] Hold/unhold chờ SIP 200, xử lý từ chối/timeout và không gửi chồng; giữ trạng thái mute.
+- [x] DTMF ưu tiên RTP, fallback SIP INFO, kiểm tra phím và báo lỗi gửi.
+- [x] Chuyển máy theo REFER/NOTIFY: phân biệt nhận yêu cầu và kết quả cuối; busy/không nghe/timeout có thông báo.
+- [x] PJSIP auto_info/allow_transfer; dialplan giữ nguyên nhân bận/không nghe/chưa đăng ký.
+- [x] 71 test SDK; SIP thật 480/486; E2E đối chiếu đúng Linkedid và ghi âm.
+- [ ] Nghe thử hold/unhold và DTMF IVR trên thiết bị thật; chuyển chuỗi 101–102–103 và các trường hợp thất bại.
+- [ ] Agent queue sẵn sàng/nghỉ/mất kết nối trên thiết bị thật.
+- [ ] SIP Trunk: chờ xác nhận nhà mạng, caller ID/kế hoạch số; chưa nghiệm thu 10 cuộc vào + 10 cuộc ra số thật.
+
+Chi tiết: [PBX_CALL_CONTROLS](docs/PBX_CALL_CONTROLS.md).
+
 ## Phục hồi sau sự cố — Phase 5
 
 - [x] SDK giới hạn chờ phục hồi: 10 giây lúc thiết lập/đổ chuông, 30 giây lúc đang nói; dọn phiên/micro và báo lỗi nếu không phục hồi.

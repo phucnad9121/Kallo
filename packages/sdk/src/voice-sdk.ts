@@ -68,6 +68,24 @@ export class VoiceSDK {
   protected cancelConnect: (() => void) | null = null;
   protected callRecoveryTimer: ReturnType<typeof setTimeout> | null = null;
   protected callRecoveryReasons = new Set<string>();
+  protected controlCancellations = new Set<() => void>();
+  protected holdPending = false;
+  protected transferPending = false;
+
+  protected control(timeout: number, send: (finish: (error?: Error) => void) => void): Promise<void> {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const cancel = () => finish(Object.assign(new Error('Cuộc gọi đã kết thúc, thao tác chưa được xác nhận.'), { code: 'CONTROL_CANCELLED' }));
+      const timer = setTimeout(() => finish(Object.assign(new Error('Hết thời gian chờ xác nhận từ tổng đài.'), { code: 'CONTROL_TIMEOUT' })), timeout);
+      const finish = (error?: Error) => {
+        if (settled) return;
+        settled = true; clearTimeout(timer); this.controlCancellations.delete(cancel);
+        error ? reject(error) : resolve();
+      };
+      this.controlCancellations.add(cancel);
+      try { send(finish); } catch (error) { finish(error instanceof Error ? error : new Error(String(error))); }
+    });
+  }
 
   constructor(config?: VoiceSDKConfig) {
     if (config) this.init(config);
@@ -467,15 +485,26 @@ export class VoiceSDK {
     if (!this.session || this.session.state !== SessionState.Established || !this.callInfo) {
       throw new Error('Không có cuộc gọi đang kết nối');
     }
-    await this.session.invite({
-      sessionDescriptionHandlerOptions: {
-        ...this.getSDHOptions(),
-        hold,
-      } as SessionDescriptionHandlerOptions,
-    });
-    this.setLocalTracksEnabled(!hold && !this.callInfo.muted);
-    this.callInfo.held = hold;
-    this.callInfo.state = hold ? 'held' : 'active';
+    if (this.holdPending || this.transferPending) throw new Error('Đang chờ tổng đài xác nhận thao tác trước.');
+    const session = this.session;
+    this.holdPending = true;
+    try {
+      // Vẫn cho gửi unhold dù trạng thái xác nhận cuối là active: thao tác trước có thể timeout.
+      await this.control(15000, (finish) => { void session.invite({
+        requestDelegate: {
+          onAccept: () => finish(),
+          onReject: (response) => finish(new Error(`Tổng đài từ chối ${hold ? 'giữ máy' : 'tiếp tục cuộc gọi'} (SIP ${response.message.statusCode}).`)),
+        },
+        sessionDescriptionHandlerOptions: {
+          ...this.getSDHOptions(),
+          hold,
+        } as SessionDescriptionHandlerOptions,
+      }).catch(finish); });
+      if (this.session !== session || !this.callInfo) throw new Error('Cuộc gọi đã kết thúc.');
+      this.setLocalTracksEnabled(!hold && !this.callInfo.muted);
+      this.callInfo.held = hold;
+      this.callInfo.state = hold ? 'held' : 'active';
+    } finally { this.holdPending = false; }
   }
 
   mute(): void {
@@ -489,13 +518,15 @@ export class VoiceSDK {
   }
 
   sendDTMF(tone: string): void {
+    if (!/^[0-9A-D*#]$/i.test(tone)) throw new Error('DTMF chỉ nhận một phím 0–9, *, # hoặc A–D.');
+    tone = tone.toUpperCase();
     if (!this.session || this.session.state !== SessionState.Established) return;
     const sdh = this.session.sessionDescriptionHandler as SessionDescriptionHandler | undefined;
     if (sdh && typeof sdh.sendDtmf === 'function') {
-      sdh.sendDtmf(tone);
-      return;
+      try { if (sdh.sendDtmf(tone)) return; } catch { /* Thử SIP INFO khi RTP DTMF không dùng được. */ }
     }
     void this.session.info({
+      requestDelegate: { onReject: (response) => this.emitter.emit('error', { code: 'DTMF_FAILED', message: `Tổng đài từ chối phím DTMF (SIP ${response.message.statusCode}).` }) },
       requestOptions: {
         body: {
           contentDisposition: 'render',
@@ -503,7 +534,7 @@ export class VoiceSDK {
           content: `Signal=${tone}\r\nDuration=160`,
         },
       },
-    });
+    }).catch(() => this.emitter.emit('error', { code: 'DTMF_FAILED', message: 'Không gửi được phím DTMF. Kiểm tra kết nối cuộc gọi.' }));
   }
 
   protected setLocalTracksEnabled(enabled: boolean): void {
@@ -521,10 +552,44 @@ export class VoiceSDK {
     if (!this.session || this.session.state !== SessionState.Established || !this.sip) {
       throw new Error('Không có cuộc gọi đang kết nối để chuyển máy');
     }
+    if (this.transferPending || this.holdPending) throw new Error('Đang chờ tổng đài xác nhận thao tác trước.');
+    if (!/^\+?\d{2,15}$/.test(targetNumber)) throw new Error('Số đích chuyển máy không hợp lệ.');
+    if (targetNumber === this.sip.extension) throw new Error('Không thể chuyển về chính máy nhánh đang sử dụng.');
+    const session = this.session, callId = session.id;
     const domain = this.sip.domain || new URL(this.sip.server).hostname;
     const target = UserAgent.makeURI(`sip:${targetNumber}@${domain}`);
     if (!target) throw new Error(`Số đích chuyển máy không hợp lệ: ${targetNumber}`);
-    await this.session.refer(target);
+    this.transferPending = true;
+    let terminal = false;
+    const report = (state: 'requesting' | 'accepted' | 'ringing' | 'succeeded' | 'failed' | 'unknown', message: string, statusCode?: number) => {
+      this.emitter.emit('transferState', { callId, target: targetNumber, state, message, ...(statusCode ? { statusCode } : {}) });
+    };
+    report('requesting', `Đang yêu cầu chuyển tới ${targetNumber}…`);
+    try {
+      await this.control(45000, (finish) => { void session.refer(target, {
+        requestDelegate: {
+          onAccept: () => { if (!terminal && this.session === session) report('accepted', 'Tổng đài đã nhận yêu cầu; đang chờ máy đích.'); },
+          onReject: (response) => { if (!terminal) { terminal = true; report('failed', `Chuyển máy bị từ chối (SIP ${response.message.statusCode}).`, response.message.statusCode); finish(new Error('Tổng đài từ chối chuyển máy.')); } },
+        },
+        onNotify: (notification) => {
+          void notification.accept().catch(() => undefined);
+          if (terminal || this.session !== session) return;
+          const body = notification.request.body || '';
+          const contentType = notification.request.getHeader('content-type') || '';
+          if (!/^message\/sipfrag(?:\s*;|$)/i.test(contentType)) return;
+          const code = Number(/^SIP\/2\.0\s+(\d{3})\b/i.exec(body.trim())?.[1]);
+          if (code >= 200 && code < 300) { terminal = true; report('succeeded', `Đã chuyển cuộc gọi tới ${targetNumber}.`, code); finish(); }
+          else if (code >= 300 && code <= 699) {
+            terminal = true;
+            const message = code === 486 || code === 600 ? 'Máy đích đang bận.' : code === 408 || code === 480 ? 'Máy đích không nghe hoặc chưa sẵn sàng.' : `Không chuyển được cuộc gọi (SIP ${code}).`;
+            report('failed', message, code); finish(new Error(message));
+          } else if (code >= 100 && code < 200) report('ringing', `Đang kết nối máy nhánh ${targetNumber}…`, code);
+        },
+      }).catch(finish); });
+    } catch (error) {
+      if (!terminal) { terminal = true; report('unknown', 'Chưa xác nhận được kết quả chuyển máy. Kiểm tra cuộc gọi hiện tại trước khi thử lại.'); }
+      throw error;
+    } finally { this.transferPending = false; }
   }
 
   protected handleIncomingInvite(invitation: Invitation): void {
@@ -574,6 +639,7 @@ export class VoiceSDK {
   }
 
   protected cleanupSession(): void {
+    this.controlCancellations.forEach((cancel) => cancel());
     this.clearCallRecovery();
     this.media.stop();
     this.answerPromise = null;

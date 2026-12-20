@@ -97,6 +97,19 @@ async function main() {
   const cdrBody = await cdrRes.json().catch(() => ({}));
   const items = Array.isArray(cdrBody) ? cdrBody : (cdrBody.items || cdrBody.calls || []);
   row('E2E-5', cdrRes.ok && items.length > 0 ? 'PASS' : 'FAIL', `GET /api/v1/calls -> ${items.length} bản ghi CDR`);
+  // Đối chiếu đúng Linkedid vừa kết thúc; danh sách có CDR cũ không đủ chứng minh.
+  const ended = wsEvents.filter((event) => event.type === 'call.ended').at(-1)?.payload;
+  if (ended?.linked_id) {
+    const lookup = await fetch(`${API_BASE}/api/v1/calls/lookup?linked_id=${encodeURIComponent(ended.linked_id)}`, { headers: authHeaders });
+    const call = await lookup.json().catch(() => ({}));
+    row('E2E-5a', lookup.ok && call.linked_id === ended.linked_id ? 'PASS' : 'FAIL', 'CDR khớp Linkedid của sự kiện call.ended vừa nhận');
+    if (lookup.ok && call.id) {
+      const recording = await fetch(`${API_BASE}/api/v1/calls/${encodeURIComponent(call.id)}/recording`, { headers: { ...authHeaders, Range: 'bytes=0-43' } });
+      const bytes = Buffer.from(await recording.arrayBuffer());
+      const valid = recording.ok && bytes.toString('ascii', 0, 4) === 'RIFF' && bytes.toString('ascii', 8, 12) === 'WAVE';
+      row('E2E-5b', valid ? 'PASS' : 'FAIL', 'File WAV tải qua API thuộc đúng CDR vừa đối chiếu');
+    } else row('E2E-5b', 'FAIL', 'Không xác định được CDR để đối chiếu ghi âm');
+  } else row('E2E-5a', 'FAIL', 'Không có Linkedid cuộc gọi vừa kết thúc để đối chiếu CDR');
 
   // 6. Kiểm tra sự kiện WebSocket nhận được
   const eventTypes = [...new Set(wsEvents.map((e) => e.type || e.event || 'unknown'))];

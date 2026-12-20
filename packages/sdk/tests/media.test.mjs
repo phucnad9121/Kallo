@@ -313,6 +313,80 @@ function fakeOutgoing(h) {
   return { session, pc };
 }
 
+test('hold chờ SIP 200, chống thao tác trùng và giữ mute qua 10 vòng hold/unhold', async () => {
+  const h = harness(); const { session, pc } = fakeOutgoing(h); await h.sdk.call('102');
+  let request;
+  session.invite = async (options) => { request = options; };
+  const holding = h.sdk.hold(); await flush();
+  assert.equal(h.sdk.getState().held, false);
+  await assert.rejects(h.sdk.unhold(), /thao tác trước/);
+  request.requestDelegate.onAccept(); await holding;
+  assert.equal(h.sdk.getState().held, true);
+  h.sdk.unmute(); assert.equal(pc.senders[0].track.enabled, false);
+  session.invite = async (options) => { options.requestDelegate.onAccept(); };
+  h.sdk.mute(); await h.sdk.unhold(); assert.equal(pc.senders[0].track.enabled, false);
+  h.sdk.unmute();
+  for (let i = 0; i < 10; i++) {
+    h.sdk.mute(); h.sdk.unmute(); await h.sdk.hold(); await h.sdk.unhold();
+    assert.equal(pc.senders[0].track.enabled, true); assert.equal(h.sdk.getState().held, false);
+  }
+  await h.sdk.hangup();
+});
+
+test('hold bị từ chối không đổi UI; cúp khi đang hold hủy thao tác và timer', async () => {
+  const h = harness(); const { session } = fakeOutgoing(h); await h.sdk.call('102');
+  session.invite = async (options) => { options.requestDelegate.onReject({ message: { statusCode: 488 } }); };
+  await assert.rejects(h.sdk.hold(), /488/); assert.equal(h.sdk.getState().held, false);
+  session.invite = async () => {};
+  const pending = h.sdk.hold(); const rejected = assert.rejects(pending, { code: 'CONTROL_CANCELLED' });
+  await h.sdk.hangup(); await rejected; assert.equal(h.timers.size, 0);
+});
+
+test('DTMF ưu tiên RTP, fallback INFO khi không gửi được và chặn ký tự sai', async () => {
+  const h = harness(); const { session } = fakeOutgoing(h); await h.sdk.call('1900');
+  const sent = []; session.info = async (options) => { sent.push(options); };
+  session.sessionDescriptionHandler.sendDtmf = () => true;
+  h.sdk.sendDTMF('1'); assert.equal(sent.length, 0);
+  session.sessionDescriptionHandler.sendDtmf = () => false;
+  h.sdk.sendDTMF('#'); await flush(); assert.equal(sent[0].requestOptions.body.content, 'Signal=#\r\nDuration=160');
+  assert.throws(() => h.sdk.sendDTMF('1\r\nInjected=x'), /DTMF/);
+  sent[0].requestDelegate.onReject({ message: { statusCode: 415 } });
+  assert.ok(h.events.some((event) => event.code === 'DTMF_FAILED'));
+  await h.sdk.hangup();
+});
+
+function notify(options, code) {
+  return options.onNotify({ accept: async () => {}, request: { body: `SIP/2.0 ${code} Status\r\n`, getHeader: () => 'message/sipfrag;version=2.0' } });
+}
+test('REFER 202 chưa phải chuyển thành công; chỉ hoàn tất khi NOTIFY 2xx', async () => {
+  const h = harness(); const { session } = fakeOutgoing(h); await h.sdk.call('102');
+  let options; const states = []; h.sdk.on('transferState', (value) => states.push(value.state));
+  session.refer = async (_target, opts) => { options = opts; opts.requestDelegate.onAccept(); };
+  let finished = false; const transfer = h.sdk.blindTransfer('103').then(() => { finished = true; });
+  await flush(); assert.equal(finished, false); assert.equal(states.at(-1), 'accepted');
+  notify(options, 180); assert.equal(states.at(-1), 'ringing');
+  notify(options, 200); await transfer; assert.equal(states.at(-1), 'succeeded');
+  await h.sdk.hangup();
+});
+test('chuyển máy bận/không nghe trả lỗi, không tự cúp cuộc gọi gốc', async () => {
+  for (const code of [486, 480, 408, 404, 503]) {
+    const h = harness(); const { session } = fakeOutgoing(h); await h.sdk.call('102');
+    let options; session.refer = async (_target, opts) => { options = opts; };
+    const pending = h.sdk.blindTransfer('103'); const rejected = assert.rejects(pending);
+    notify(options, code); await rejected;
+    assert.equal(h.sdk.getState().state, 'active'); assert.equal(session.state, 'Established');
+    await h.sdk.hangup();
+  }
+});
+test('chuyển máy không có NOTIFY kết thúc ở trạng thái chưa xác định sau 45 giây', async () => {
+  const h = harness(); const { session } = fakeOutgoing(h); await h.sdk.call('102');
+  session.refer = async () => {}; const states = []; h.sdk.on('transferState', (value) => states.push(value.state));
+  const pending = h.sdk.blindTransfer('103'); const rejected = assert.rejects(pending, { code: 'CONTROL_TIMEOUT' });
+  const timer = [...h.timers].find(([, value]) => value.ms === 45000); h.timers.delete(timer[0]); timer[1].fn();
+  await rejected; assert.equal(states.at(-1), 'unknown'); assert.equal(h.sdk.getState().state, 'active');
+  await h.sdk.hangup();
+});
+
 test('SDK không gửi INVITE nếu micro bị từ chối và vẫn gọi lại được', async () => {
   const h = harness({ getUserMedia: async () => { throw error('NotAllowedError'); } });
   const { session } = fakeOutgoing(h);

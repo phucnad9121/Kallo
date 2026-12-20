@@ -566,6 +566,7 @@
               @retry="sp.retryMicrophone()"
               @check="sp.checkMicrophone()"
             />
+            <p v-if="sp.transferStatus" role="status" aria-live="polite" class="text-xs rounded-2xl border border-stone-200 p-3">{{ sp.transferStatus.message }}</p>
             <div
               v-if="sp.errorMsg"
               class="text-xs text-red-700 bg-red-50 border border-red-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2"
@@ -814,7 +815,7 @@ async function callNumber(num: string) {
 
 async function onTransfer() {
   if (!transferTo.value.trim()) return;
-  await sp.transfer(transferTo.value).catch(() => undefined);
+  try { await sp.transfer(transferTo.value); } catch { return; }
   showTransfer.value = false;
   transferTo.value = '';
 }

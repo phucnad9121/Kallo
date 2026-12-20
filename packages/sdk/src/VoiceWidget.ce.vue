@@ -236,6 +236,7 @@
         <p>Mẫu gần nhất: {{ new Date(mediaStats.sampledAt).toLocaleTimeString('vi-VN') }}</p>
       </details>
     </div>
+    <p v-if="transferMessage" role="status" aria-live="polite">{{ transferMessage }}</p>
     <div v-if="errorMsg" class="kallo-error" role="alert">
       <i class="fa-solid fa-circle-exclamation"></i>
       <span>{{ errorMsg }}</span>
@@ -320,6 +321,8 @@ const activeCall = ref<CallInfo | null>(null);
 const showTransfer = ref(false);
 const transferTarget = ref('');
 const errorMsg = ref('');
+const transferMessage = ref('');
+sdk.on('transferState', (status) => { transferMessage.value = status.message; });
 
 const elapsedSec = ref(0);
 let timerId: ReturnType<typeof setInterval> | null = null;
@@ -383,11 +386,13 @@ sdk.on('unregistered', (p) => {
   emit('unregistered', p);
 });
 sdk.on('incomingCall', (info) => {
+  transferMessage.value = '';
   incomingCall.value = info;
   collapsed.value = false;
   emit('incomingCall', info);
 });
 sdk.on('callStarted', (info) => {
+  transferMessage.value = '';
   incomingCall.value = null;
   activeCall.value = info;
   startTimer();
@@ -487,9 +492,11 @@ function toggleMute() {
 
 async function toggleHold() {
   if (!activeCall.value) return;
+  try {
   if (activeCall.value.held) await sdk.unhold();
   else await sdk.hold();
   activeCall.value = sdk.getState();
+  } catch (error) { errorMsg.value = error instanceof Error ? error.message : String(error); }
 }
 
 async function doTransfer() {

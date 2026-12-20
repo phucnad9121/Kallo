@@ -99,6 +99,7 @@ export interface VoiceSDKError {
 }
 
 export interface VoiceSDKEventMap {
+  transferState: { callId: string; target: string; state: 'requesting' | 'accepted' | 'ringing' | 'succeeded' | 'failed' | 'unknown'; statusCode?: number; message: string };
   mediaDevicesChanged: { callId: string };
   mediaState: VoiceMediaStatus;
   mediaStats: VoiceMediaStats;
