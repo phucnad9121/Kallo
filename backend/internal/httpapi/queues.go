@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"regexp"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -16,6 +17,9 @@ type QueueSyncer interface {
 	QueueAdd(ctx context.Context, queueName, extension string) error
 	QueueRemove(ctx context.Context, queueName, extension string) error
 }
+
+// reQueueName: tên queue ghi vào queues.conf nên chỉ cho ký tự an toàn.
+var reQueueName = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 
 func (s *Server) registerQueueRoutes() {
 	s.mux.HandleFunc("GET /api/v1/queues", s.requireAuth([]string{"admin", "supervisor", "agent"}, s.handleListQueues))
@@ -35,15 +39,15 @@ func (s *Server) handleCreateQueue(w http.ResponseWriter, r *http.Request) {
 		Name     string `json:"name"`
 		Strategy string `json:"strategy"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
-		writeError(w, http.StatusBadRequest, "name is required")
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || !reQueueName.MatchString(req.Name) {
+		writeError(w, http.StatusBadRequest, "name must be lowercase letters, digits, '-' or '_' (max 32)")
 		return
 	}
 	if req.Strategy == "" {
 		req.Strategy = "leastrecent"
 	}
 	q := domain.Queue{
-		ID:       "q-" + req.Name,
+		ID:       queueID(c.TenantID, req.Name),
 		TenantID: c.TenantID,
 		Name:     req.Name,
 		Strategy: req.Strategy,
@@ -55,6 +59,9 @@ func (s *Server) handleCreateQueue(w http.ResponseWriter, r *http.Request) {
 		}
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if err := s.SyncQueues(r.Context()); err != nil {
+		s.logger.Warn("sync queues failed", "error", err)
 	}
 	writeJSON(w, http.StatusCreated, q)
 }

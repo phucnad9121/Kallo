@@ -43,6 +43,8 @@ type Server struct {
 	blSyncer    BlacklistSyncer
 	spyCtrl     SpyController
 	voiceTokens *voiceTokenStore
+	tenants     repository.TenantStore
+	queueProv   *provisioning.QueueProvisioner
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -58,6 +60,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		corsOrigin: "*",
 		loginLimit: newLoginLimiter(10, time.Minute),
 		bhStore:    newBusinessHoursStore(),
+		tenants:    repository.NewMemoryTenantStore(),
 		cbStore:    newCallbackStore(),
 		blStore:    newBlacklistStore(),
 		telecom:    newTelecomStore(),
@@ -72,6 +75,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.mux.HandleFunc("GET /ws", s.hub.ServeWS(s.tokens))
 	s.registerExtensionRoutes()
 	s.registerQueueRoutes()
+	s.registerTenantRoutes()
 	s.registerCallRoutes()
 	s.registerStatsRoutes()
 	s.registerAgentStatusRoutes()
