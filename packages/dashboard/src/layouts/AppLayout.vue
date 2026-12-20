@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen flex flex-col bg-[#F4F6F8] text-slate-900">
+  <div class="min-h-screen flex flex-col bg-[#F4F6F8] text-slate-900" :class="{ 'workspace-shell': route.path === '/app/workspace' }">
     <!-- Global Top Bar (Unified Alignment & Focus States) -->
     <header class="sticky top-0 z-30 h-16 bg-[#F4F6F8]/95 backdrop-blur px-4 flex items-center justify-between gap-4">
       <!-- Left: Brand Logo -->
@@ -86,7 +86,7 @@
     </header>
 
     <!-- Body: Dual-Rail Left Nav + Full-Height Floating White Content Sheet -->
-    <div class="flex-1 flex gap-3.5 px-4 pb-4 min-h-[calc(100vh-3.5rem)]">
+    <div class="app-body flex-1 flex gap-3.5 px-4 pb-4 min-h-[calc(100vh-3.5rem)]">
       <!-- RAIL 1: Circular Icon Rail (Desktop) -->
       <aside class="hidden lg:flex flex-col items-center gap-1.5 pt-1 w-[72px] shrink-0 sticky top-14 h-[calc(100vh-4.5rem)]">
         <RouterLink
@@ -231,9 +231,9 @@
       </div>
 
       <!-- MAIN FLOATING WHITE SHEET (Full Viewport Height) -->
-      <main class="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6 sm:p-7 flex flex-col min-h-[calc(100vh-4.5rem)]">
+      <main class="app-content flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6 sm:p-7 flex flex-col min-h-[calc(100vh-4.5rem)]">
         <!-- Breadcrumb Trail -->
-        <div class="flex items-center gap-1.5 text-[13px] mb-2.5">
+        <div class="shrink-0 flex items-center gap-1.5 text-[13px] mb-2.5">
           <RouterLink to="/app" class="text-[#16A34A] hover:underline font-medium">Trang chủ</RouterLink>
           <template v-if="hasSubMenu">
             <span class="text-slate-300">/</span>
@@ -243,7 +243,7 @@
           <span class="text-slate-700 font-medium">{{ currentTitle }}</span>
         </div>
 
-        <div class="flex-1">
+        <div class="app-route-content flex-1">
           <RouterView />
         </div>
       </main>
@@ -508,3 +508,40 @@ onMounted(() => {
   rt.connect();
 });
 </script>
+
+<style scoped>
+/* Chỉ khóa chiều cao Bàn làm việc trên desktop; các trang và màn hình nhỏ vẫn cuộn tự nhiên. */
+@media (min-width: 1280px) {
+  .workspace-shell {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .workspace-shell > header {
+    flex-shrink: 0;
+  }
+  .workspace-shell .app-body {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .workspace-shell .app-body > aside {
+    position: relative;
+    top: auto;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .workspace-shell .app-content {
+    min-height: 0;
+    padding: 1.25rem;
+    overflow: hidden;
+  }
+  .workspace-shell .app-route-content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+</style>

@@ -56,6 +56,7 @@ export class VoiceSDK {
 
   init(config: VoiceSDKConfig): void {
     this.config = { autoReconnect: true, ...config };
+    this.tokenIceServers = undefined;
     this.sip = config.tokenProvider
       ? null
       : { server: config.server, extension: config.extension, password: config.password, ...(config.domain ? { domain: config.domain } : {}) };
@@ -77,7 +78,7 @@ export class VoiceSDK {
       throw err;
     }
     this.sip = { server: tok.server, extension: tok.extension, password: tok.password, ...(tok.domain ? { domain: tok.domain } : {}) };
-    if (tok.ice_servers?.length) this.tokenIceServers = tok.ice_servers;
+    this.tokenIceServers = tok.ice_servers;
     // SIP.js đọc mật khẩu từ configuration mỗi khi bị thách thức (401), nên đổi tại chỗ là đủ.
     if (this.ua) this.ua.configuration.authorizationPassword = tok.password;
     this.scheduleTokenRefresh(new Date(tok.expires_at).getTime() - Date.now());
@@ -101,10 +102,14 @@ export class VoiceSDK {
 
   protected getPeerConfig(): RTCConfiguration {
     const cfg: RTCConfiguration = {};
-    // Ưu tiên iceServers khai báo trong config, nếu không thì dùng TURN máy chủ trả kèm voice-token.
-    const ice = this.config?.iceServers?.length ? this.config.iceServers : this.tokenIceServers;
-    if (ice?.length) {
+    // Mảng rỗng là cấu hình có chủ đích: không rơi về TURN của token hoặc STUN mặc định.
+    const ice = this.config?.iceServers ?? this.tokenIceServers;
+    if (ice !== undefined) {
       cfg.iceServers = ice as RTCIceServer[];
+    } else if (this.sip && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(this.sip.server).hostname)) {
+      // SIP.js mặc định gọi STUN Google và có thể chờ 5 giây trước INVITE.
+      // Local không cần STUN ngoài; mảng rỗng ghi đè mặc định của SIP.js.
+      cfg.iceServers = [];
     }
     if (this.config?.iceTransportPolicy) {
       cfg.iceTransportPolicy = this.config.iceTransportPolicy;
@@ -112,9 +117,19 @@ export class VoiceSDK {
     return cfg;
   }
 
-  protected getSDHOptions(): SessionDescriptionHandlerOptions {
+  protected getSDHOptions(targetNumber?: string): SessionDescriptionHandlerOptions {
+    const echoTest = targetNumber === '600' ||
+      (this.callInfo?.direction === 'outbound' && this.callInfo.remoteNumber === '600');
+    // Để trình duyệt tự chọn độ trễ/bộ đệm theo thiết bị và mạng, ưu tiên thoại mono.
+    // Echo không tự tăng gain micro: tránh khuếch đại tiếng loa thu ngược vào mic.
+    const audio: MediaTrackConstraints = {
+      channelCount: { ideal: 1 },
+      echoCancellation: { ideal: true },
+      noiseSuppression: { ideal: true },
+      autoGainControl: { ideal: !echoTest },
+    };
     return {
-      constraints: { audio: true, video: false },
+      constraints: { audio, video: false },
     };
   }
 
@@ -230,7 +245,7 @@ export class VoiceSDK {
     if (!target) throw new Error(`Số đích không hợp lệ: ${targetNumber}`);
 
     const inviter = new Inviter(this.ua, target, {
-      sessionDescriptionHandlerOptions: this.getSDHOptions(),
+      sessionDescriptionHandlerOptions: this.getSDHOptions(targetNumber),
     });
     this.session = inviter;
     this.callInfo = {
@@ -242,7 +257,17 @@ export class VoiceSDK {
       held: false,
     };
     this.bindSession(inviter);
-    await inviter.invite();
+    try {
+      await inviter.invite();
+    } catch (err) {
+      // Ví dụ người dùng từ chối micro: trả UI về rảnh để gọi lại được.
+      if (this.session === inviter) {
+        const ended: CallInfo = { ...this.callInfo!, state: 'ended' };
+        this.cleanupSession();
+        this.emitter.emit('callEnded', ended);
+      }
+      throw err;
+    }
   }
 
   async answer(): Promise<void> {
@@ -389,7 +414,9 @@ export class VoiceSDK {
 
     const remoteStream = new MediaStream();
     for (const receiver of pc.getReceivers()) {
-      if (receiver.track) remoteStream.addTrack(receiver.track);
+      if (receiver.track?.kind !== 'audio') continue;
+      // Giữ jitter buffer tự thích nghi; ép đệm thấp có thể làm audio thiếu gói và giật.
+      remoteStream.addTrack(receiver.track);
     }
     if (!this.remoteAudio) {
       this.remoteAudio = document.createElement('audio');
@@ -397,6 +424,10 @@ export class VoiceSDK {
       this.remoteAudio.style.display = 'none';
       document.body.appendChild(this.remoteAudio);
     }
+    // Hạn chế vòng loa -> micro -> Echo -> loa của số chẩn đoán.
+    // Gán mỗi cuộc gọi để cuộc gọi bình thường sau đó có lại âm lượng đầy đủ.
+    this.remoteAudio.volume = this.callInfo?.direction === 'outbound' &&
+      this.callInfo.remoteNumber === '600' ? 0.35 : 1;
     this.remoteAudio.srcObject = remoteStream;
     void this.remoteAudio.play().catch(() => undefined);
   }
