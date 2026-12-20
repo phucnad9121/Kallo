@@ -29,15 +29,15 @@ const def = jwt({ sub: 'user-admin', tenant_id: 'default', role: 'admin' });
 const acme = jwt({ sub: 'acme-admin', tenant_id: 'acme', role: 'admin' });
 const made = []; // [token, số] để dọn
 const created = await j('/tenants', def, { id: 'acme', name: 'ACME (verify-callctl)', admin_email: 'admin@acme.callctl', admin_password: crypto.randomBytes(12).toString('hex') });
-for (const [tok, n] of [[def, '103'], [acme, '101'], [acme, '103']]) {
+for (const [tok, n] of [[def, '103'], [def, '104'], [acme, '101'], [acme, '103']]) {
   const r = await j('/integration/extensions', tok, { external_user_id: 'callctl-' + n, number: n });
   if (r.code === 201) made.push([tok, n]);
 }
-row('chuẩn bị tenant acme và máy 103/101@acme', created.code === 201 && made.length === 3, `tenant ${created.code}, máy ${made.length}/3`);
+row('chuẩn bị tenant acme, máy 103/104@default, 101/103@acme', created.code === 201 && made.length === 4, `tenant ${created.code}, máy ${made.length}/4`);
 await sleep(1500);
 const vt = async (tok, n) => (tok === def ? (await j('/voice-token', def, { extension: n })) : (await j(`/integration/extensions/${n}/voice-token`, tok, {}))).body;
 const p = {};
-for (const [k, tok, n] of [['d101', def, '101'], ['d102', def, '102'], ['d103', def, '103'], ['a101', acme, '101'], ['a103', acme, '103']]) {
+for (const [k, tok, n] of [['d101', def, '101'], ['d102', def, '102'], ['d103', def, '103'], ['d104', def, '104'], ['a101', acme, '101'], ['a103', acme, '103']]) {
   const t = await vt(tok, n); p[k] = new Phone(SIPWS, t.extension, t.domain, t.password); await p[k].open();
   const r = await p[k].register(); if (r.code !== 200) row(`đăng ký ${k}`, false, `SIP ${r.code}`);
 }
@@ -86,8 +86,26 @@ row('REFER 102 -> 103: Asterisk nhận (202)', rf.code === 202, `SIP ${rf.code}`
 row('sau chuyển: 103@default đổ chuông từ 101 và nhấc máy', newInv.some(i => /101/.test(i.from)) && bridged, `INVITE tới 103: ${newInv.length}, from=${newInv[0]?.from}`);
 row('chuyển không lọt sang 103@acme', p.a103.invites.filter(i => !/ChanSpy/.test(i.from)).length === 0, `a103 nhận ${p.a103.invites.length} (chỉ phiên ChanSpy)`);
 
+// 6. Ring group 701 (máy 103, 104 tạo qua API): ringall đổ cùng lúc; hunt khi 103 bận thì chuyển sang 104.
+const hangupTest = async () => { for (const c of channels()) if (/^PJSIP\/10[1234]@(default|acme)\.kallo\.local-/.test(c.name)) ast(`channel request hangup ${c.name}`); await sleep(1200); };
+await hangupTest();
+const cnt = () => [p.d103.invites.length, p.d104.invites.length];
+const rg1 = await j('/pbx/ring-groups/701', def, { name: 'verify', members: ['103', '104'] }, 'PUT');
+p.d103.autoAnswer = p.d104.autoAnswer = null; // không nhấc máy: chỉ đếm INVITE (trả 486)
+let b0 = cnt(); await p.d101.call('701'); await sleep(1500); let b1 = cnt();
+row('ring group ringall 701: 103 và 104 cùng đổ chuông', rg1.code === 201 && b1[0] === b0[0] + 1 && b1[1] === b0[1] + 1, `PUT ${rg1.code}, +103=${b1[0] - b0[0]} +104=${b1[1] - b0[1]}`);
+await hangupTest();
+const rg2 = await j('/pbx/ring-groups/701', def, { name: 'verify', members: ['103', '104'], strategy: 'hunt', ring_timeout: 5 }, 'PUT');
+p.d104.autoAnswer = webrtcSDP; // 103 bận (486) -> 104 nghe
+b0 = cnt(); await p.d101.call('701'); await sleep(2500); b1 = cnt();
+const huntUp = channels().some(c => c.name.startsWith('PJSIP/104@default.kallo.local-') && c.state === 'Up');
+row('ring group hunt: 103 bận -> chuyển sang 104 nghe máy', rg2.code === 200 && b1[0] === b0[0] + 1 && b1[1] === b0[1] + 1 && huntUp, `+103=${b1[0] - b0[0]} +104=${b1[1] - b0[1]} up=${huntUp}`);
+const rgA = await j('/pbx/ring-groups/701', acme, { members: ['104'] }, 'PUT');
+row('acme không dùng được máy 104 của default trong ring group', rgA.code === 400, `${rgA.code}`);
+await j('/pbx/ring-groups/701', def, undefined, 'DELETE');
+
 // Dọn: gác các kênh của máy thử, xóa máy nhánh và tenant.
-for (const c of channels()) if (/^PJSIP\/10[123]@(default|acme)\.kallo\.local-/.test(c.name)) ast(`channel request hangup ${c.name}`);
+for (const c of channels()) if (/^PJSIP\/10[1234]@(default|acme)\.kallo\.local-/.test(c.name)) ast(`channel request hangup ${c.name}`);
 for (const s of Object.values(p)) s.close();
 for (const [tok, n] of made) await j('/integration/extensions/' + n, tok, undefined, 'DELETE');
 execFileSync('docker', ['exec', 'kallo-postgres', 'sh', '-c', `psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -qtc "DELETE FROM call_logs WHERE tenant_id='acme'; DELETE FROM extensions WHERE tenant_id='acme'; DELETE FROM queues WHERE tenant_id='acme'; DELETE FROM pbx_config WHERE tenant_id='acme'; DELETE FROM users WHERE tenant_id='acme'; DELETE FROM tenants WHERE id='acme'"`]);

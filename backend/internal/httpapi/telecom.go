@@ -58,10 +58,11 @@ type OutboundRoute struct {
 }
 
 type telecomConfig struct {
-	trunks   map[string]Trunk
-	dids     map[string]DID
-	inbound  map[string]InboundRoute
-	outbound map[string]OutboundRoute
+	trunks     map[string]Trunk
+	dids       map[string]DID
+	inbound    map[string]InboundRoute
+	outbound   map[string]OutboundRoute
+	ringGroups map[string]RingGroup
 }
 
 type telecomStore struct {
@@ -72,14 +73,15 @@ type telecomStore struct {
 
 // telecomSnapshot là dạng JSON lưu vào pbx_config (gồm cả mật khẩu trunk để đăng ký lại).
 type telecomSnapshot struct {
-	Trunks   []Trunk         `json:"trunks"`
-	DIDs     []DID           `json:"dids"`
-	Inbound  []InboundRoute  `json:"inbound"`
-	Outbound []OutboundRoute `json:"outbound"`
+	Trunks     []Trunk         `json:"trunks"`
+	DIDs       []DID           `json:"dids"`
+	Inbound    []InboundRoute  `json:"inbound"`
+	Outbound   []OutboundRoute `json:"outbound"`
+	RingGroups []RingGroup     `json:"ring_groups"`
 }
 
 func newTelecomConfig() *telecomConfig {
-	return &telecomConfig{trunks: map[string]Trunk{}, dids: map[string]DID{}, inbound: map[string]InboundRoute{}, outbound: map[string]OutboundRoute{}}
+	return &telecomConfig{trunks: map[string]Trunk{}, dids: map[string]DID{}, inbound: map[string]InboundRoute{}, outbound: map[string]OutboundRoute{}, ringGroups: map[string]RingGroup{}}
 }
 
 // update như with nhưng ghi lại cấu hình của tenant xuống kho bền vững sau khi sửa.
@@ -95,7 +97,7 @@ func (t *telecomStore) update(tenantID string, fn func(c *telecomConfig)) error 
 	if t.persist == nil {
 		return nil
 	}
-	data, err := json.Marshal(telecomSnapshot{sortedValues(c.trunks), sortedValues(c.dids), sortedValues(c.inbound), sortedValues(c.outbound)})
+	data, err := json.Marshal(telecomSnapshot{sortedValues(c.trunks), sortedValues(c.dids), sortedValues(c.inbound), sortedValues(c.outbound), sortedValues(c.ringGroups)})
 	if err != nil {
 		return err
 	}
@@ -130,6 +132,9 @@ func (t *telecomStore) load() error {
 		}
 		for _, x := range snap.Outbound {
 			c.outbound[x.ID] = x
+		}
+		for _, x := range snap.RingGroups {
+			c.ringGroups[x.Number] = x
 		}
 		t.byTen[ten] = c
 	}
@@ -171,6 +176,8 @@ func validInboundTarget(ir InboundRoute) bool {
 		return reQueueName.MatchString(ir.Target)
 	case "extension":
 		return reExtNumber.MatchString(ir.Target)
+	case "ringgroup":
+		return reRingGroup.MatchString(ir.Target)
 	default: // ivr: hiện chỉ có kịch bản chính
 		return ir.Target == "main"
 	}
@@ -402,22 +409,30 @@ func (s *Server) handlePutInbound(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ir.Target = strings.TrimSpace(ir.Target)
-	if ir.TargetType != "queue" && ir.TargetType != "extension" && ir.TargetType != "ivr" {
-		writeError(w, http.StatusBadRequest, "target_type must be queue, extension or ivr")
+	if ir.TargetType != "queue" && ir.TargetType != "extension" && ir.TargetType != "ivr" && ir.TargetType != "ringgroup" {
+		writeError(w, http.StatusBadRequest, "target_type must be queue, extension, ringgroup or ivr")
 		return
 	}
 	if !validInboundTarget(ir) {
 		writeError(w, http.StatusBadRequest, "target is invalid")
 		return
 	}
-	found := false
+	found, rgMissing := false, false
 	if err := s.telecom.update(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		if _, ok := c.ringGroups[ir.Target]; ir.TargetType == "ringgroup" && !ok {
+			rgMissing = true
+			return
+		}
 		if _, found = c.dids[ir.DID]; found {
 			c.inbound[ir.DID] = ir
 		}
 	}); err != nil {
 		s.logger.Error("save pbx config failed", "error", err)
 		writeError(w, http.StatusInternalServerError, "save pbx config failed")
+		return
+	}
+	if rgMissing {
+		writeError(w, http.StatusBadRequest, "ring group not found")
 		return
 	}
 	if !found {
@@ -591,6 +606,9 @@ func (s *Server) LoadTelecom(ctx context.Context) (int, error) {
 		}
 	}
 	s.telecom.mu.Unlock()
+	if err := s.syncRingGroups(ctx); err != nil {
+		return 0, err
+	}
 	n := 0
 	for _, p := range puts {
 		if err := s.astdb.DBPut(ctx, p.fam, p.key, p.val); err != nil {

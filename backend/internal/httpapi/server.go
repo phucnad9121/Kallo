@@ -78,6 +78,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerQueueRoutes()
 	s.registerTenantRoutes()
 	s.registerGreetingRoutes()
+	s.registerRingGroupRoutes()
 	s.registerCallRoutes()
 	s.registerStatsRoutes()
 	s.registerAgentStatusRoutes()
