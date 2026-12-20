@@ -336,7 +336,7 @@
               :tone="sp.isOnline ? 'success' : sp.regStatus === 'error' ? 'danger' : 'neutral'"
               :icon="sp.isOnline ? 'fa-solid fa-circle-dot' : 'fa-solid fa-circle'"
             >
-              {{ sp.isOnline ? 'Online' : sp.regStatus === 'connecting' ? 'Đang nối...' : 'Offline' }}
+              {{ sp.connectionLabel }}
             </BaseBadge>
           </div>
 
@@ -364,12 +364,13 @@
             </div>
 
             <!-- Connect Extension Form -->
-            <form v-if="!sp.isOnline" @submit.prevent="onConnectSoftphone" class="space-y-3.5">
+            <form v-if="!sp.isOnline && !sp.activeCall && !sp.incomingCall" @submit.prevent="onConnectSoftphone" class="space-y-3.5">
               <BaseInput
                 v-model="extInput"
                 label="Số máy nhánh"
                 placeholder="101"
                 icon="fa-solid fa-phone"
+                :disabled="sp.regStatus === 'connecting' || sp.regStatus === 'reconnecting'"
                 required
               />
               <p class="text-[11px] text-slate-500 leading-relaxed">
@@ -379,11 +380,14 @@
 
               <BaseButton
                 type="submit"
-                :loading="sp.regStatus === 'connecting'"
+                :loading="sp.regStatus === 'connecting' || sp.regStatus === 'reconnecting'"
                 icon="fa-solid fa-plug"
                 class="w-full"
               >
                 Kết nối máy nhánh
+              </BaseButton>
+              <BaseButton v-if="sp.regStatus === 'connecting' || sp.regStatus === 'reconnecting'" variant="secondary" class="w-full" @click="sp.disconnect()">
+                Hủy kết nối
               </BaseButton>
             </form>
 

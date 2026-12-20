@@ -5,6 +5,8 @@ import {
   RegistererState,
   SessionState,
   UserAgent,
+  UserAgentState,
+  type UserAgentOptions,
   type Session,
   type SessionDescriptionHandlerOptions,
 } from 'sip.js';
@@ -17,6 +19,7 @@ import type {
   VoiceSDKEventName,
   VoiceSDKListener,
   VoiceToken,
+  VoiceConnectionState,
 } from './types';
 
 /** Thông tin đăng ký SIP đã xác định (từ mật khẩu cố định hoặc từ voice-token). */
@@ -30,7 +33,7 @@ interface SipCredentials {
 
 // Làm mới token khi đã dùng 80% thời hạn còn lại (backend cấp mật khẩu mới khi còn < 25%).
 const TOKEN_REFRESH_RATIO = 0.8;
-// Không làm mới dày hơn mức này, kể cả khi đồng hồ máy khách lệch.
+// Token không có thời hạn hợp lệ/đồng hồ lệch: tránh vòng lặp xin token liên tục.
 const TOKEN_REFRESH_MIN_MS = 30_000;
 
 export class VoiceSDK {
@@ -48,13 +51,26 @@ export class VoiceSDK {
   protected reconnectAttempt = 0;
   protected reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   protected onlineHandler: (() => void) | null = null;
-  protected retryingAuth = false;
+  protected offlineHandler: (() => void) | null = null;
+  protected connectionState: VoiceConnectionState = 'idle';
+  protected connectionWanted = false;
+  protected lifecycle = 0;
+  protected connectPromise: Promise<void> | null = null;
+  protected reconnectPromise: Promise<void> | null = null;
+  protected stopPromise: Promise<void> = Promise.resolve();
+  protected registerPromise: Promise<void> | null = null;
+  protected cancelRegister: (() => void) | null = null;
+  protected cancelConnect: (() => void) | null = null;
 
   constructor(config?: VoiceSDKConfig) {
     if (config) this.init(config);
   }
 
   init(config: VoiceSDKConfig): void {
+    if (this.destroyed) throw new Error('VoiceSDK đã bị hủy');
+    if (this.ua || this.connectPromise || this.connectionWanted) {
+      throw new Error('Hãy ngắt kết nối trước khi đổi cấu hình máy nhánh');
+    }
     this.config = { autoReconnect: true, ...config };
     this.tokenIceServers = undefined;
     this.sip = config.tokenProvider
@@ -64,12 +80,14 @@ export class VoiceSDK {
 
   /** Lấy voice-token mới, cập nhật mật khẩu cho các lần đăng ký sau và hẹn lần làm mới kế tiếp. */
   protected async refreshToken(): Promise<SipCredentials> {
+    const lifecycle = this.lifecycle;
     const provider = this.config?.tokenProvider;
     if (!provider) throw new Error('VoiceSDK không dùng voice-token');
     let tok: VoiceToken;
     try {
       tok = await provider();
     } catch (err) {
+      if (lifecycle !== this.lifecycle || this.destroyed) throw new ConnectionCancelled();
       this.emitter.emit('error', {
         code: 'TOKEN_ERROR',
         message: `Không lấy được voice-token: ${err instanceof Error ? err.message : String(err)}`,
@@ -77,6 +95,7 @@ export class VoiceSDK {
       });
       throw err;
     }
+    if (lifecycle !== this.lifecycle || this.destroyed) throw new ConnectionCancelled();
     this.sip = { server: tok.server, extension: tok.extension, password: tok.password, ...(tok.domain ? { domain: tok.domain } : {}) };
     this.tokenIceServers = tok.ice_servers;
     // SIP.js đọc mật khẩu từ configuration mỗi khi bị thách thức (401), nên đổi tại chỗ là đủ.
@@ -87,15 +106,23 @@ export class VoiceSDK {
 
   protected scheduleTokenRefresh(remainingMs: number): void {
     if (this.tokenTimer) clearTimeout(this.tokenTimer);
-    const delay = Math.max(TOKEN_REFRESH_MIN_MS, remainingMs * TOKEN_REFRESH_RATIO);
+    // Token dùng chung nhiều tab có thể chỉ còn 20 giây: không ép chờ 30 giây tới sau hạn.
+    const delay = remainingMs > 0
+      ? Math.max(1000, remainingMs * TOKEN_REFRESH_RATIO)
+      : TOKEN_REFRESH_MIN_MS;
     this.tokenTimer = setTimeout(async () => {
-      if (this.destroyed) return;
+      this.tokenTimer = null;
+      if (this.destroyed || !this.connectionWanted) return;
+      const lifecycle = this.lifecycle;
       try {
         await this.refreshToken();
-        // Đăng ký lại ngay bằng mật khẩu mới để Asterisk không giữ phiên của token cũ.
-        await this.registerer?.register();
-      } catch {
-        this.scheduleTokenRefresh(0);
+        this.assertCurrent(lifecycle);
+        // Đợi phản hồi REGISTER thật, không coi việc gửi request là đã đăng ký.
+        await this.registerWithRecovery(lifecycle);
+      } catch (err) {
+        if (!this.isCurrent(lifecycle)) return;
+        this.setConnectionState('disconnected');
+        this.handleConnectionFailure(err);
       }
     }, delay);
   }
@@ -133,16 +160,47 @@ export class VoiceSDK {
     };
   }
 
-  async register(): Promise<void> {
-    if (!this.config) throw new Error('VoiceSDK chưa được init()');
+  register(): Promise<void> {
+    if (this.destroyed) return Promise.reject(new Error('VoiceSDK đã bị hủy'));
+    if (!this.config) return Promise.reject(new Error('VoiceSDK chưa được init()'));
+    if (this.connectPromise) return this.connectPromise;
+    if (this.reconnectPromise) return this.reconnectPromise;
+    if (this.connectionState === 'registered') return Promise.resolve();
+
+    this.clearConnectionTimers();
+    const stopped = this.releaseAgent();
+    const lifecycle = ++this.lifecycle;
+    this.connectionWanted = true;
+    this.setConnectionState('connecting');
+    const cancelled = new Promise<void>((_, reject) => {
+      this.cancelConnect = () => reject(new ConnectionCancelled());
+    });
+    const task = this.startRegistration(lifecycle, stopped);
+    const pending = Promise.race([task, cancelled]).catch((err) => {
+      if (this.isCurrent(lifecycle)) this.handleConnectionFailure(err);
+      throw err;
+    }).finally(() => {
+      if (this.connectPromise === pending) {
+        this.connectPromise = null;
+        this.cancelConnect = null;
+      }
+    });
+    this.connectPromise = pending;
+    return pending;
+  }
+
+  protected async startRegistration(lifecycle: number, stopped: Promise<void>): Promise<void> {
+    await stopped;
+    this.assertCurrent(lifecycle);
     const { server, extension, password, domain: sipDomain } = this.sip ?? (await this.refreshToken());
-    const { displayName } = this.config;
+    this.assertCurrent(lifecycle);
+    const { displayName } = this.config!;
     // Tenant nằm ở domain SIP (101@acme.kallo.local); không có thì dùng hostname (tenant mặc định).
     const domain = sipDomain || new URL(server).hostname;
     const uri = UserAgent.makeURI(`sip:${extension}@${domain}`);
     if (!uri) throw new Error(`SIP URI không hợp lệ: sip:${extension}@${domain}`);
 
-    this.ua = new UserAgent({
+    const ua = this.createUserAgent({
       uri,
       displayName: displayName || `Ext ${extension}`,
       authorizationUsername: extension,
@@ -152,93 +210,142 @@ export class VoiceSDK {
         peerConnectionConfiguration: this.getPeerConfig(),
       },
       delegate: {
-        onInvite: (invitation: Invitation) => this.handleIncomingInvite(invitation),
+        onInvite: (invitation: Invitation) => {
+          if (!this.isCurrent(lifecycle) || this.ua !== ua) {
+            void invitation.reject({ statusCode: 480 }).catch(() => undefined);
+            return;
+          }
+          this.handleIncomingInvite(invitation);
+        },
       },
       logLevel: 'warn',
     });
-
+    this.ua = ua;
     this.attachTransportLifecycle();
-    await this.ua.start();
+    await ua.start();
+    if (!this.isCurrent(lifecycle)) {
+      await ua.stop();
+      throw new ConnectionCancelled();
+    }
+    this.ensureRegisterer(ua, lifecycle);
+    await this.registerWithRecovery(lifecycle);
+  }
 
-    this.registerer = new Registerer(this.ua, { expires: 120 });
-    this.registerer.stateChange.addListener((state) => {
-      if (state === RegistererState.Registered) {
-        this.emitter.emit('registered', { extension });
-      } else if (state === RegistererState.Unregistered) {
-        this.emitter.emit('unregistered', { extension });
+  protected createUserAgent(options: UserAgentOptions): UserAgent {
+    return new UserAgent(options);
+  }
+
+  protected createRegisterer(ua: UserAgent): Registerer {
+    return new Registerer(ua, { expires: 120, refreshFrequency: 75 });
+  }
+
+  protected ensureRegisterer(ua: UserAgent, lifecycle: number): void {
+    if (this.registerer && this.registerer.state !== RegistererState.Terminated) return;
+    const registerer = this.createRegisterer(ua);
+    this.registerer = registerer;
+    registerer.stateChange.addListener((state) => {
+      if (!this.isCurrent(lifecycle) || this.registerer !== registerer) return;
+      if (state === RegistererState.Registered && ua.isConnected()) {
+        this.markRegistered();
+      } else if (state === RegistererState.Unregistered || state === RegistererState.Terminated) {
+        this.setConnectionState('disconnected');
+        this.emitter.emit('unregistered', { extension: this.sip?.extension ?? '' });
+        // REGISTER chủ động tự xử lý lỗi; trường hợp này còn bắt hết hạn/refresh tự động của SIP.js.
+        if (!this.registerPromise) this.scheduleReconnect();
       }
     });
+  }
 
+  protected async registerWithRecovery(lifecycle: number): Promise<void> {
     try {
       await this.sendRegister();
     } catch (err) {
-      // Voice-token có thể vừa bị tab khác thay: xin token mới và thử lại đúng một lần.
-      if (!this.config.tokenProvider || !(err instanceof AuthRejected)) throw err;
+      this.assertCurrent(lifecycle);
+      if (!this.config?.tokenProvider || !(err instanceof AuthRejected)) throw err;
       await this.refreshToken();
+      this.assertCurrent(lifecycle);
+      // Nhường SIP.js hoàn tất callback 401/403 và bỏ cờ request đang chờ.
+      await Promise.resolve();
       await this.sendRegister();
     }
+    this.assertCurrent(lifecycle);
+    if (this.connectionState !== 'registered') throw new Error('Máy nhánh chưa được tổng đài xác nhận');
   }
 
   protected sendRegister(): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      this.registerer!
-        .register({
+    if (this.registerPromise) return this.registerPromise;
+    const ua = this.ua;
+    const registerer = this.registerer;
+    const lifecycle = this.lifecycle;
+    if (!ua || !registerer || !ua.isConnected()) {
+      return Promise.reject(new Error('Chưa kết nối tới tổng đài'));
+    }
+    const task = new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const timeout = setTimeout(() => finish(new Error('Tổng đài không phản hồi đăng ký trong 30 giây')), 30_000);
+      const finish = (err?: unknown) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        this.cancelRegister = null;
+        if (err) reject(err);
+        else resolve();
+      };
+      this.cancelRegister = () => finish(new ConnectionCancelled());
+      try {
+        registerer.register({
           requestDelegate: {
             onAccept: () => {
-              this.retryingAuth = false;
-              resolve();
+              if (!this.isCurrent(lifecycle) || this.ua !== ua || !ua.isConnected() ||
+                  (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+                finish(new ConnectionCancelled());
+                return;
+              }
+              this.markRegistered();
+              finish();
             },
             onReject: (res) => {
               const code = res.message.statusCode || 401;
               const reason = res.message.reasonPhrase || 'Authentication failed';
-              if ((code === 401 || code === 403) && this.config?.tokenProvider && !this.retryingAuth) {
-                // Để register() tự xin token mới; chỉ báo lỗi nếu lần thử lại cũng thất bại.
-                this.retryingAuth = true;
-                reject(new AuthRejected(code));
-                return;
-              }
-              this.retryingAuth = false;
-              this.emitter.emit('error', {
-                code: code === 401 || code === 403 ? 'AUTH_FAILED' : `SIP_${code}`,
-                message: `Đăng ký thất bại (${code}): ${reason}`,
-              });
-              reject(new Error(`Register rejected: ${code} ${reason}`));
+              finish(code === 401 || code === 403 ? new AuthRejected(code) : new Error(`Đăng ký thất bại (${code}): ${reason}`));
             },
           },
-        })
-        .catch((err) => {
-          this.emitter.emit('error', {
-            code: 'REGISTER_ERROR',
-            message: err instanceof Error ? err.message : String(err),
-            cause: err,
-          });
-          reject(err);
-        });
+        }).catch(finish);
+      } catch (err) {
+        finish(err);
+      }
     });
+    const pending = task.finally(() => {
+      if (this.registerPromise === pending) this.registerPromise = null;
+    });
+    this.registerPromise = pending;
+    return pending;
   }
 
-  async unregister(): Promise<void> {
-    if (this.tokenTimer) {
-      clearTimeout(this.tokenTimer);
-      this.tokenTimer = null;
-    }
-    if (this.session) {
-      await this.hangup().catch(() => undefined);
-    }
-    if (this.registerer) {
-      try {
-        await this.registerer.unregister();
-      } catch {
-        // bỏ qua lỗi khi socket đã đóng
-      }
-    }
-    if (this.ua) {
-      await this.ua.stop();
-    }
+  unregister(): Promise<void> {
+    this.connectionWanted = false;
+    this.lifecycle++;
+    this.cancelConnect?.();
+    this.cancelConnect = null;
+    this.connectPromise = null;
+    this.reconnectPromise = null;
+    this.cancelRegister?.();
+    this.registerPromise = null;
+    this.clearConnectionTimers();
+    this.removeNetworkListeners();
+    this.reconnectAttempt = 0;
+    this.endLocalSession();
+    this.sip = this.config && !this.config.tokenProvider ? this.sip : null;
+    this.tokenIceServers = undefined;
+    this.setConnectionState('idle');
+    this.emitter.emit('unregistered', { extension: this.config && !this.config.tokenProvider ? this.config.extension : '' });
+    return this.releaseAgent();
   }
 
   async call(targetNumber: string): Promise<void> {
-    if (!this.ua || !this.sip) throw new Error('Chưa đăng ký VoiceSDK');
+    if (this.connectionState !== 'registered' || !this.ua?.isConnected() || !this.sip) {
+      throw new Error('Máy nhánh chưa sẵn sàng, hãy chờ đăng ký thành công');
+    }
     if (this.session) throw new Error('Đang có cuộc gọi hoạt động');
     const domain = this.sip.domain || new URL(this.sip.server).hostname;
     const target = UserAgent.makeURI(`sip:${targetNumber}@${domain}`);
@@ -393,7 +500,7 @@ export class VoiceSDK {
 
   protected bindSession(session: Session): void {
     session.stateChange.addListener((state) => {
-      if (!this.callInfo) return;
+      if (this.session !== session || !this.callInfo) return;
       if (state === SessionState.Established) {
         this.callInfo.state = 'active';
         this.callInfo.startedAt = new Date().toISOString();
@@ -441,47 +548,176 @@ export class VoiceSDK {
   }
 
   protected attachTransportLifecycle(): void {
-    if (!this.ua) return;
-    this.ua.transport.onDisconnect = (err?: Error) => {
-      if (this.destroyed || !this.config?.autoReconnect) return;
-      if (err) {
-        this.scheduleReconnect();
+    const ua = this.ua;
+    if (!ua) return;
+    // Không ghi đè callback của SIP.js: nó cần được gọi để dọn transaction khi socket đóng.
+    const onDisconnect = ua.transport.onDisconnect;
+    ua.transport.onDisconnect = (err?: Error) => {
+      try { onDisconnect?.(err); }
+      finally {
+        if (this.ua === ua && this.connectionWanted && !this.destroyed) this.handleTransportLost();
       }
     };
     if (typeof window !== 'undefined' && !this.onlineHandler) {
       this.onlineHandler = () => {
-        if (!this.destroyed && this.config?.autoReconnect && this.reconnectAttempt > 0) {
+        if (this.connectionWanted && this.connectionState !== 'registered') {
           this.scheduleReconnect(100);
         }
       };
+      this.offlineHandler = () => {
+        if (this.connectionWanted) this.handleTransportLost();
+      };
       window.addEventListener('online', this.onlineHandler);
+      window.addEventListener('offline', this.offlineHandler);
     }
   }
 
+  protected handleTransportLost(): void {
+    this.cancelRegister?.();
+    this.clearConnectionTimers();
+    this.setConnectionState('disconnected');
+    this.emitter.emit('unregistered', { extension: this.sip?.extension ?? '' });
+    this.scheduleReconnect();
+  }
+
   protected scheduleReconnect(overrideDelayMs?: number): void {
-    if (this.destroyed || !this.ua || !this.config) return;
-    if (this.reconnectTimer) {
+    if (!this.connectionWanted || this.destroyed || !this.ua || !this.config?.autoReconnect) return;
+    if (this.reconnectPromise) return;
+    if (this.reconnectTimer && overrideDelayMs === undefined) return;
+    if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
     this.reconnectAttempt += 1;
     const attempt = this.reconnectAttempt;
+    this.setConnectionState('reconnecting');
     this.emitter.emit('connectionLost', { attempt });
 
     const delayMs = overrideDelayMs ?? Math.min(1000 * Math.pow(2, attempt - 1), 30000);
-    this.reconnectTimer = setTimeout(async () => {
-      if (this.destroyed || !this.ua || !this.config) return;
-      try {
-        await this.ua.reconnect();
-        if (this.registerer) {
-          await this.registerer.register();
-        }
-        this.reconnectAttempt = 0;
-        this.emitter.emit('reconnected', { extension: this.sip?.extension ?? '' });
-      } catch {
+    const lifecycle = this.lifecycle;
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (!this.isCurrent(lifecycle) || this.reconnectPromise) return;
+      if (this.connectPromise) {
         this.scheduleReconnect();
+        return;
       }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        this.scheduleReconnect();
+        return;
+      }
+      const pending = this.reconnect(lifecycle).catch((err) => {
+        if (!this.isCurrent(lifecycle)) return;
+        this.handleConnectionFailure(err, false);
+      }).finally(() => {
+        if (this.reconnectPromise === pending) {
+          this.reconnectPromise = null;
+          if (this.isCurrent(lifecycle) && this.connectionState !== 'registered' && this.connectionState !== 'error') {
+            this.scheduleReconnect();
+          }
+        }
+      });
+      this.reconnectPromise = pending;
     }, delayMs);
+  }
+
+  protected async reconnect(lifecycle: number): Promise<void> {
+    const ua = this.ua!;
+    if (ua.state === UserAgentState.Started) await ua.reconnect();
+    else await ua.start();
+    if (!this.isCurrent(lifecycle)) {
+      await ua.stop();
+      throw new ConnectionCancelled();
+    }
+    this.assertCurrent(lifecycle);
+    this.ensureRegisterer(ua, lifecycle);
+    // Backend/Asterisk có thể đã restart và thu hồi token cũ trong lúc mất mạng.
+    if (this.config?.tokenProvider) await this.refreshToken();
+    this.assertCurrent(lifecycle);
+    await this.registerWithRecovery(lifecycle);
+    this.assertCurrent(lifecycle);
+    this.reconnectAttempt = 0;
+    this.emitter.emit('reconnected', { extension: this.sip?.extension ?? '' });
+  }
+
+  protected handleConnectionFailure(err: unknown, retry = true): void {
+    if (err instanceof ConnectionCancelled && !this.connectionWanted) return;
+    const fatal = err instanceof AuthRejected;
+    if (fatal) {
+      this.connectionWanted = false;
+      this.clearConnectionTimers();
+    }
+    this.setConnectionState(fatal || !this.config?.autoReconnect || !this.ua ? 'error' : 'disconnected');
+    this.emitter.emit('error', {
+      code: fatal ? 'AUTH_FAILED' : 'REGISTER_ERROR',
+      message: err instanceof Error ? err.message : String(err),
+    });
+    if (!fatal && retry) this.scheduleReconnect();
+  }
+
+  protected markRegistered(): void {
+    if (!this.connectionWanted || !this.ua?.isConnected()) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    const changed = this.connectionState !== 'registered';
+    this.setConnectionState('registered');
+    if (changed) this.emitter.emit('registered', { extension: this.sip?.extension ?? '' });
+  }
+
+  protected setConnectionState(state: VoiceConnectionState): void {
+    if (this.connectionState === state) return;
+    this.connectionState = state;
+    this.emitter.emit('connectionState', { state, extension: this.sip?.extension ?? '' });
+  }
+
+  protected isCurrent(lifecycle: number): boolean {
+    return lifecycle === this.lifecycle && this.connectionWanted && !this.destroyed;
+  }
+
+  protected assertCurrent(lifecycle: number): void {
+    if (!this.isCurrent(lifecycle)) throw new ConnectionCancelled();
+  }
+
+  protected clearConnectionTimers(): void {
+    if (this.tokenTimer !== null) clearTimeout(this.tokenTimer);
+    if (this.reconnectTimer !== null) clearTimeout(this.reconnectTimer);
+    this.tokenTimer = null;
+    this.reconnectTimer = null;
+  }
+
+  protected removeNetworkListeners(): void {
+    if (typeof window !== 'undefined') {
+      if (this.onlineHandler) window.removeEventListener('online', this.onlineHandler);
+      if (this.offlineHandler) window.removeEventListener('offline', this.offlineHandler);
+    }
+    this.onlineHandler = null;
+    this.offlineHandler = null;
+  }
+
+  protected endLocalSession(): void {
+    if (!this.callInfo) return;
+    const ended: CallInfo = { ...this.callInfo, state: 'ended' };
+    this.cleanupSession();
+    this.emitter.emit('callEnded', ended);
+  }
+
+  protected releaseAgent(): Promise<void> {
+    const ua = this.ua;
+    this.ua = null;
+    this.registerer = null;
+    this.cancelRegister?.();
+    this.registerPromise = null;
+    const previous = this.stopPromise;
+    this.stopPromise = previous.catch(() => undefined).then(async () => {
+      // stop() của SIP.js dọn cả session và Registerer, bao gồm timer refresh.
+      if (ua) await ua.stop();
+    });
+    return this.stopPromise;
+  }
+
+  getConnectionState(): VoiceConnectionState {
+    return this.connectionState;
   }
 
   getState(): CallInfo | null {
@@ -498,18 +734,6 @@ export class VoiceSDK {
 
   async destroy(): Promise<void> {
     this.destroyed = true;
-    if (this.tokenTimer) {
-      clearTimeout(this.tokenTimer);
-      this.tokenTimer = null;
-    }
-    if (this.reconnectTimer) {
-      clearTimeout(this.reconnectTimer);
-      this.reconnectTimer = null;
-    }
-    if (typeof window !== 'undefined' && this.onlineHandler) {
-      window.removeEventListener('online', this.onlineHandler);
-      this.onlineHandler = null;
-    }
     await this.unregister();
     if (this.remoteAudio) {
       this.remoteAudio.srcObject = null;
@@ -525,4 +749,8 @@ class AuthRejected extends Error {
   constructor(readonly code: number) {
     super(`Register rejected: ${code}`);
   }
+}
+
+class ConnectionCancelled extends Error {
+  constructor() { super('Thao tác kết nối đã được hủy'); }
 }

@@ -1,5 +1,24 @@
 # Kịch bản Demo thiết bị thật (Wi-Fi / 4G) & Video dự phòng
 
+## Kiểm tra Phase 1 — ổn định kết nối local
+
+Đây là Phase 1 của kế hoạch ổn định nghe gọi, khác nhóm tính năng P1 trong roadmap production.
+
+1. SDK: chạy `npm run typecheck`, `npm run build`, `npm test` trong `packages/sdk`.
+2. Dashboard: chạy `npm run typecheck`, `npm run build` trong `packages/dashboard`.
+3. Từ gốc repo: `node scripts/verify-sdk-connection.mjs` kiểm tra REGISTER thật bằng máy nhánh 102.
+4. Mở Bàn làm việc: kết nối 101; bấm kết nối lặp không được sinh phiên trùng.
+5. Ngắt chủ động: phải Offline ngay; bật/tắt mạng sau đó không được tự Online lại.
+6. Kết nối rồi ngắt mạng: chuyển sang mất kết nối/đang thử lại, chặn gọi mới; có mạng lại phải được tổng đài chấp nhận trước khi Online.
+7. Bấm Hủy khi đang kết nối/thử lại: phản hồi muộn không được làm Online lại.
+8. Kết nối máy nhánh khác sau khi ngắt: không còn listener/timer/phiên của máy cũ.
+9. Đăng xuất trong lúc chờ token hoặc thử lại: không tự đăng ký lại khi đã về trang đăng nhập.
+10. Hai hồ sơ trình duyệt cùng máy nhánh: kiểm tra thời điểm làm mới token và nhận cuộc gọi mới sau phục hồi.
+
+Tự động đã kiểm tra SDK với SIP giả lập và REGISTER thật trên Asterisk local.
+Các bước trình duyệt, mất mạng thiết bị thật và hai tab vẫn cần nghiệm thu thủ công.
+Script REGISTER không xác nhận được micro, loa hoặc âm thanh hai chiều.
+
 Ưu tiên hiện tại: [kiểm thử local và kết quả Phase 0](LOCAL_BASELINE.md).
 Các bước CRM demo bên dưới là kịch bản cũ, chưa được xác nhận trong Phase 0.
 

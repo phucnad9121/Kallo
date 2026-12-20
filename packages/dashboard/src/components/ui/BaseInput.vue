@@ -17,8 +17,9 @@
         :placeholder="placeholder"
         :required="required"
         :maxlength="maxlength"
+        :disabled="disabled"
         @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
-        class="w-full py-0.5 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
+        class="w-full py-0.5 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
       />
     </div>
   </div>
@@ -33,6 +34,7 @@ defineProps<{
   icon?: string;
   required?: boolean;
   maxlength?: number;
+  disabled?: boolean;
 }>();
 
 defineEmits<{

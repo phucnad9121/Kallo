@@ -49,6 +49,7 @@ export interface VoiceSDKTokenConfig extends VoiceSDKBaseConfig {
 export type VoiceSDKConfig = VoiceSDKPasswordConfig | VoiceSDKTokenConfig;
 
 export type CallDirection = "inbound" | "outbound";
+export type VoiceConnectionState = "idle" | "connecting" | "registered" | "disconnected" | "reconnecting" | "error";
 export type CallState = "idle" | "ringing" | "connecting" | "active" | "held" | "ended";
 
 export interface CallInfo {
@@ -69,6 +70,7 @@ export interface VoiceSDKError {
 }
 
 export interface VoiceSDKEventMap {
+  connectionState: { state: VoiceConnectionState; extension: string };
   registered: { extension: string };
   unregistered: { extension: string };
   incomingCall: CallInfo;
@@ -103,6 +105,7 @@ export declare class VoiceSDK {
   blindTransfer(targetNumber: string): Promise<void>;
 
   getState(): CallInfo | null;
+  getConnectionState(): VoiceConnectionState;
 
   on<K extends VoiceSDKEventName>(event: K, listener: VoiceSDKListener<K>): () => void;
   off<K extends VoiceSDKEventName>(event: K, listener: VoiceSDKListener<K>): void;

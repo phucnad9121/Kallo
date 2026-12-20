@@ -6,6 +6,7 @@ export type {
   VoiceToken,
   VoiceTokenProvider,
   CallDirection,
+  VoiceConnectionState,
   CallState,
   CallInfo,
   VoiceSDKError,
