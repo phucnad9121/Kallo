@@ -13,6 +13,7 @@ import { defaultSessionDescriptionHandlerFactory } from 'sip.js/lib/platform/web
 import type { SessionDescriptionHandler, SessionDescriptionHandlerOptions } from 'sip.js/lib/platform/web';
 import { TypedEventEmitter } from './events';
 import { VoiceMedia, MediaCancelled } from './media';
+import { selectIceServers, validateNetwork } from './network';
 import type {
   CallInfo,
   IceServerConfig,
@@ -100,6 +101,7 @@ export class VoiceSDK {
       throw err;
     }
     if (lifecycle !== this.lifecycle || this.destroyed) throw new ConnectionCancelled();
+    validateNetwork(tok.server, selectIceServers(this.config?.iceServers ?? tok.ice_servers, this.config?.turnTransport), this.config?.iceTransportPolicy === 'relay');
     this.sip = { server: tok.server, extension: tok.extension, password: tok.password, ...(tok.domain ? { domain: tok.domain } : {}) };
     this.tokenIceServers = tok.ice_servers;
     // SIP.js đọc mật khẩu từ configuration mỗi khi bị thách thức (401), nên đổi tại chỗ là đủ.
@@ -134,7 +136,8 @@ export class VoiceSDK {
   protected getPeerConfig(): RTCConfiguration {
     const cfg: RTCConfiguration = {};
     // Mảng rỗng là cấu hình có chủ đích: không rơi về TURN của token hoặc STUN mặc định.
-    const ice = this.config?.iceServers ?? this.tokenIceServers;
+    const ice = selectIceServers(this.config?.iceServers ?? this.tokenIceServers, this.config?.turnTransport);
+    if (this.sip) validateNetwork(this.sip.server, ice, this.config?.iceTransportPolicy === 'relay');
     if (ice !== undefined) {
       cfg.iceServers = ice as RTCIceServer[];
     } else if (this.sip && ['localhost', '127.0.0.1', '[::1]'].includes(new URL(this.sip.server).hostname)) {
@@ -680,14 +683,15 @@ export class VoiceSDK {
 
   protected handleConnectionFailure(err: unknown, retry = true): void {
     if (err instanceof ConnectionCancelled && !this.connectionWanted) return;
-    const fatal = err instanceof AuthRejected;
+    const network = (err as { code?: string })?.code === 'NETWORK_CONFIG_ERROR';
+    const fatal = err instanceof AuthRejected || network;
     if (fatal) {
       this.connectionWanted = false;
       this.clearConnectionTimers();
     }
     this.setConnectionState(fatal || !this.config?.autoReconnect || !this.ua ? 'error' : 'disconnected');
     this.emitter.emit('error', {
-      code: fatal ? 'AUTH_FAILED' : 'REGISTER_ERROR',
+      code: network ? 'NETWORK_CONFIG_ERROR' : fatal ? 'AUTH_FAILED' : 'REGISTER_ERROR',
       message: err instanceof Error ? err.message : String(err),
     });
     if (!fatal && retry) this.scheduleReconnect();

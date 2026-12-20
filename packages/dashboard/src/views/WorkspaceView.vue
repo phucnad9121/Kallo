@@ -543,6 +543,17 @@
               </div>
             </template>
 
+            <details v-if="!sp.isOnline && !['connecting', 'reconnecting'].includes(sp.regStatus)" class="text-xs rounded-2xl border border-stone-200 p-3">
+              <summary class="cursor-pointer">Kiểm tra đường mạng</summary>
+              <label class="flex gap-2 items-center mt-3"><input v-model="sp.forceRelay" type="checkbox" />Bắt buộc dùng TURN relay</label>
+              <BaseSelect v-if="sp.forceRelay" v-model="sp.turnTransport" label="Kết nối tới TURN" class="mt-3">
+                <option value="auto">Tự chọn đường TURN</option>
+                <option value="udp">Chỉ TURN/UDP</option>
+                <option value="tcp">Chỉ TURN/TCP</option>
+                <option value="tls">Chỉ TURN/TLS</option>
+              </BaseSelect>
+              <p class="text-stone-500 mt-2">Áp dụng khi kết nối máy nhánh tiếp theo. Cần cấu hình TURN trên máy chủ.</p>
+            </details>
             <AudioStatusPanel
               :status="sp.mediaStatus"
               :stats="sp.mediaStats"

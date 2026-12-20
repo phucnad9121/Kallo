@@ -10,8 +10,8 @@
 set -eu
 
 # Cổng mở ra internet: SSH, HTTPS (reverse proxy wss/https), SIP trunk, TURN, dải relay TURN.
-TCP_PORTS="22 443 3478"
-UDP_PORTS="3478 49160:49200"
+TCP_PORTS="22 80 443 3478 5349"
+UDP_PORTS="3478 10000:10100 49160:49200"
 # Chỉ mở 5060/udp khi đã đấu SIP Trunk; giới hạn theo IP nhà mạng (VIETTEL_TRUNK_MATCH).
 TRUNK_IPS=$(sed -n 's/^VIETTEL_TRUNK_MATCH=//p' "$(dirname "$0")/../.env" 2>/dev/null | tr -d '\r' | tr ',' ' ')
 
@@ -35,9 +35,14 @@ EXT=${EXT:-eth0}
 R iptables -F DOCKER-USER
 R iptables -A DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
 R iptables -A DOCKER-USER ! -i "$EXT" -j RETURN
-R iptables -A DOCKER-USER -i "$EXT" -p tcp -m multiport --dports 443,3478 -j RETURN
-R iptables -A DOCKER-USER -i "$EXT" -p udp -m multiport --dports 3478,49160:49200 -j RETURN
+# DOCKER-USER chạy sau DNAT: xét cổng public ban đầu, tránh mở cả web 5173 -> 80.
+for p in 80 443 3478 5349; do R iptables -A DOCKER-USER -i "$EXT" -p tcp -m conntrack --ctorigdstport "$p" --ctdir ORIGINAL -j RETURN; done
+for p in 3478 10000:10100 49160:49200; do R iptables -A DOCKER-USER -i "$EXT" -p udp -m conntrack --ctorigdstport "$p" --ctdir ORIGINAL -j RETURN; done
 for ip in $TRUNK_IPS; do R iptables -A DOCKER-USER -i "$EXT" -s "$ip" -p udp --dport 5060 -j RETURN; done
 R iptables -A DOCKER-USER -i "$EXT" -j DROP
 R ufw --force enable
-echo "Tường lửa đã áp dụng. Kèm fail2ban: docker compose --profile security up -d fail2ban"
+if [ "$MODE" = --dry-run ]; then
+  echo "Chỉ xem trước: chưa thay đổi tường lửa."
+else
+  echo "Tường lửa đã áp dụng. Kèm fail2ban: docker compose --profile security up -d fail2ban"
+fi

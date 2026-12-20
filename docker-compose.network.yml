@@ -1,0 +1,17 @@
+# HTTPS/WSS qua Caddy + TURN/TLS. Chứng chỉ TURN phải hợp lệ cho TURN hostname.
+# docker compose -f docker-compose.yml -f docker-compose.network.yml --profile prod up -d --build
+services:
+  coturn:
+    command:
+      - "--tls-listening-port=5349"
+      - "--cert=/etc/coturn/tls/fullchain.pem"
+      - "--pkey=/etc/coturn/tls/privkey.pem"
+    volumes:
+      - ${TURN_TLS_DIR:?thư mục chứng chỉ TURN}:/etc/coturn/tls:ro
+    ports:
+      - "5349:5349/tcp"
+  web:
+    build:
+      args:
+        VITE_API_BASE: ""
+        VITE_WS_BASE: ""

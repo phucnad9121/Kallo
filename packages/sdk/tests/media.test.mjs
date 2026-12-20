@@ -216,8 +216,9 @@ test('chẩn đoán chỉ lấy audio, chuyển giây sang ms và lấy RTT từ
     { id: 'pcmu', type: 'codec', mimeType: 'audio/PCMU', clockRate: 8000 },
     { id: 'transport', type: 'transport', selectedCandidatePairId: 'selected' },
     { id: 'wrong', type: 'candidate-pair', state: 'succeeded', nominated: true, currentRoundTripTime: 9 },
-    { id: 'selected', type: 'candidate-pair', state: 'succeeded', currentRoundTripTime: 0.04, localCandidateId: 'relay' },
-    { id: 'relay', type: 'local-candidate', candidateType: 'relay', address: 'private-test-address' },
+    { id: 'selected', type: 'candidate-pair', state: 'succeeded', currentRoundTripTime: 0.04, localCandidateId: 'relay', remoteCandidateId: 'remote' },
+    { id: 'relay', type: 'local-candidate', candidateType: 'relay', protocol: 'udp', relayProtocol: 'tls', address: 'private-test-address' },
+    { id: 'remote', type: 'remote-candidate', candidateType: 'host', address: 'private-test-address' },
   ];
   pc.report = new Map(rows.map((row) => [row.id, row]));
   h.media.begin('call-1'); h.media.bind(pc, 'call-1', false);
@@ -227,6 +228,9 @@ test('chẩn đoán chỉ lấy audio, chuyển giây sang ms và lấy RTT từ
   assert.equal(stats.jitterMs, 3); assert.equal(stats.roundTripTimeMs, 40);
   assert.match(stats.sendCodec, /opus.*48000/); assert.match(stats.receiveCodec, /PCMU.*8000/);
   assert.equal(stats.candidateType, 'relay');
+  assert.equal(stats.remoteCandidateType, 'host');
+  assert.equal(stats.transportProtocol, 'udp');
+  assert.equal(stats.relayProtocol, 'tls');
   assert.equal(JSON.stringify(stats).includes('private-test-address'), false);
   h.media.stop();
 });

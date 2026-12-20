@@ -12,6 +12,36 @@ const deferred = () => {
   return { promise, resolve, reject };
 };
 
+test('cấu hình relay thiếu TURN dừng trước SIP và không lặp reconnect', async () => {
+  const h = harness({ ...credentials, iceTransportPolicy: 'relay' });
+  await assert.rejects(h.sdk.register(), { code: 'NETWORK_CONFIG_ERROR' });
+  assert.equal(h.agents.length, 0);
+  assert.equal(h.sdk.getConnectionState(), 'error');
+  assert.equal(h.timers.size, 0);
+  assert.ok(h.events.some((event) => event.code === 'NETWORK_CONFIG_ERROR'));
+});
+
+test('trang ở xa từ chối SIP/TURN loopback và WS không an toàn', async () => {
+  for (const config of [credentials, { ...credentials, server: 'ws://pbx.example.org/sip' },
+    { ...credentials, server: 'wss://pbx.example.org/sip', iceServers: [{ urls: 'turn:localhost:3478', username: 'test', credential: 'test' }] }]) {
+    const h = harness(config);
+    h.context.location = { protocol: 'https:', hostname: 'pbx.example.org' };
+    await assert.rejects(h.sdk.register(), { code: 'NETWORK_CONFIG_ERROR' });
+    assert.equal(h.agents.length, 0);
+  }
+});
+
+test('token public hợp lệ truyền TURN và chính sách relay tới SIP.js', async () => {
+  const servers = [{ urls: ['turn:turn.example.org:3478?transport=tcp', 'turns:turn.example.org:5349?transport=tcp'], username: 'test', credential: 'test' }];
+  const h = harness({ tokenProvider: async () => ({ ...credentials, server: 'wss://pbx.example.org/sip', ice_servers: servers, expires_at: new Date(Date.now() + 3600000).toISOString() }), iceTransportPolicy: 'relay' });
+  h.context.location = { protocol: 'https:', hostname: 'pbx.example.org' };
+  await h.sdk.register();
+  const config = h.agents[0].options.sessionDescriptionHandlerFactoryOptions.peerConnectionConfiguration;
+  assert.equal(config.iceServers, servers);
+  assert.equal(config.iceTransportPolicy, 'relay');
+  await h.sdk.unregister();
+});
+
 // Chạy SDK thật từ bundle; chỉ thay biên SIP/network và đồng hồ để tái hiện race có kiểm soát.
 function harness(config = credentials) {
   const timers = new Map();

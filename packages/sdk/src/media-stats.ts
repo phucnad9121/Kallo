@@ -17,7 +17,8 @@ export function audioStats(report: RTCStatsReport, callId: string): VoiceMediaSt
     const row = items.map((item) => report.get(item.codecId)).find((item) => item?.mimeType);
     return row ? `${row.mimeType}${num(row.clockRate) !== null ? ` (${row.clockRate} Hz)` : ''}` : null;
   };
-  const selectedId = rows.find((row) => row.type === 'transport' && row.selectedCandidatePairId)?.selectedCandidatePairId;
+  const audioTransport = [...outgoing, ...incoming].map((row) => report.get(row.transportId)).find((row) => row?.selectedCandidatePairId);
+  const selectedId = (audioTransport || rows.find((row) => row.type === 'transport' && row.selectedCandidatePairId))?.selectedCandidatePairId;
   const pair = (selectedId ? report.get(selectedId) : undefined) || rows.find((row) =>
     row.type === 'candidate-pair' && row.state === 'succeeded' && row.nominated);
   const remote = rows.find((row) => row.type === 'remote-inbound-rtp' && audio(row) && num(row.roundTripTime) !== null);
@@ -33,5 +34,8 @@ export function audioStats(report: RTCStatsReport, callId: string): VoiceMediaSt
     roundTripTimeMs: rtt === null ? null : rtt * 1000,
     sendCodec: codec(outgoing), receiveCodec: codec(incoming),
     candidateType: pair ? report.get(pair.localCandidateId)?.candidateType ?? null : null,
+    remoteCandidateType: pair ? report.get(pair.remoteCandidateId)?.candidateType ?? null : null,
+    transportProtocol: pair ? report.get(pair.localCandidateId)?.protocol ?? null : null,
+    relayProtocol: pair ? report.get(pair.localCandidateId)?.relayProtocol ?? null : null,
   };
 }

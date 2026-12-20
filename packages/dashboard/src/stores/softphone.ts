@@ -21,6 +21,8 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   const mediaIssue = ref('');
   const microphoneMessage = ref('');
   const mediaBusy = ref(false);
+  const forceRelay = ref(false);
+  const turnTransport = ref<'auto' | 'udp' | 'tcp' | 'tls'>('auto');
 
   sdk.on('mediaState', (status) => {
     if (status.callId !== mediaStatus.value.callId) {
@@ -165,7 +167,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
       if (version !== connectVersion) return;
       extension.value = clean;
       localStorage.setItem('kallo_sip_ext', clean);
-      sdk.init({ tokenProvider: () => fetchVoiceToken(clean, version) });
+      sdk.init({ tokenProvider: () => fetchVoiceToken(clean, version), iceTransportPolicy: forceRelay.value ? 'relay' : 'all', turnTransport: forceRelay.value ? turnTransport.value : 'auto' });
       await sdk.register();
     })();
     const pending = task.catch((e) => {
@@ -278,6 +280,8 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     mediaStats,
     mediaIssue,
     mediaBusy,
+    forceRelay,
+    turnTransport,
     microphoneMessage,
     checkMicrophone,
     retryMicrophone,
