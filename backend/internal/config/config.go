@@ -30,6 +30,9 @@ type Config struct {
 	LLMModel          string
 	VoiceWSURL        string        // địa chỉ WebSocket SIP trả cho trình duyệt kèm voice-token
 	VoiceTokenTTL     time.Duration // thời hạn mỗi voice-token
+	PublicBaseURL     string        // địa chỉ công khai của API, dùng dựng URL ghi âm ký tạm thời
+	RecordingURLTTL   time.Duration // thời hạn URL ghi âm cho hệ thống ngoài
+	WebhookAllowHTTP  bool          // cho phép đăng ký webhook http:// (chỉ nên bật khi dev)
 }
 
 func Load() Config {
@@ -53,6 +56,9 @@ func Load() Config {
 		LLMModel:          envOr("LLM_MODEL", "openai/gpt-oss-20b"),
 		VoiceWSURL:        envOr("VOICE_WS_URL", "ws://localhost:8088/ws"),
 		VoiceTokenTTL:     durationOr("VOICE_TOKEN_TTL", time.Hour),
+		PublicBaseURL:     envOr("PUBLIC_BASE_URL", "http://localhost:8081"),
+		RecordingURLTTL:   durationOr("RECORDING_URL_TTL", time.Hour),
+		WebhookAllowHTTP:  os.Getenv("WEBHOOK_ALLOW_HTTP") == "true",
 	}
 }
 

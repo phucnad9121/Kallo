@@ -60,6 +60,33 @@ type CallFilter struct {
 	Callee      string
 	Disposition string
 	AgentID     string
+	Since       time.Time // ended_at >= Since (zero = không lọc), dùng cho đối soát CRM
+	Until       time.Time // ended_at < Until (zero = không lọc)
 	Page        int
 	PageSize    int
+}
+
+// APIKey là khóa máy-với-máy cho hệ thống ngoài (CRM) theo tenant. Chỉ lưu SHA-256 của khóa;
+// khóa gốc chỉ trả về một lần lúc tạo.
+type APIKey struct {
+	ID         string     `json:"id"`
+	TenantID   string     `json:"tenant_id"`
+	Name       string     `json:"name"`
+	Prefix     string     `json:"prefix"` // vài ký tự đầu để nhận diện trên giao diện
+	Hash       string     `json:"-"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
+}
+
+// WebhookEndpoint là URL hệ thống ngoài đăng ký nhận sự kiện (call.ended, call.ai_done).
+// PrevSecret còn hiệu lực tới PrevExpiresAt sau khi xoay vòng, để bên nhận kịp cập nhật.
+type WebhookEndpoint struct {
+	ID            string    `json:"id"`
+	TenantID      string    `json:"tenant_id"`
+	URL           string    `json:"url"`
+	Events        []string  `json:"events"`
+	Secret        string    `json:"-"`
+	PrevSecret    string    `json:"-"`
+	PrevExpiresAt time.Time `json:"-"`
+	CreatedAt     time.Time `json:"created_at"`
 }

@@ -66,3 +66,12 @@ flowchart LR
 - Cổng nhạy cảm (`5038` AMI, `5432` Postgres, `6379` Redis, `8080` Backend) chỉ gắn `127.0.0.1` trong phát triển; AMI chặn `0.0.0.0/0` trong `manager.conf`.
 - Không commit `.env`, `pjsip_dev_extensions.conf` hay API key vào git.
 - Kiểm tra toàn hệ thống bằng `mingw32-make verify`, `node scripts/verify-e2e.mjs`, `scripts/verify-turn-relay.sh`, `scripts/verify-security.sh`.
+
+## Tích hợp hệ thống ngoài (CRM)
+- Xác thực: `Authorization: Bearer kallo_sk_…` (admin tạo ở `POST /integration/api-keys`), kiểm tra bằng `GET /integration/verify`.
+- Webhook: `POST` JSON `{id, type, tenant_id, created_at, data}`; `type` là `call.ended` (CDR + `recording_url`) hoặc `call.ai_done`.
+- Chữ ký: `X-Kallo-Signature: t=<unix>,v1=<hex>`, `v1 = HMAC-SHA256(secret, "<t>.<raw body>")`. Chấp nhận nếu một `v1` bất kỳ khớp
+  (sau xoay vòng có hai `v1` trong 24 giờ). Từ chối nếu `t` lệch quá 5 phút; dùng `id` để bỏ sự kiện trùng.
+- Bên nhận trả 2xx trong 10 giây; lỗi thì thử lại sau 10s, 1m, 5m, 30m, 2h. Hàng đợi nằm trong bộ nhớ, nên CRM
+  đối soát định kỳ bằng `GET /calls?since=` để bù sự kiện mất khi backend khởi động lại.
+- `recording_url` hết hạn theo `RECORDING_URL_TTL`; cần URL mới thì gọi `GET /calls/lookup?linked_id=`.

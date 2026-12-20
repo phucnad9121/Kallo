@@ -282,6 +282,18 @@ paths:
           in: query
           schema:
             type: string
+        - name: since
+          in: query
+          description: Lọc ended_at >= since (RFC3339), dùng cho đối soát của CRM
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          description: Lọc ended_at < until (RFC3339)
+          schema:
+            type: string
+            format: date-time
       responses:
         "200":
           description: OK
@@ -289,6 +301,26 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CallListResponse"
+
+  /calls/lookup:
+    get:
+      operationId: lookupCall
+      summary: Lấy một cuộc gọi theo linked_id (CRM gọi ngay sau khi cúp máy)
+      parameters:
+        - name: linked_id
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallLog"
+        "404":
+          description: Không tìm thấy
 
   /calls/originate:
     post:
@@ -319,6 +351,147 @@ paths:
           description: Audio WAV
         "206":
           description: Partial Content
+
+  /recordings/{id}:
+    get:
+      operationId: getSignedRecording
+      summary: Tải ghi âm bằng URL ký tạm thời (recording_url), không cần đăng nhập
+      security: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: exp, in: query, required: true, schema: { type: integer } }
+        - { name: sig, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Audio WAV
+        "403":
+          description: Sai chữ ký
+        "410":
+          description: URL đã hết hạn
+
+  /integration/verify:
+    get:
+      operationId: verifyApiKey
+      summary: CRM kiểm tra API key (Authorization Bearer kallo_sk_...)
+      responses:
+        "200":
+          description: Khóa hợp lệ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiKeyVerify"
+        "401":
+          description: Khóa sai hoặc đã thu hồi
+
+  /integration/api-keys:
+    get:
+      operationId: listApiKeys
+      summary: Danh sách API key của tenant (admin, không trả khóa gốc)
+      responses:
+        "200":
+          description: OK
+    post:
+      operationId: createApiKey
+      summary: Tạo API key cho hệ thống ngoài (admin); khóa gốc chỉ trả một lần
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+      responses:
+        "201":
+          description: Đã tạo
+
+  /integration/api-keys/{id}:
+    delete:
+      operationId: deleteApiKey
+      summary: Thu hồi API key (admin)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Đã thu hồi
+
+  /integration/webhooks:
+    get:
+      operationId: listWebhooks
+      summary: Danh sách webhook (không trả secret)
+      responses:
+        "200":
+          description: OK
+    post:
+      operationId: createWebhook
+      summary: Đăng ký URL webhook (https), trả secret một lần
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookRequest"
+      responses:
+        "201":
+          description: Đã tạo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Webhook"
+
+  /integration/webhooks/{id}:
+    patch:
+      operationId: updateWebhook
+      summary: Đổi URL hoặc danh sách sự kiện
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WebhookRequest"
+      responses:
+        "200":
+          description: OK
+    delete:
+      operationId: deleteWebhook
+      summary: Hủy đăng ký webhook
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Đã xóa
+
+  /integration/webhooks/{id}/rotate-secret:
+    post:
+      operationId: rotateWebhookSecret
+      summary: Xoay vòng secret; secret cũ vẫn được ký kèm thêm 24 giờ
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Secret mới
+
+  /integration/webhooks/{id}/test:
+    post:
+      operationId: testWebhook
+      summary: Gửi ngay sự kiện ping để kiểm tra URL
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Kết quả gửi
+
+  /integration/webhooks/{id}/deliveries:
+    get:
+      operationId: listWebhookDeliveries
+      summary: Lịch sử gửi gần nhất (trạng thái, số lần thử, mã HTTP)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
 
 components:
   securitySchemes:
@@ -435,8 +608,41 @@ components:
           type: integer
         billsec:
           type: integer
-        recording_path:
+        ended_at:
           type: string
+          format: date-time
+        recording_url:
+          type: string
+          description: URL ký tạm thời tải ghi âm, dùng được không cần JWT
+        recording_url_expires_at:
+          type: string
+          format: date-time
+
+    ApiKeyVerify:
+      type: object
+      required: [valid, tenant_id, key_id, events]
+      properties:
+        valid: { type: boolean }
+        tenant_id: { type: string }
+        key_id: { type: string }
+        events: { type: array, items: { type: string } }
+
+    WebhookRequest:
+      type: object
+      properties:
+        url: { type: string, description: "https:// (http:// chỉ khi WEBHOOK_ALLOW_HTTP=true)" }
+        events: { type: array, items: { type: string, enum: [call.ended, call.ai_done] } }
+
+    Webhook:
+      type: object
+      required: [id, tenant_id, url, events, created_at]
+      properties:
+        id: { type: string }
+        tenant_id: { type: string }
+        url: { type: string }
+        events: { type: array, items: { type: string } }
+        created_at: { type: string, format: date-time }
+        secret: { type: string, description: "Chỉ trả khi tạo mới hoặc xoay vòng" }
 
     CallListResponse:
       type: object

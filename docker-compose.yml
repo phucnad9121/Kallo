@@ -187,6 +187,10 @@ services:
       # Voice-token: địa chỉ WebSocket SIP trình duyệt dùng và thời hạn mỗi token (tối thiểu 1m).
       VOICE_WS_URL: ${VOICE_WS_URL:-ws://localhost:8088/ws}
       VOICE_TOKEN_TTL: ${VOICE_TOKEN_TTL:-1h}
+      # Tích hợp CRM: địa chỉ công khai của API (dựng URL ghi âm ký tạm thời) và webhook.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8081}
+      RECORDING_URL_TTL: ${RECORDING_URL_TTL:-1h}
+      WEBHOOK_ALLOW_HTTP: ${WEBHOOK_ALLOW_HTTP:-false}
       AMI_USER: kallo
       AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
       RECORDINGS_DIR: /var/spool/asterisk/recordings
@@ -198,6 +202,9 @@ services:
     volumes:
       - recordings:/var/spool/asterisk/recordings:ro
       - pjsip_generated:/etc/asterisk/pjsip_generated
+    # Cho webhook tới CRM chạy trên máy dev (http://host.docker.internal:...).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:8081:8080"
     healthcheck:

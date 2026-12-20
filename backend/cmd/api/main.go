@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -25,6 +28,7 @@ import (
 	"github.com/phucnad9121/kallo/backend/internal/provisioning"
 	"github.com/phucnad9121/kallo/backend/internal/realtime"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
+	"github.com/phucnad9121/kallo/backend/internal/webhook"
 )
 
 func main() {
@@ -40,8 +44,9 @@ func main() {
 
 	// 1. Khởi tạo kho lưu trữ (PostgreSQL thật nếu có DATABASE_URL, dự phòng MemoryStore)
 	var (
-		store    repository.Store = repository.NewMemoryStore()
-		insStore ai.InsightStore  = ai.NewMemoryInsightStore()
+		store    repository.Store            = repository.NewMemoryStore()
+		integ    repository.IntegrationStore = repository.NewMemoryIntegrationStore()
+		insStore ai.InsightStore             = ai.NewMemoryInsightStore()
 		sqlDB    *sql.DB
 	)
 	if cfg.DatabaseURL != "" {
@@ -63,6 +68,7 @@ func main() {
 		pg := repository.NewPostgresStore(sqlDB)
 		store = pg
 		insStore = pg
+		integ = pg
 		logger.Info("postgres connected and migrated")
 	}
 
@@ -86,7 +92,11 @@ func main() {
 	sttClient := ai.NewGroqSTTClient(cfg.GroqAPIKey)
 	llmClient := ai.NewLLMClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel)
 	aiWorker := ai.NewWorker(insStore, ai.NewPipelineHandler(sttClient, llmClient))
-	aiWorker.SetNotifier(bridge)
+	// Webhook gửi sang CRM: call.ended (kèm CDR + URL ghi âm) và call.ai_done (kết quả AI).
+	dispatcher := webhook.NewDispatcher(integ, logger)
+	go dispatcher.Run(ctx)
+	var callView atomic.Value // func(domain.CallLog) httpapi.CallView, gán sau khi dựng API
+	aiWorker.SetNotifier(aiDoneFanout{bridge: bridge, dispatcher: dispatcher, insights: insStore, store: store})
 
 	// Vòng lặp quét agent hết hạn TTL và xử lý hàng đợi AI ở nền
 	go func() {
@@ -138,6 +148,11 @@ func main() {
 								de.Payload = ended
 								_, _ = ingestor.SaveFromCallEnded("default", ended)
 								_, _ = aiWorker.EnqueueFromCallEnded("default", ended)
+								if cl, err := store.GetCallLogByLinkedID("default", ended.LinkedId); err == nil {
+									if view, ok := callView.Load().(func(domain.CallLog) httpapi.CallView); ok {
+										dispatcher.Publish("default", webhook.EventCallEnded, view(cl))
+									}
+								}
 							}
 							_ = bridge.PublishDomainEvent("default", de)
 						}
@@ -157,6 +172,7 @@ func main() {
 		httpapi.WithHub(hub),
 		httpapi.WithPresence(presence),
 		httpapi.WithAI(aiWorker, insStore),
+		httpapi.WithIntegration(integ, dispatcher, recordingSignKey(cfg.JWTSecret), cfg.PublicBaseURL, cfg.RecordingURLTTL, cfg.WebhookAllowHTTP),
 		httpapi.WithProvisioner(&provisioning.PJSIPProvisioner{
 			OutPath:  cfg.PJSIPGeneratedOut,
 			Reloader: amiCtrl,
@@ -178,6 +194,7 @@ func main() {
 	}
 
 	apiSrv := httpapi.NewServer(logger, opts...)
+	callView.Store(apiSrv.CallView)
 	go apiSrv.RunVoiceTokenRevoker(ctx)
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -198,4 +215,32 @@ func main() {
 		logger.Error("server exited", "error", err)
 		os.Exit(1)
 	}
+}
+
+// recordingSignKey tách khóa ký URL ghi âm khỏi JWT_SECRET (cùng gốc, khác mục đích).
+func recordingSignKey(jwtSecret string) []byte {
+	mac := hmac.New(sha256.New, []byte(jwtSecret))
+	mac.Write([]byte("kallo-recording-url-v1"))
+	return mac.Sum(nil)
+}
+
+// aiDoneFanout phát call.ai_done ra WebSocket như cũ, đồng thời gửi webhook kèm kết quả AI.
+type aiDoneFanout struct {
+	bridge     ai.DoneNotifier
+	dispatcher *webhook.Dispatcher
+	insights   ai.InsightStore
+	store      repository.Store
+}
+
+func (f aiDoneFanout) PublishAIDone(tenantID string, d contracts.CallAIDone) error {
+	err := f.bridge.PublishAIDone(tenantID, d)
+	payload := map[string]any{"call_id": d.CallId, "status": d.Status}
+	if cl, e := f.store.GetCallLog(d.CallId); e == nil {
+		payload["linked_id"] = cl.LinkedID
+	}
+	if ins, e := f.insights.Get(d.CallId); e == nil {
+		payload["insight"] = ins
+	}
+	f.dispatcher.Publish(tenantID, webhook.EventCallAIDone, payload)
+	return err
 }
