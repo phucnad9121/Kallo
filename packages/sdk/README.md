@@ -44,8 +44,8 @@ await sdk.call('102');
 ```
 
 ## 3. Danh sách phương thức & sự kiện (khớp `contracts/sdk.d.ts`)
-- **Phương thức:** `init()`, `register()`, `unregister()`, `call(number)`, `answer()`, `hangup()`, `hold()`, `unhold()`, `mute()`, `unmute()`, `sendDTMF(tone)`, `blindTransfer(number)`, `getState()`, `getConnectionState()`, `on(event, fn)`, `off(event, fn)`, `destroy()`.
-- **Sự kiện:** `connectionState`, `registered`, `unregistered`, `incomingCall`, `callStarted`, `callEnded`, `connectionLost`, `reconnected`, `error` (mã `TOKEN_ERROR` khi không lấy được voice-token).
+- **Phương thức:** `init()`, `register()`, `unregister()`, `call(number)`, `answer()`, `hangup()`, `hold()`, `unhold()`, `mute()`, `unmute()`, `sendDTMF(tone)`, `blindTransfer(number)`, `getState()`, `getConnectionState()`, `checkMicrophone()`, `retryMicrophone()`, `resumeAudio()`, `getMediaStatus()`, `getMediaStats()`, `on(event, fn)`, `off(event, fn)`, `destroy()`.
+- **Sự kiện:** `connectionState`, `mediaState`, `mediaStats`, `mediaDevicesChanged`, `registered`, `unregistered`, `incomingCall`, `callStarted`, `callEnded`, `connectionLost`, `reconnected`, `error` (mã `TOKEN_ERROR` khi không lấy được voice-token).
 
 ## 4. Vòng đời kết nối
 
@@ -64,3 +64,21 @@ await sdk.call('102');
 Kiểm tra đăng ký thật (từ gốc repo): `node scripts/verify-sdk-connection.mjs`.
 Script dùng máy nhánh dev 102 từ file bị git ignore: 20 vòng đăng ký/ngắt và phục hồi socket;
 không gọi điện hoặc mở micro. Cần Node có WebSocket, Asterisk local và bundle SDK vừa build.
+
+## 5. Micro, phát âm thanh và chẩn đoán
+
+- `call()` và `answer()` kiểm tra micro trước khi gửi INVITE/accept, dùng lại cùng stream cho SIP.js.
+- `checkMicrophone()` thử quyền/thiết bị khi chưa có cuộc gọi và dừng thu ngay sau khi kiểm tra.
+- Lỗi micro có mã `MIC_PERMISSION_DENIED`, `MIC_NOT_FOUND`, `MIC_DEVICE_UNAVAILABLE`, `MIC_UNSUPPORTED` hoặc `MIC_CAPTURE_FAILED`.
+- Rút micro được nhận biết qua track `ended`; `retryMicrophone()` thay audio sender bằng thiết bị hiện tại, giữ trạng thái mute/hold.
+- `AUDIO_PLAYBACK_BLOCKED` cần thao tác người dùng: gọi `resumeAudio()` trực tiếp từ nút bấm. Lỗi phát khác có mã `AUDIO_PLAYBACK_FAILED`.
+- `mediaState` mô tả riêng đường media, micro và playback; media bị lỗi không tự đổi trạng thái đăng ký SIP.
+- `mediaDevicesChanged` chỉ thông báo danh sách thiết bị đổi; không tự kết luận mất tiếng hoặc chọn loa thay người dùng.
+- `mediaStats` cập nhật khoảng 2 giây/lần trong cuộc gọi; `getMediaStats()` lấy mẫu hiện tại hoặc trả null khi chưa có PC.
+- Số gói và tỷ lệ mất gói là tích lũy trên luồng RTP hiện có; jitter/RTT theo ms, codec theo báo cáo trình duyệt.
+- Null là chưa có dữ liệu. RTT mạng không phải độ trễ giọng nói đầu-cuối; audioLevel thấp/khoảng lặng không bị coi là mất tiếng.
+- Không gửi IP candidate, SDP, device ID, audio hoặc chẩn đoán sang dịch vụ ngoài.
+- Cúp/hủy/ngắt SDK dọn stream micro, audio element, listener và timer; stream về muộn từ hộp xin quyền cũng được dừng.
+
+Tham chiếu: [WebRTC getStats](https://developer.mozilla.org/en-US/docs/Web/API/RTCPeerConnection/getStats),
+[xử lý play() bị chặn](https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/play).

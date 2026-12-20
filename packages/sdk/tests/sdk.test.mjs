@@ -131,17 +131,23 @@ test('echo 600 không tự khuếch đại mic, cuộc gọi thường giữ AGC
 
 test('echo giảm âm lượng, giữ đệm tự thích nghi và khôi phục âm lượng cho cuộc gọi sau', async () => {
   const tracks = [];
-  const audio = { autoplay: false, style: {}, play: async () => {} };
+  const audio = { autoplay: false, style: {}, play: async () => {}, pause() {}, remove() {} };
   const { VoiceSDK } = await loadSDK({
-    MediaStream: class { addTrack(track) { tracks.push(track); } },
+    MediaStream: class {
+      items = [];
+      addTrack(track) { tracks.push(track); this.items.push(track); }
+      getTracks() { return this.items; }
+      removeTrack(track) { this.items = this.items.filter((item) => item !== track); }
+    },
     document: { createElement: () => audio, body: { appendChild() {} } },
   });
   const sdk = new VoiceSDK();
   const voice = { track: { kind: 'audio' }, jitterBufferTarget: null };
   const video = { track: { kind: 'video' }, jitterBufferTarget: null };
-  const session = { sessionDescriptionHandler: { peerConnection: {
+  const session = { id: 'call-audio', sessionDescriptionHandler: { peerConnection: {
     getReceivers: () => [voice, video],
   } } };
+  sdk.media.begin(session.id);
   sdk.callInfo = { direction: 'outbound', remoteNumber: '102' };
   sdk.attachRemoteAudio(session);
   assert.equal(voice.jitterBufferTarget, null);
@@ -164,7 +170,12 @@ test('vẫn phát echo khi trình duyệt thiếu hoặc không cho ghi bộ đ�
   let played = 0;
   const tracks = [];
   const { VoiceSDK } = await loadSDK({
-    MediaStream: class { addTrack(track) { tracks.push(track); } },
+    MediaStream: class {
+      items = [];
+      addTrack(track) { tracks.push(track); this.items.push(track); }
+      getTracks() { return this.items; }
+      removeTrack(track) { this.items = this.items.filter((item) => item !== track); }
+    },
     document: {
       createElement: () => ({ style: {}, play: async () => { played++; } }),
       body: { appendChild() {} },
@@ -177,7 +188,8 @@ test('vẫn phát echo khi trình duyệt thiếu hoặc không cho ghi bộ đ�
     get jitterBufferTarget() { return null; },
     set jitterBufferTarget(_) { throw new Error('unsupported'); },
   };
-  sdk.attachRemoteAudio({ sessionDescriptionHandler: { peerConnection: {
+  sdk.media.begin('call-audio');
+  sdk.attachRemoteAudio({ id: 'call-audio', sessionDescriptionHandler: { peerConnection: {
     getReceivers: () => [unsupported, readonly],
   } } });
   assert.equal(tracks.length, 2);

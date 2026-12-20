@@ -1,5 +1,13 @@
 # Lộ trình phát triển Kallo
 
+## Ổn định nghe gọi local — Phase 3 (kế hoạch hiện tại)
+- [x] Preflight micro trước gọi/nghe, phân loại lỗi quyền/thiếu/bận; có kiểm tra micro riêng và thử lại.
+- [x] Xử lý autoplay bị chặn, nút bật âm thanh; cập nhật remote track đến muộn; dọn stream/listener/timer khi kết thúc.
+- [x] Tách trạng thái media với SIP, theo dõi ICE/PC và thay đổi thiết bị; khôi phục micro giữ mute/hold.
+- [x] Chẩn đoán gói audio, mất gói, jitter, RTT, codec; dữ liệu thiếu là null, không suy luận mất tiếng từ khoảng lặng.
+- [x] Kiểm tra Asterisk local nạp Opus, máy nhánh cho phép opus/ulaw với ICE/DTLS; SDK có test media và factory SIP.js thật.
+- [ ] Nghiệm thu 2 thiết bị thật, 3 cuộc 15–30 phút, loa/tai nghe, rút thiết bị và chỉ báo micro theo `docs/DEMO_RUNBOOK.md`.
+
 ## Ổn định nghe gọi local — Phase 1 (kế hoạch hiện tại)
 - [x] Lifecycle SDK: đăng ký dùng chung tác vụ, chặn gọi khi chưa Registered; ngắt hủy timer/listener và bỏ phản hồi muộn.
 - [x] Phục hồi socket/REGISTER: giữ callback SIP.js, backoff, xin lại token, chỉ báo khôi phục sau SIP 200; sai xác thực dừng thử.

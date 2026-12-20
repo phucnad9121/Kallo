@@ -1,5 +1,26 @@
 # Kịch bản Demo thiết bị thật (Wi-Fi / 4G) & Video dự phòng
 
+## Kiểm tra Phase 3 — âm thanh hai chiều
+
+Các tính năng đã có trong mã; các bước thiết bị thật sau đây CHƯA được nghiệm thu tự động.
+
+1. Cập nhật trang local, bấm **Kiểm tra micro**: cấp quyền, phải báo dùng được và tắt thu thử ngay sau đó.
+2. Chặn quyền micro rồi gọi/nghe máy: hiện lỗi quyền; cấp lại quyền rồi thử lại được, không cần đăng ký lại SIP.
+3. Thử máy không có micro hoặc micro bị ứng dụng khác giữ: phân biệt thiếu thiết bị và thiết bị không dùng được.
+4. Dùng hai thiết bị thật, kết nối 101/102, gọi cả hai chiều; nghe rõ hai phía, mute/unmute đúng.
+5. Khi trình duyệt chặn audio: có nút **Bật âm thanh**; bấm nút phải phát lại được.
+6. Rút micro/tai nghe trong cuộc gọi: kiểm tra thông báo; kết nối lại rồi bấm **Thử lại micro**; trạng thái mute phải được giữ.
+7. Trong **Chẩn đoán âm thanh**, kiểm tra gói gửi/nhận, mất gói, jitter, RTT và codec gửi/nhận. Dấu — là chưa có số liệu.
+8. Im lặng hoặc giữ máy không được tự báo mất tiếng chỉ vì không có mức âm thanh/gói mới.
+9. Cúp/hủy khi đang xin quyền: biểu tượng micro phải tắt sau khi stream được trả về; cuộc gọi kế tiếp không bị tác động.
+10. Thực hiện **3 cuộc gọi, mỗi cuộc 15–30 phút**, ghi giờ bắt đầu/kết thúc, thiết bị, trình duyệt và các lần giật/mất tiếng.
+11. Sau mỗi cuộc: micro được giải phóng nếu không có tab/ứng dụng khác sử dụng; không còn audio phát nền.
+
+Kiểm tra tự động: SDK typecheck/build/test, dashboard typecheck/build; chạy script REGISTER như Phase 1.
+Test dùng media/thiết bị giả lập và factory SIP.js thật, không thay thế nghe thử trên thiết bị thật.
+RTT là độ trễ mạng đi/về; thống kê RTP không chứng minh chắc chắn người dùng nghe được tiếng.
+Với loa ngoài, giảm âm lượng; số 600 là echo có chủ đích, không dùng nó để kết luận chất lượng thoại hai bên.
+
 ## Kiểm tra Phase 1 — ổn định kết nối local
 
 Đây là Phase 1 của kế hoạch ổn định nghe gọi, khác nhóm tính năng P1 trong roadmap production.

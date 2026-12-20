@@ -52,6 +52,29 @@ export type CallDirection = "inbound" | "outbound";
 export type VoiceConnectionState = "idle" | "connecting" | "registered" | "disconnected" | "reconnecting" | "error";
 export type CallState = "idle" | "ringing" | "connecting" | "active" | "held" | "ended";
 
+export interface VoiceMediaStatus {
+  callId: string | null;
+  connection: "idle" | "connecting" | "connected" | "disconnected" | "failed" | "closed";
+  microphone: "idle" | "requesting" | "ready" | "denied" | "missing" | "unavailable" | "ended" | "unsupported";
+  playback: "idle" | "playing" | "blocked" | "error";
+}
+
+/** Số liệu phía trình duyệt; null nghĩa là trình duyệt chưa cung cấp, không phải 0. */
+export interface VoiceMediaStats {
+  callId: string;
+  sampledAt: string;
+  packetsSent: number | null;
+  packetsReceived: number | null;
+  packetsLost: number | null;
+  /** Tỷ lệ mất gói nhận tích lũy trên các luồng RTP hiện có, không suy luận từ mức âm lượng. */
+  packetLossPercent: number | null;
+  jitterMs: number | null;
+  roundTripTimeMs: number | null;
+  sendCodec: string | null;
+  receiveCodec: string | null;
+  candidateType: string | null;
+}
+
 export interface CallInfo {
   id: string;
   remoteNumber: string;
@@ -70,6 +93,9 @@ export interface VoiceSDKError {
 }
 
 export interface VoiceSDKEventMap {
+  mediaDevicesChanged: { callId: string };
+  mediaState: VoiceMediaStatus;
+  mediaStats: VoiceMediaStats;
   connectionState: { state: VoiceConnectionState; extension: string };
   registered: { extension: string };
   unregistered: { extension: string };
@@ -106,6 +132,11 @@ export declare class VoiceSDK {
 
   getState(): CallInfo | null;
   getConnectionState(): VoiceConnectionState;
+  checkMicrophone(): Promise<void>;
+  retryMicrophone(): Promise<void>;
+  resumeAudio(): Promise<void>;
+  getMediaStatus(): VoiceMediaStatus;
+  getMediaStats(): Promise<VoiceMediaStats | null>;
 
   on<K extends VoiceSDKEventName>(event: K, listener: VoiceSDKListener<K>): () => void;
   off<K extends VoiceSDKEventName>(event: K, listener: VoiceSDKListener<K>): void;

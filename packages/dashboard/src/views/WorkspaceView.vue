@@ -543,6 +543,18 @@
               </div>
             </template>
 
+            <AudioStatusPanel
+              :status="sp.mediaStatus"
+              :stats="sp.mediaStats"
+              :issue="sp.mediaIssue"
+              :message="sp.microphoneMessage"
+              :busy="sp.mediaBusy"
+              :in-call="!!sp.activeCall || !!sp.incomingCall"
+              :active="sp.activeCall?.state === 'active' || sp.activeCall?.state === 'held'"
+              @resume="sp.resumeAudio()"
+              @retry="sp.retryMicrophone()"
+              @check="sp.checkMicrophone()"
+            />
             <div
               v-if="sp.errorMsg"
               class="text-xs text-red-700 bg-red-50 border border-red-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2"
@@ -568,6 +580,7 @@ import BaseBadge from '../components/ui/BaseBadge.vue';
 import BaseInput from '../components/ui/BaseInput.vue';
 import BaseSelect from '../components/ui/BaseSelect.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
+import AudioStatusPanel from '../components/AudioStatusPanel.vue';
 
 interface NoteItem {
   text: string;
