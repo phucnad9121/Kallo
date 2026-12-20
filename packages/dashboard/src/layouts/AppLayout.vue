@@ -379,6 +379,7 @@ const iconModules: NavModule[] = [
           st('extensions', 'Máy nhánh', 'fa-solid fa-phone-volume'),
           st('agents', 'Nhân viên', 'fa-solid fa-id-badge'),
           st('queues', 'Nhóm & Hàng đợi', 'fa-solid fa-users-line'),
+          st('ring-groups', 'Ring Group', 'fa-solid fa-people-group'),
         ],
       },
       {
@@ -392,10 +393,14 @@ const iconModules: NavModule[] = [
       {
         title: 'Công cụ cuộc gọi đến',
         items: [
-          st('ivr', 'Lời chào IVR', 'fa-solid fa-sitemap', true),
+          st('ivr', 'Lời chào IVR', 'fa-solid fa-sitemap'),
           st('business-hours', 'Giờ làm việc', 'fa-solid fa-business-time'),
           st('blacklist', 'Danh sách chặn', 'fa-solid fa-ban'),
         ],
+      },
+      {
+        title: 'Nền tảng',
+        items: [st('tenants', 'Doanh nghiệp', 'fa-solid fa-building')],
       },
     ],
   },
