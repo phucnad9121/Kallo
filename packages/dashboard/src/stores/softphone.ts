@@ -21,6 +21,8 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   const mediaIssue = ref('');
   const microphoneMessage = ref('');
   const mediaBusy = ref(false);
+  const transferStatus = ref<{ message: string; state: string } | null>(null);
+  sdk.on('transferState', (status) => { transferStatus.value = status; });
   const forceRelay = ref(false);
   const turnTransport = ref<'auto' | 'udp' | 'tcp' | 'tls'>('auto');
 
@@ -89,6 +91,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   sdk.on('reconnected', () => { errorMsg.value = ''; });
 
   sdk.on('incomingCall', (info) => {
+    transferStatus.value = null;
     incomingCall.value = info;
   });
 
@@ -196,6 +199,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   }
 
   async function call(target: string) {
+    transferStatus.value = null;
     const clean = target.trim();
     if (!clean) return;
     errorMsg.value = '';
@@ -234,9 +238,12 @@ export const useSoftphoneStore = defineStore('softphone', () => {
 
   async function toggleHold() {
     if (!activeCall.value) return;
+    errorMsg.value = '';
+    try {
     if (activeCall.value.held) await sdk.unhold();
     else await sdk.hold();
     activeCall.value = sdk.getState();
+    } catch (error) { errorMsg.value = error instanceof Error ? error.message : String(error); }
   }
 
   async function transfer(target: string) {
@@ -280,6 +287,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     mediaStats,
     mediaIssue,
     mediaBusy,
+    transferStatus,
     forceRelay,
     turnTransport,
     microphoneMessage,

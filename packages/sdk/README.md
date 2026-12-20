@@ -93,3 +93,11 @@ Tham chiếu: [WebRTC getStats](https://developer.mozilla.org/en-US/docs/Web/API
 - Hết hạn phát `callEnded` và `error.code = 'CALL_CONNECTION_LOST'`; giải phóng micro và cho phép gọi mới sau khi Registered.
 - SIP và media phải phục hồi độc lập; không dựa trên khoảng lặng. Cuộc gọi mới lấy token hiện hành trước INVITE.
 - Không bảo đảm giữ nguyên audio khi chuyển Wi-Fi/4G; xem [nghiệm thu sự cố](../../docs/OUTAGE_RECOVERY.md).
+
+## 7. Hold, DTMF và chuyển máy
+
+- `hold()`/`unhold()` chờ phản hồi SIP 200, reject nếu bị từ chối/hết 15 giây/phiên kết thúc; không gửi chồng thao tác.
+- `sendDTMF()` nhận một phím hợp lệ, fallback từ RTP sang SIP INFO; gửi thất bại phát `DTMF_FAILED`.
+- `blindTransfer()` chờ NOTIFY cuối tối đa 45 giây; REFER được chấp nhận chưa đồng nghĩa chuyển thành công.
+- Sự kiện `transferState` gồm `requesting`, `accepted`, `ringing`, `succeeded`, `failed`, `unknown`, kèm target/callId/message và SIP status nếu có.
+- Thất bại/không rõ kết quả không chủ động cúp cuộc gọi gốc. Xem [nghiệm thu tổng đài](../../docs/PBX_CALL_CONTROLS.md).
