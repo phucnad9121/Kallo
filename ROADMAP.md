@@ -1,6 +1,15 @@
 # Lộ trình phát triển Kallo
 
-## Ổn định nghe gọi local — Phase 3 (kế hoạch hiện tại)
+## Nghe gọi qua nhiều mạng — Phase 4 (đang triển khai)
+
+- [x] Dashboard dùng API/event WS cùng origin; SDK chặn SIP/TURN loopback cho thiết bị ở xa và WS trên HTTPS.
+- [x] Cấu hình NAT Asterisk tĩnh, TURN/UDP/TCP và overlay TURN/TLS; đối chiếu cổng RTP/relay/firewall.
+- [x] Dashboard ép relay trước khi kết nối; chẩn đoán cặp ICE được chọn và giao thức tới TURN.
+- [x] Có preflight không in secrets, test cấu hình và hướng dẫn triển khai/ma trận tại [NETWORK_TESTING](docs/NETWORK_TESTING.md).
+- [ ] Triển khai lên IP public/tên miền thật; kiểm chứng chứng chỉ, NAT, TURN TCP/TLS từ mạng ngoài.
+- [ ] Đủ 5 cuộc/tổ hợp Wi-Fi A/A, A/B, Wi-Fi/4G, 4G/Wi-Fi, ép relay/mạng khác; không còn lỗi một chiều chưa rõ nguyên nhân.
+
+## Ổn định nghe gọi local — Phase 3
 - [x] Preflight micro trước gọi/nghe, phân loại lỗi quyền/thiếu/bận; có kiểm tra micro riêng và thử lại.
 - [x] Xử lý autoplay bị chặn, nút bật âm thanh; cập nhật remote track đến muộn; dọn stream/listener/timer khi kết thúc.
 - [x] Tách trạng thái media với SIP, theo dõi ICE/PC và thay đổi thiết bị; khôi phục micro giữ mute/hold.

@@ -232,6 +232,7 @@
         <p>Codec gửi: {{ mediaStats.sendCodec || 'Chưa có' }}</p>
         <p>Codec nhận: {{ mediaStats.receiveCodec || 'Chưa có' }}</p>
         <p>Đường kết nối: {{ mediaStats.candidateType || 'Chưa có' }}</p>
+        <p>Phía tổng đài: {{ mediaStats.remoteCandidateType || 'Chưa có' }}; giao thức: {{ mediaStats.transportProtocol || 'Chưa có' }}; tới TURN: {{ mediaStats.relayProtocol || 'Chưa có' }}</p>
         <p>Mẫu gần nhất: {{ new Date(mediaStats.sampledAt).toLocaleTimeString('vi-VN') }}</p>
       </details>
     </div>

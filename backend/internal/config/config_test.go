@@ -51,3 +51,27 @@ func TestValidateReportsAllErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestPublicVoiceNetwork(t *testing.T) {
+	base := strongConfig()
+	base.PublicBaseURL = "https://pbx.example.org"
+	base.VoiceWSURL = "wss://pbx.example.org/sip"
+	base.TURNURLs = []string{"stun:turn.example.org:3478", "turn:turn.example.org:3478?transport=tcp", "turns:turn.example.org:5349?transport=tcp"}
+	base.TURNUser, base.TURNPassword = "test-user", "test-password"
+	if err := base.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for _, mutate := range []func(*Config){
+		func(c *Config) { c.VoiceWSURL = "ws://pbx.example.org/sip" },
+		func(c *Config) { c.VoiceWSURL = "wss://127.0.0.1/sip" },
+		func(c *Config) { c.TURNURLs = []string{"turn:localhost:3478"} },
+		func(c *Config) { c.TURNURLs = []string{"http://turn.example.org"} },
+		func(c *Config) { c.TURNPassword = "" },
+	} {
+		c := base
+		mutate(&c)
+		if c.Validate() == nil {
+			t.Fatal("cấu hình public sai phải bị từ chối")
+		}
+	}
+}

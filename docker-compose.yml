@@ -14,6 +14,9 @@ services:
       AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
       # Đuôi domain SIP theo tenant (<tenant>.<suffix>); dialplan [sub-tenant] đọc qua ENV().
       SIP_DOMAIN_SUFFIX: ${SIP_DOMAIN_SUFFIX:-kallo.local}
+      ASTERISK_PUBLIC_IP: ${ASTERISK_PUBLIC_IP:-}
+      ASTERISK_ICE_LOCAL_IP: ${ASTERISK_ICE_LOCAL_IP:-}
+      ASTERISK_LOCAL_NETS: ${ASTERISK_LOCAL_NETS:-}
       # SIP Trunk Viettel: gen-trunk.sh đọc các biến này; dialplan đọc VIETTEL_HOTLINE.
       VIETTEL_TRUNK_HOST: ${VIETTEL_TRUNK_HOST:-}
       VIETTEL_TRUNK_OUT_PORT: ${VIETTEL_TRUNK_OUT_PORT:-}
@@ -27,7 +30,7 @@ services:
     entrypoint:
       - "sh"
       - "-c"
-      - 'umask 0077 && printf "secret=%s\\n" "$$AMI_SECRET" > /etc/asterisk/manager_secret.conf && chown asterisk /etc/asterisk/manager_secret.conf && sh /usr/local/bin/gen-trunk.sh && umask 0022 && chmod 755 /var/spool/asterisk/recordings && ln -sf "/usr/share/zoneinfo/$$TZ" /etc/localtime && exec /usr/local/bin/entrypoint.sh "$$@"'
+      - 'umask 0077 && printf "secret=%s\\n" "$$AMI_SECRET" > /etc/asterisk/manager_secret.conf && chown asterisk /etc/asterisk/manager_secret.conf && sh /usr/local/bin/gen-trunk.sh && sh /usr/local/bin/gen-network.sh && umask 0022 && chmod 755 /var/spool/asterisk/recordings && ln -sf "/usr/share/zoneinfo/$$TZ" /etc/localtime && exec /usr/local/bin/entrypoint.sh "$$@"'
       - "kallo-entrypoint"
     # Đã đổi entrypoint thì phải ghi lại CMD gốc của image (giữ nguyên, không sửa).
     # -f: chạy ở tiền cảnh (container cần vậy), -vvv/-ddd: mức log, -U asterisk: hạ quyền từ root xuống user này.
@@ -46,6 +49,7 @@ services:
       - ./infra/asterisk/conf/pjsip_dev_extensions.conf:/etc/asterisk/pjsip_dev_extensions.conf:ro
       # Script sinh pjsip_trunk.conf từ .env (chạy trong entrypoint).
       - ./infra/asterisk/gen-trunk.sh:/usr/local/bin/gen-trunk.sh:ro
+      - ./infra/asterisk/gen-network.sh:/usr/local/bin/gen-network.sh:ro
       - ./infra/asterisk/conf/http.conf:/etc/asterisk/http.conf:ro
       - ./infra/asterisk/conf/rtp.conf:/etc/asterisk/rtp.conf:ro
       - ./infra/asterisk/conf/manager.conf:/etc/asterisk/manager.conf:ro
@@ -68,7 +72,7 @@ services:
       - "127.0.0.1:5038:5038"           # AMI: backend Go điều khiển Asterisk
       - "127.0.0.1:8088:8088"           # HTTP/WebSocket cho trình duyệt
       - "10000-10100:10000-10100/udp"   # RTP (âm thanh), phải khớp rtp.conf
-      # Khi cần wss (truy cập từ máy khác): thêm cổng 8089
+      # WSS từ máy khác đi qua Caddy /sip trên 443, không cần publish 8089.
       # Khi đấu trunk Viettel thật: mở SIP UDP (và chặn mọi IP trừ dải Viettel ở firewall)
       # - "5060:5060/udp"
     healthcheck:
@@ -88,15 +92,15 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ}
+      TURN_USER: ${TURN_USER:?thiếu TURN_USER trong .env}
+      TURN_PASSWORD: ${TURN_PASSWORD:?thiếu TURN_PASSWORD trong .env}
+      TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
     volumes:
       - ./infra/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
-    # Entrypoint tự thêm "turnserver" phía trước khi tham số đầu bắt đầu bằng "-".
-    # Khai báo command cũng thay thế CMD mặc định (thêm external-ip khi triển khai ra internet).
-    command:
-      - "-c"
-      - "/etc/coturn/turnserver.conf"
-      - "--user=${TURN_USER:?thiếu TURN_USER trong .env}:${TURN_PASSWORD:?thiếu TURN_PASSWORD trong .env}"
-      - "--external-ip=${TURN_EXTERNAL_IP:-127.0.0.1}"
+      - ./infra/coturn/start.sh:/usr/local/bin/kallo-turn.sh:ro
+    # Wrapper bỏ ánh xạ loopback khi local; public dùng TURN_EXTERNAL_IP.
+    entrypoint: ["/bin/sh", "/usr/local/bin/kallo-turn.sh"]
+    command: ["--no-tls"]
     ports:
       - "3478:3478/tcp"
       - "3478:3478/udp"
@@ -236,8 +240,8 @@ services:
       dockerfile: dashboard/Dockerfile
       # Địa chỉ Dashboard gọi tới, gắn lúc build. Sau Caddy dùng cùng tên miền: https://<domain>/api/v1
       args:
-        VITE_API_BASE: ${PUBLIC_API_BASE:-http://127.0.0.1:8081/api/v1}
-        VITE_WS_BASE: ${PUBLIC_WS_BASE:-ws://127.0.0.1:8081/ws}
+        VITE_API_BASE: ${PUBLIC_API_BASE:-}
+        VITE_WS_BASE: ${PUBLIC_WS_BASE:-}
     container_name: kallo-web
     restart: unless-stopped
     depends_on:

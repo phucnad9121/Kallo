@@ -75,6 +75,9 @@ không gọi điện hoặc mở micro. Cần Node có WebSocket, Asterisk local
 - `mediaState` mô tả riêng đường media, micro và playback; media bị lỗi không tự đổi trạng thái đăng ký SIP.
 - `mediaDevicesChanged` chỉ thông báo danh sách thiết bị đổi; không tự kết luận mất tiếng hoặc chọn loa thay người dùng.
 - `mediaStats` cập nhật khoảng 2 giây/lần trong cuộc gọi; `getMediaStats()` lấy mẫu hiện tại hoặc trả null khi chưa có PC.
+- Cặp ICE được chọn: `candidateType` (phía trình duyệt), `remoteCandidateType`, `transportProtocol`, `relayProtocol` (trình duyệt tới TURN); thiếu số liệu trả null. Không xuất IP/SDP/credentials.
+- `iceTransportPolicy: 'relay'` yêu cầu TURN có tài khoản; `iceServers` của ứng dụng ưu tiên hơn token, kể cả mảng rỗng. Cấu hình sai phát `NETWORK_CONFIG_ERROR`, dừng retry để sửa cấu hình.
+- Trang HTTPS bắt buộc SIP WSS; thiết bị ở xa không được nhận SIP/STUN/TURN loopback. Xem [kiểm thử nhiều mạng](../../docs/NETWORK_TESTING.md).
 - Số gói và tỷ lệ mất gói là tích lũy trên luồng RTP hiện có; jitter/RTT theo ms, codec theo báo cáo trình duyệt.
 - Null là chưa có dữ liệu. RTT mạng không phải độ trễ giọng nói đầu-cuối; audioLevel thấp/khoảng lặng không bị coi là mất tiếng.
 - Không gửi IP candidate, SDP, device ID, audio hoặc chẩn đoán sang dịch vụ ngoài.

@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"strings"
@@ -112,7 +113,44 @@ func (c Config) Validate() error {
 			errs = append(errs, checkSecret("POSTGRES_PASSWORD", pw, 16))
 		}
 	}
+	errs = append(errs, c.validateVoiceNetwork())
 	return errors.Join(errs...)
+}
+
+// Môi trường public không được phát voice-token trỏ về máy của người dùng.
+func (c Config) validateVoiceNetwork() error {
+	base, err := url.Parse(c.PublicBaseURL)
+	if err != nil {
+		return errors.New("PUBLIC_BASE_URL không hợp lệ")
+	}
+	if base.Scheme != "https" {
+		return nil
+	} // giữ cấu hình local HTTP hiện hành
+	local := func(host string) bool {
+		ip := net.ParseIP(host)
+		return host == "" || host == "localhost" || strings.HasSuffix(host, ".localhost") || (ip != nil && (ip.IsLoopback() || ip.IsUnspecified()))
+	}
+	if local(base.Hostname()) {
+		return errors.New("PUBLIC_BASE_URL HTTPS cần hostname truy cập được từ thiết bị khác")
+	}
+	ws, err := url.Parse(c.VoiceWSURL)
+	if err != nil || ws.Scheme != "wss" || local(ws.Hostname()) {
+		return errors.New("VOICE_WS_URL phải là WSS công khai khi PUBLIC_BASE_URL dùng HTTPS")
+	}
+	for _, raw := range c.TURNURLs {
+		scheme, rest, ok := strings.Cut(raw, ":")
+		if !ok || (scheme != "stun" && scheme != "stuns" && scheme != "turn" && scheme != "turns") {
+			return errors.New("TURN_URLS có scheme không hợp lệ")
+		}
+		u, err := url.Parse("https://" + rest)
+		if err != nil || local(u.Hostname()) || u.User != nil {
+			return errors.New("TURN_URLS cần hostname truy cập được, không chứa thông tin đăng nhập")
+		}
+		if strings.HasPrefix(scheme, "turn") && (c.TURNUser == "" || c.TURNPassword == "") {
+			return errors.New("TURN_URLS cần TURN_USER và TURN_PASSWORD")
+		}
+	}
+	return nil
 }
 
 func splitList(v string) []string {

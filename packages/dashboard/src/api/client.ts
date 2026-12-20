@@ -1,10 +1,10 @@
 import { createApiClient } from '../../../shared/contracts/api-client.gen';
 
 export const API_BASE =
-  (import.meta as any).env?.VITE_API_BASE || 'http://127.0.0.1:8081/api/v1';
+  (import.meta as any).env?.VITE_API_BASE || '/api/v1';
 
 export const WS_BASE =
-  (import.meta as any).env?.VITE_WS_BASE || 'ws://127.0.0.1:8081/ws';
+  (import.meta as any).env?.VITE_WS_BASE || `${location.protocol === 'https:' ? 'wss:' : 'ws:'}//${location.host}/ws`;
 
 export function getStoredToken(): string | null {
   return localStorage.getItem('kallo_token');

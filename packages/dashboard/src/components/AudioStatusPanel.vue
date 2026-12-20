@@ -23,6 +23,9 @@
         <dt>Codec gửi</dt><dd class="text-right break-words">{{ stats.sendCodec || 'Chưa có' }}</dd>
         <dt>Codec nhận</dt><dd class="text-right break-words">{{ stats.receiveCodec || 'Chưa có' }}</dd>
         <dt>Đường kết nối</dt><dd class="text-right">{{ stats.candidateType || 'Chưa có' }}</dd>
+        <dt>Candidate phía tổng đài</dt><dd class="text-right">{{ stats.remoteCandidateType || 'Chưa có' }}</dd>
+        <dt>Giao thức candidate</dt><dd class="text-right">{{ stats.transportProtocol || 'Chưa có' }}</dd>
+        <dt>Trình duyệt tới TURN</dt><dd class="text-right">{{ stats.relayProtocol || 'Chưa có' }}</dd>
       </dl>
       <p class="mt-3 text-[11px] leading-relaxed">Mất gói tính tích lũy; RTT là độ trễ mạng đi/về, không phải toàn bộ độ trễ giọng nói. Dấu — là chưa có số liệu. Khoảng lặng không đồng nghĩa mất tiếng.</p>
       <p class="mt-1 text-[11px]">Mẫu gần nhất: {{ new Date(stats.sampledAt).toLocaleTimeString('vi-VN') }}</p>

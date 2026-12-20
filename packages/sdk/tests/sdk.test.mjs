@@ -51,7 +51,7 @@ test('voice-token: làm mới hoặc init lại không giữ TURN cũ khi token 
   const { VoiceSDK } = await loadSDK();
   const token = { server: 'ws://localhost:8088/ws', extension: '101', password: 'test',
     expires_at: new Date(Date.now() + 3600000).toISOString() };
-  let ice = [{ urls: 'turn:old.example:3478' }];
+  let ice = [{ urls: 'turn:old.example:3478', username: 'test', credential: 'test' }];
   const sdk = new VoiceSDK({ tokenProvider: async () => ({ ...token, ice_servers: ice }) });
   await sdk.refreshToken();
   assert.equal(sdk.getPeerConfig().iceServers, ice);
@@ -61,7 +61,7 @@ test('voice-token: làm mới hoặc init lại không giữ TURN cũ khi token 
   ice = undefined;
   await sdk.refreshToken();
   assert.equal(sdk.getPeerConfig().iceServers.length, 0);
-  ice = [{ urls: 'turn:old.example:3478' }];
+  ice = [{ urls: 'turn:old.example:3478', username: 'test', credential: 'test' }];
   await sdk.refreshToken();
   sdk.init({ server: 'wss://remote.example/ws', extension: '102', password: 'test' });
   assert.equal(sdk.getPeerConfig().iceServers, undefined);

@@ -73,6 +73,10 @@ export interface VoiceMediaStats {
   sendCodec: string | null;
   receiveCodec: string | null;
   candidateType: string | null;
+  remoteCandidateType: string | null;
+  transportProtocol: string | null;
+  /** Kết nối trình duyệt tới TURN (udp/tcp/tls), không phải giao thức toàn bộ đường RTP. */
+  relayProtocol: string | null;
 }
 
 export interface CallInfo {
