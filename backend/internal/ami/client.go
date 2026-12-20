@@ -26,13 +26,14 @@ type Client struct {
 	cfg    ClientConfig
 	events chan Message
 
-	mu      sync.Mutex
-	conn    net.Conn
-	reader  *bufio.Reader
-	pending map[string]chan Message
-	seq     atomic.Uint64
-	cancel  context.CancelFunc
-	done    chan struct{}
+	mu               sync.Mutex
+	conn             net.Conn
+	reader           *bufio.Reader
+	pending          map[string]chan Message
+	seq              atomic.Uint64
+	cancel           context.CancelFunc
+	connectionCancel context.CancelFunc
+	done             chan struct{}
 }
 
 func NewClient(cfg ClientConfig) *Client {
@@ -58,8 +59,8 @@ func (c *Client) Start(ctx context.Context) error {
 	c.cancel = cancel
 
 	if err := c.connectAndLogin(runCtx); err != nil {
-		cancel()
-		close(c.done)
+		// Backend vẫn hoạt động và thử lại khi Asterisk chưa lên cùng lúc.
+		go c.loop(runCtx)
 		return err
 	}
 
@@ -81,12 +82,13 @@ func (c *Client) Close() {
 }
 
 func (c *Client) connectAndLogin(ctx context.Context) error {
-	var d net.Dialer
+	d := net.Dialer{Timeout: 5 * time.Second}
 	conn, err := d.DialContext(ctx, "tcp", c.cfg.Addr)
 	if err != nil {
 		return err
 	}
 	br := bufio.NewReader(conn)
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
 	// Đọc dòng banner chào "Asterisk Call Manager/..."
 	_, _ = br.ReadString('\n')
 
@@ -112,12 +114,16 @@ func (c *Client) connectAndLogin(ctx context.Context) error {
 	}
 
 	c.mu.Lock()
+	connectionCtx, connectionCancel := context.WithCancel(ctx)
+	c.connectionCancel = connectionCancel
 	c.conn = conn
 	c.reader = br
 	c.mu.Unlock()
+	_ = conn.SetDeadline(time.Time{})
 	if c.cfg.OnConnected != nil {
-		go c.cfg.OnConnected(ctx, c)
+		go c.cfg.OnConnected(connectionCtx, c)
 	}
+	go c.heartbeat(connectionCtx, conn)
 	return nil
 }
 
@@ -132,9 +138,12 @@ func (c *Client) loop(ctx context.Context) {
 		c.mu.Unlock()
 
 		if conn != nil && br != nil {
-			c.readLoop(br)
+			c.readLoop(ctx, br)
 			c.mu.Lock()
 			_ = conn.Close()
+			if c.connectionCancel != nil {
+				c.connectionCancel()
+			}
 			if c.conn == conn {
 				c.conn = nil
 				c.reader = nil
@@ -166,7 +175,7 @@ func (c *Client) loop(ctx context.Context) {
 	}
 }
 
-func (c *Client) readLoop(br *bufio.Reader) {
+func (c *Client) readLoop(ctx context.Context, br *bufio.Reader) {
 	for {
 		msg, err := ReadMessage(br)
 		if err != nil {
@@ -188,7 +197,8 @@ func (c *Client) readLoop(br *bufio.Reader) {
 		if msg["Event"] != "" {
 			select {
 			case c.events <- msg:
-			default:
+			case <-ctx.Done():
+				return
 			}
 		}
 	}
@@ -197,6 +207,10 @@ func (c *Client) readLoop(br *bufio.Reader) {
 // SendAction gửi lệnh AMI kèm ActionID tự sinh và đợi Response tương ứng.
 func (c *Client) SendAction(ctx context.Context, fields map[string]string) (Message, error) {
 	actionID := fmt.Sprintf("act-%d", c.seq.Add(1))
+	return c.sendAction(ctx, fields, actionID)
+}
+
+func (c *Client) sendAction(ctx context.Context, fields map[string]string, actionID string) (Message, error) {
 	out := make(map[string]string, len(fields)+1)
 	for k, v := range fields {
 		out[k] = v
@@ -205,13 +219,23 @@ func (c *Client) SendAction(ctx context.Context, fields map[string]string) (Mess
 	ch := make(chan Message, 1)
 
 	c.mu.Lock()
+	if err := ctx.Err(); err != nil {
+		c.mu.Unlock()
+		return nil, err
+	}
 	conn := c.conn
 	if conn == nil {
 		c.mu.Unlock()
 		return nil, errors.New("ami client not connected")
 	}
 	c.pending[actionID] = ch
+	deadline, ok := ctx.Deadline()
+	if !ok {
+		deadline = time.Now().Add(5 * time.Second)
+	}
+	_ = conn.SetWriteDeadline(deadline)
 	_, err := conn.Write([]byte(FormatAction(out)))
+	_ = conn.SetWriteDeadline(time.Time{})
 	if err != nil {
 		delete(c.pending, actionID)
 		c.mu.Unlock()
@@ -230,5 +254,42 @@ func (c *Client) SendAction(ctx context.Context, fields map[string]string) (Mess
 		delete(c.pending, actionID)
 		c.mu.Unlock()
 		return nil, ctx.Err()
+	}
+}
+
+// Snapshot có ActionID riêng: không đối chiếu bằng danh sách rỗng/thiếu khi AMI bị ngắt.
+func (c *Client) RequestChannelSnapshot(ctx context.Context) error {
+	id := fmt.Sprintf("snapshot-%d", c.seq.Add(1))
+	select {
+	case c.events <- Message{"Event": "ChannelSnapshotStarted", "ActionID": id}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	resp, err := c.sendAction(ctx, map[string]string{"Action": "CoreShowChannels"}, id)
+	if err != nil {
+		return err
+	}
+	if resp["Response"] != "Success" {
+		return errors.New("channel snapshot rejected")
+	}
+	return nil
+}
+
+func (c *Client) heartbeat(ctx context.Context, conn net.Conn) {
+	ticker := time.NewTicker(10 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			probe, cancel := context.WithTimeout(ctx, 5*time.Second)
+			response, err := c.SendAction(probe, map[string]string{"Action": "Ping"})
+			cancel()
+			if err != nil || response["Response"] != "Success" {
+				_ = conn.Close()
+				return
+			}
+		}
 	}
 }

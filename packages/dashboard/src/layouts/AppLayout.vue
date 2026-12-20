@@ -1,5 +1,5 @@
 <template>
-  <div class="min-h-screen flex flex-col bg-[#F4F6F8] text-slate-900">
+  <div class="min-h-screen flex flex-col bg-[#F4F6F8] text-slate-900" :class="{ 'workspace-shell': route.path === '/app/workspace' }">
     <!-- Global Top Bar (Unified Alignment & Focus States) -->
     <header class="sticky top-0 z-30 h-16 bg-[#F4F6F8]/95 backdrop-blur px-4 flex items-center justify-between gap-4">
       <!-- Left: Brand Logo -->
@@ -49,7 +49,7 @@
             class="w-2 h-2 rounded-full shrink-0"
             :class="sp.isOnline ? 'bg-[#16A34A] animate-pulse' : 'bg-slate-300'"
           ></span>
-          <span>{{ sp.isOnline ? `Ext ${sp.extension}` : 'Softphone' }}</span>
+          <span>{{ sp.isOnline ? `Ext ${sp.extension}` : sp.connectionLabel }}</span>
           <span
             v-if="sp.activeCall && sp.activeCall.state === 'active'"
             class="font-mono text-xs font-bold text-[#16A34A]"
@@ -86,22 +86,29 @@
     </header>
 
     <!-- Body: Dual-Rail Left Nav + Full-Height Floating White Content Sheet -->
-    <div class="flex-1 flex gap-3.5 px-4 pb-4 min-h-[calc(100vh-3.5rem)]">
+    <div class="app-body flex-1 flex gap-3.5 px-4 pb-4 min-h-[calc(100vh-3.5rem)]">
       <!-- RAIL 1: Circular Icon Rail (Desktop) -->
-      <aside class="hidden lg:flex flex-col items-center gap-3 pt-1 w-12 shrink-0 sticky top-14 h-[calc(100vh-4.5rem)]">
+      <aside class="hidden lg:flex flex-col items-center gap-1.5 pt-1 w-[72px] shrink-0 sticky top-14 h-[calc(100vh-4.5rem)]">
         <RouterLink
           v-for="mod in iconModules"
           :key="mod.id"
-          :to="mod.to"
+          :to="isModuleSoon(mod) ? route.fullPath : mod.to"
           :title="mod.label"
-          class="w-10 h-10 rounded-full flex items-center justify-center transition shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
-          :class="
-            activeModuleId === mod.id
-              ? 'bg-[#16A34A] text-white shadow-[0_3px_10px_rgba(22,163,74,0.28)]'
-              : 'bg-white text-slate-500 hover:text-[#16A34A] hover:bg-[#ECFDF5]'
-          "
+          @click="isModuleSoon(mod) && comingSoon(mod.label)"
+          class="group w-full flex flex-col items-center gap-1 py-2 rounded-2xl transition"
+          :class="activeModuleId === mod.id ? 'text-[#16A34A]' : 'text-slate-500 hover:text-[#16A34A]'"
         >
-          <i :class="mod.icon" class="text-[15px]"></i>
+          <span
+            class="w-10 h-10 rounded-full flex items-center justify-center transition shadow-[0_1px_2px_rgba(15,23,42,0.05)]"
+            :class="
+              activeModuleId === mod.id
+                ? 'bg-[#16A34A] text-white shadow-[0_3px_10px_rgba(22,163,74,0.28)]'
+                : 'bg-white group-hover:bg-[#ECFDF5]'
+            "
+          >
+            <i :class="mod.icon" class="text-[15px]"></i>
+          </span>
+          <span class="text-[10px] font-bold uppercase tracking-wide leading-none">{{ mod.short }}</span>
         </RouterLink>
 
         <div class="mt-auto pb-1">
@@ -124,14 +131,30 @@
           {{ activeSubHeader }}
         </div>
 
-        <nav class="flex-1 overflow-y-auto overflow-x-hidden space-y-4">
+        <nav class="flex-1 overflow-y-auto overflow-x-hidden space-y-1">
           <div v-for="grp in activeSubGroups" :key="grp.title || 'main'" class="space-y-0.5">
-            <div v-if="grp.title" class="px-4 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              {{ grp.title }}
-            </div>
+            <button
+              v-if="grp.title"
+              type="button"
+              class="w-full px-4 pt-2 pb-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 transition"
+              @click="toggleGroup(grp.title)"
+            >
+              <span class="truncate">{{ grp.title }}</span>
+              <i class="fa-solid text-[10px]" :class="isGroupOpen(grp) ? 'fa-minus' : 'fa-plus'"></i>
+            </button>
+            <template v-for="link in isGroupOpen(grp) ? grp.items : []" :key="link.to">
+            <button
+              v-if="link.soon"
+              type="button"
+              class="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm border-l-[3px] border-transparent text-slate-400 hover:bg-slate-50 transition"
+              @click="comingSoon(link.label)"
+            >
+              <i :class="link.icon" class="w-4 text-center text-xs shrink-0"></i>
+              <span class="truncate flex-1 text-left">{{ link.label }}</span>
+              <i class="fa-solid fa-hourglass-half text-[10px]"></i>
+            </button>
             <RouterLink
-              v-for="link in grp.items"
-              :key="link.to"
+              v-else
               :to="link.to"
               class="flex items-center gap-2.5 px-4 py-2.5 text-sm transition border-l-[3px]"
               :class="
@@ -143,6 +166,7 @@
               <i :class="link.icon" class="w-4 text-center text-xs opacity-85 shrink-0"></i>
               <span class="truncate">{{ link.label }}</span>
             </RouterLink>
+            </template>
           </div>
         </nav>
 
@@ -178,8 +202,8 @@
           <RouterLink
             v-for="mod in iconModules"
             :key="mod.id"
-            :to="mod.to"
-            @click="mobileOpen = false"
+            :to="isModuleSoon(mod) ? route.fullPath : mod.to"
+            @click="isModuleSoon(mod) ? comingSoon(mod.label) : (mobileOpen = false)"
             class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition"
             :class="activeModuleId === mod.id ? 'bg-[#ECFDF5] text-[#16A34A] font-semibold' : 'text-slate-700 hover:bg-slate-50'"
           >
@@ -195,8 +219,8 @@
             <RouterLink
               v-for="link in grp.items"
               :key="link.to"
-              :to="link.to"
-              @click="mobileOpen = false"
+              :to="link.soon ? route.fullPath : link.to"
+              @click="link.soon ? comingSoon(link.label) : (mobileOpen = false)"
               class="flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-sm text-slate-600 hover:bg-[#ECFDF5] hover:text-[#16A34A]"
             >
               <i :class="link.icon" class="w-4 text-center text-xs"></i>
@@ -207,9 +231,9 @@
       </div>
 
       <!-- MAIN FLOATING WHITE SHEET (Full Viewport Height) -->
-      <main class="flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6 sm:p-7 flex flex-col min-h-[calc(100vh-4.5rem)]">
+      <main class="app-content flex-1 min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_3px_rgba(15,23,42,0.04)] p-6 sm:p-7 flex flex-col min-h-[calc(100vh-4.5rem)]">
         <!-- Breadcrumb Trail -->
-        <div class="flex items-center gap-1.5 text-[13px] mb-2.5">
+        <div class="shrink-0 flex items-center gap-1.5 text-[13px] mb-2.5">
           <RouterLink to="/app" class="text-[#16A34A] hover:underline font-medium">Trang chủ</RouterLink>
           <template v-if="hasSubMenu">
             <span class="text-slate-300">/</span>
@@ -219,10 +243,22 @@
           <span class="text-slate-700 font-medium">{{ currentTitle }}</span>
         </div>
 
-        <div class="flex-1">
+        <div class="app-route-content flex-1">
           <RouterView />
         </div>
       </main>
+    </div>
+
+    <!-- Thông báo ngắn (toast) -->
+    <div class="fixed top-20 right-5 z-50 space-y-2">
+      <div
+        v-for="t in toasts"
+        :key="t.id"
+        class="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-[#0A0A0A] text-white text-sm shadow-xl"
+      >
+        <i :class="t.icon" class="text-xs"></i>
+        <span>{{ t.message }}</span>
+      </div>
     </div>
 
     <!-- Global Incoming Call Toast -->
@@ -268,6 +304,7 @@ import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useSoftphoneStore } from '../stores/softphone';
 import { useRealtimeStore } from '../stores/realtime';
+import { useToast } from '../composables/useToast';
 
 const auth = useAuthStore();
 const sp = useSoftphoneStore();
@@ -278,129 +315,181 @@ const route = useRoute();
 const subCollapsed = ref(false);
 const mobileOpen = ref(false);
 const globalSearch = ref('');
+const { toasts, comingSoon } = useToast();
 
 const activeCallCount = computed(() => Object.keys(rt.activeCalls).length);
-
-const iconModules = [
-  { id: 'home', label: 'Bảng điều khiển', to: '/app', icon: 'fa-solid fa-house' },
-  { id: 'workspace', label: 'Khách hàng & Softphone', to: '/app/workspace', icon: 'fa-solid fa-address-book' },
-  { id: 'calls', label: 'Lịch sử cuộc gọi', to: '/app/calls', icon: 'fa-solid fa-phone-volume' },
-  { id: 'analytics', label: 'Báo cáo & Giám sát', to: '/app/analytics', icon: 'fa-solid fa-chart-column' },
-  { id: 'campaigns', label: 'Chiến dịch gọi ra', to: '/app/campaigns', icon: 'fa-solid fa-bullhorn' },
-  { id: 'settings', label: 'Cài đặt tổng đài', to: '/app/settings', icon: 'fa-solid fa-sliders' },
-];
-
-const activeModuleId = computed(() => {
-  if (route.path === '/app') return 'home';
-  if (route.path.startsWith('/app/workspace')) return 'workspace';
-  if (route.path.startsWith('/app/calls')) return 'calls';
-  if (route.path.startsWith('/app/analytics')) return 'analytics';
-  if (route.path.startsWith('/app/campaigns')) return 'campaigns';
-  if (route.path.startsWith('/app/settings')) return 'settings';
-  return 'home';
-});
-
-const activeSubHeader = computed(() => {
-  if (activeModuleId.value === 'settings') return 'CÀI ĐẶT TỔNG ĐÀI';
-  if (activeModuleId.value === 'analytics') return 'BÁO CÁO & GIÁM SÁT';
-  return '';
-});
 
 interface SubLink {
   to: string;
   label: string;
   icon: string;
-  matchPath?: string;
-  matchTab?: string;
+  path: string;
+  tab?: string;
+  exact?: boolean;
+  soon?: boolean; // chưa nối API: bấm vào chỉ báo "sắp ra mắt"
+}
+interface SubGroup {
+  title?: string;
+  items: SubLink[];
+}
+interface NavModule {
+  id: string;
+  label: string;
+  short: string;
+  to: string;
+  icon: string;
+  groups: SubGroup[];
 }
 
-const activeSubGroups = computed<{ title?: string; items: SubLink[] }[]>(() => {
-  if (activeModuleId.value === 'settings') {
-    return [
-      {
-        title: 'A. Người dùng & Máy nhánh',
-        items: [
-          { to: '/app/settings?tab=extensions', label: 'Máy nhánh', icon: 'fa-solid fa-phone-volume', matchTab: 'extensions' },
-          { to: '/app/settings?tab=agents', label: 'Nhân viên', icon: 'fa-solid fa-id-badge', matchTab: 'agents' },
-          { to: '/app/settings?tab=queues', label: 'Nhóm & Hàng đợi', icon: 'fa-solid fa-users-line', matchTab: 'queues' },
-          { to: '/app/settings?tab=roles', label: 'Phân quyền', icon: 'fa-solid fa-user-shield', matchTab: 'roles' },
-        ],
-      },
-      {
-        title: 'B. Viễn thông & Định tuyến',
-        items: [
-          { to: '/app/settings?tab=trunks', label: 'SIP Trunks', icon: 'fa-solid fa-tower-cell', matchTab: 'trunks' },
-          { to: '/app/settings?tab=dids', label: 'Đầu số Hotline', icon: 'fa-solid fa-hashtag', matchTab: 'dids' },
-          { to: '/app/settings?tab=routing', label: 'Định tuyến Vào / Ra', icon: 'fa-solid fa-route', matchTab: 'routing' },
-        ],
-      },
-      {
-        title: 'C. Kịch bản & Tự động hóa',
-        items: [
-          { to: '/app/settings?tab=ivr', label: 'Lời chào IVR', icon: 'fa-solid fa-sitemap', matchTab: 'ivr' },
-          { to: '/app/settings?tab=business-hours', label: 'Giờ làm việc', icon: 'fa-solid fa-business-time', matchTab: 'business-hours' },
-          { to: '/app/settings?tab=blacklist', label: 'Danh sách chặn', icon: 'fa-solid fa-ban', matchTab: 'blacklist' },
-        ],
-      },
-      {
-        title: 'D. Tích hợp & Hệ thống',
-        items: [
-          { to: '/app/settings?tab=integrations', label: 'CRM / Webhook / SDK', icon: 'fa-solid fa-plug', matchTab: 'integrations' },
-          { to: '/app/settings?tab=recording', label: 'Ghi âm & Lưu trữ', icon: 'fa-solid fa-hard-drive', matchTab: 'recording' },
-          { to: '/app/settings?tab=security', label: 'Bảo mật', icon: 'fa-solid fa-shield-halved', matchTab: 'security' },
-        ],
-      },
-    ];
-  }
+// Tab mặc định của từng trang có tab con
+const DEFAULT_TAB: Record<string, string> = { '/app/settings': 'extensions', '/app/analytics': 'live' };
 
-  if (activeModuleId.value === 'analytics') {
-    return [
+function st(tab: string, label: string, icon: string, soon = false): SubLink {
+  return { to: `/app/settings?tab=${tab}`, label, icon, path: '/app/settings', tab, soon };
+}
+
+// Phân hệ theo mô hình tổng đài: Vận hành / Tổng đài / Báo cáo / Quản trị
+const iconModules: NavModule[] = [
+  { id: 'home', label: 'Bảng điều khiển', short: 'Tổng quan', to: '/app', icon: 'fa-solid fa-gauge-high', groups: [] },
+  {
+    id: 'ops',
+    label: 'Vận hành',
+    short: 'Vận hành',
+    to: '/app/workspace',
+    icon: 'fa-solid fa-headset',
+    groups: [
       {
         items: [
-          { to: '/app/analytics?tab=live', label: 'Giám sát trực tiếp', icon: 'fa-solid fa-tower-broadcast', matchTab: 'live' },
-          { to: '/app/analytics?tab=stats', label: 'Báo cáo & Thống kê', icon: 'fa-solid fa-chart-column', matchTab: 'stats' },
+          { to: '/app/workspace', label: 'Khách hàng & Softphone', icon: 'fa-solid fa-address-book', path: '/app/workspace' },
+          { to: '/app/campaigns', label: 'Chiến dịch gọi ra', icon: 'fa-solid fa-bullhorn', path: '/app/campaigns', soon: true },
         ],
       },
-    ];
-  }
-
-  return [];
-});
-
-const hasSubMenu = computed(() => activeSubGroups.value.length > 0);
+    ],
+  },
+  {
+    id: 'pbx',
+    label: 'Tổng đài',
+    short: 'Tổng đài',
+    to: '/app/settings?tab=extensions',
+    icon: 'fa-solid fa-phone',
+    groups: [
+      {
+        title: 'Máy nhánh & Nhân viên',
+        items: [
+          st('extensions', 'Máy nhánh', 'fa-solid fa-phone-volume'),
+          st('agents', 'Nhân viên', 'fa-solid fa-id-badge'),
+          st('queues', 'Nhóm & Hàng đợi', 'fa-solid fa-users-line'),
+          st('ring-groups', 'Ring Group', 'fa-solid fa-people-group'),
+        ],
+      },
+      {
+        title: 'Định tuyến cuộc gọi',
+        items: [
+          st('trunks', 'SIP Trunks', 'fa-solid fa-tower-cell'),
+          st('dids', 'Đầu số Hotline', 'fa-solid fa-hashtag'),
+          st('routing', 'Định tuyến Vào / Ra', 'fa-solid fa-route'),
+        ],
+      },
+      {
+        title: 'Công cụ cuộc gọi đến',
+        items: [
+          st('ivr', 'Lời chào IVR', 'fa-solid fa-sitemap'),
+          st('business-hours', 'Giờ làm việc', 'fa-solid fa-business-time'),
+          st('blacklist', 'Danh sách chặn', 'fa-solid fa-ban'),
+        ],
+      },
+      {
+        title: 'Nền tảng',
+        items: [st('tenants', 'Doanh nghiệp', 'fa-solid fa-building')],
+      },
+    ],
+  },
+  {
+    id: 'reports',
+    label: 'Báo cáo',
+    short: 'Báo cáo',
+    to: '/app/calls',
+    icon: 'fa-solid fa-file-lines',
+    groups: [
+      {
+        title: 'Nhật ký cuộc gọi',
+        items: [{ to: '/app/calls', label: 'Lịch sử & Ghi âm AI', icon: 'fa-solid fa-list', path: '/app/calls' }],
+      },
+      {
+        title: 'Báo cáo tổng đài',
+        items: [
+          { to: '/app/analytics?tab=live', label: 'Giám sát trực tiếp', icon: 'fa-solid fa-tower-broadcast', path: '/app/analytics', tab: 'live' },
+          { to: '/app/analytics?tab=stats', label: 'Thống kê & SLA', icon: 'fa-solid fa-chart-column', path: '/app/analytics', tab: 'stats' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'admin',
+    label: 'Quản trị',
+    short: 'Quản trị',
+    to: '/app/settings?tab=roles',
+    icon: 'fa-solid fa-user-gear',
+    groups: [
+      { title: 'Người dùng', items: [st('roles', 'Phân quyền', 'fa-solid fa-user-shield', true)] },
+      {
+        title: 'Hệ thống',
+        items: [
+          st('recording', 'Ghi âm & Lưu trữ', 'fa-solid fa-hard-drive', true),
+          st('security', 'Bảo mật', 'fa-solid fa-shield-halved', true),
+        ],
+      },
+      { title: 'Tích hợp', items: [st('integrations', 'CRM / Webhook / SDK', 'fa-solid fa-plug', true)] },
+    ],
+  },
+];
 
 function isSubLinkActive(link: SubLink) {
-  if (activeModuleId.value === 'settings' && link.matchTab) {
-    const cur = (route.query.tab as string) || 'extensions';
-    return cur === link.matchTab;
-  }
-  if (route.path.startsWith('/app/analytics') && link.matchTab) {
-    const cur = (route.query.tab as string) || 'live';
-    return cur === link.matchTab;
-  }
-  if (link.matchPath === '/app') return route.path === '/app';
-  if (link.matchPath) return route.path.startsWith(link.matchPath);
-  return false;
+  if (link.soon) return false;
+  if (link.exact ? route.path !== link.path : !route.path.startsWith(link.path)) return false;
+  if (!link.tab) return true;
+  const cur = (route.query.tab as string) || DEFAULT_TAB[link.path];
+  return cur === link.tab;
+}
+
+const activeModule = computed(() => {
+  if (route.path === '/app') return iconModules[0];
+  return (
+    iconModules.find((m) => m.groups.some((g) => g.items.some(isSubLinkActive))) ??
+    iconModules.find((m) => m.groups.some((g) => g.items.some((i) => !i.soon && route.path.startsWith(i.path)))) ??
+    iconModules[0]
+  );
+});
+// Phân hệ chưa có mục nào dùng được thì cả phân hệ báo "sắp ra mắt"
+function isModuleSoon(mod: NavModule) {
+  return mod.groups.length > 0 && mod.groups.every((g) => g.items.every((i) => i.soon));
+}
+const activeModuleId = computed(() => activeModule.value.id);
+const activeSubHeader = computed(() => activeModule.value.label.toUpperCase());
+const activeSubGroups = computed(() => activeModule.value.groups);
+const hasSubMenu = computed(() => activeSubGroups.value.length > 0);
+
+// Nhóm menu dạng accordion: nhóm chứa trang hiện tại luôn mở
+const collapsedGroups = ref<Set<string>>(new Set());
+function toggleGroup(title: string) {
+  const s = new Set(collapsedGroups.value);
+  if (s.has(title)) s.delete(title);
+  else s.add(title);
+  collapsedGroups.value = s;
+}
+function isGroupOpen(grp: SubGroup) {
+  if (!grp.title) return true;
+  return !collapsedGroups.value.has(grp.title) || grp.items.some(isSubLinkActive);
 }
 
 const currentTitle = computed(() => {
   if (route.path === '/app') return 'Bảng điều khiển';
-  if (route.path.startsWith('/app/workspace')) return 'Khách hàng & Softphone';
   if (route.path.startsWith('/app/calls/')) return 'Chi tiết cuộc gọi & AI';
-  if (route.path.startsWith('/app/calls')) return 'Lịch sử cuộc gọi';
-  if (route.path.startsWith('/app/analytics')) {
-    return route.query.tab === 'stats' ? 'Báo cáo & Thống kê' : 'Giám sát trực tiếp';
+  for (const g of activeSubGroups.value) {
+    const found = g.items.find(isSubLinkActive);
+    if (found) return found.label;
   }
-  if (route.path.startsWith('/app/campaigns')) return 'Chiến dịch gọi ra';
-  if (route.path.startsWith('/app/settings')) {
-    const cur = (route.query.tab as string) || 'extensions';
-    for (const g of activeSubGroups.value) {
-      const found = g.items.find((i) => i.matchTab === cur);
-      if (found) return found.label;
-    }
-    return 'Cài đặt tổng đài';
-  }
-  return 'Bảng điều khiển';
+  return activeModule.value.label;
 });
 
 function onGlobalSearch() {
@@ -414,13 +503,52 @@ async function answerAndOpenWorkspace() {
   await router.push('/app/workspace');
 }
 
-function onLogout() {
-  void sp.disconnect();
+async function onLogout() {
+  // disconnect() hủy ý định kết nối đồng bộ; không giữ UI đăng nhập trong lúc chờ SIP đóng.
+  const stopped = sp.disconnect();
   auth.logout();
-  void router.push('/');
+  await router.push('/');
+  await stopped.catch(() => undefined);
 }
 
 onMounted(() => {
   rt.connect();
 });
 </script>
+
+<style scoped>
+/* Chỉ khóa chiều cao Bàn làm việc trên desktop; các trang và màn hình nhỏ vẫn cuộn tự nhiên. */
+@media (min-width: 1280px) {
+  .workspace-shell {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .workspace-shell > header {
+    flex-shrink: 0;
+  }
+  .workspace-shell .app-body {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .workspace-shell .app-body > aside {
+    position: relative;
+    top: auto;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .workspace-shell .app-content {
+    min-height: 0;
+    padding: 1.25rem;
+    overflow: hidden;
+  }
+  .workspace-shell .app-route-content {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+</style>

@@ -1,5 +1,73 @@
 # Lộ trình phát triển Kallo
 
+## Khóa chất lượng — Phase 7
+
+- [x] CI chạy Go test/vet, SDK typecheck/build/test, dashboard typecheck/build và test realtime/report.
+- [x] SDK bổ sung regression cho reject/cancel/INVITE lỗi/BYE treo, không phải reload để gọi mới; diagnostic không xuất secrets/SDP.
+- [x] Liveness tách readiness có deadline: Postgres, Redis, AMI, WS listener và TURN listener khi có cấu hình.
+- [x] Browser SIP Call-ID nối tới AMI Linkedid và CDR; có nút xuất diagnostic kỹ thuật trên dashboard.
+- [x] Có mẫu báo cáo và gate từ chối nghiệm thu nếu thiếu audio, tải media, thiết bị, pilot hoặc còn lỗi chặn chưa retest.
+- [x] Chốt mục tiêu ban đầu: 5 agent, tối đa 5 cuộc gọi đồng thời; smoke test đạt 5 REGISTER và 5 cuộc Local.
+- [ ] Kiểm chứng 5 cuộc WebRTC có âm thanh đồng thời trên môi trường đích.
+- [ ] Hoàn tất nghe thử hai thiết bị và pilot nhóm nhỏ 3–5 ngày làm việc; ghi đầy đủ mọi sự cố/reload.
+
+Quy trình và giới hạn: phần Phase 7 trong [OUTAGE_RECOVERY](docs/OUTAGE_RECOVERY.md); mẫu dữ liệu `pilot/report.example.json`.
+
+## Thao tác tổng đài — Phase 6
+
+- [x] Hold/unhold chờ SIP 200, xử lý từ chối/timeout và không gửi chồng; giữ trạng thái mute.
+- [x] DTMF ưu tiên RTP, fallback SIP INFO, kiểm tra phím và báo lỗi gửi.
+- [x] Chuyển máy theo REFER/NOTIFY: phân biệt nhận yêu cầu và kết quả cuối; busy/không nghe/timeout có thông báo.
+- [x] PJSIP auto_info/allow_transfer; dialplan giữ nguyên nhân bận/không nghe/chưa đăng ký.
+- [x] 71 test SDK; SIP thật 480/486; E2E đối chiếu đúng Linkedid và ghi âm.
+- [ ] Nghe thử hold/unhold và DTMF IVR trên thiết bị thật; chuyển chuỗi 101–102–103 và các trường hợp thất bại.
+- [ ] Agent queue sẵn sàng/nghỉ/mất kết nối trên thiết bị thật.
+- [ ] SIP Trunk: chờ xác nhận nhà mạng, caller ID/kế hoạch số; chưa nghiệm thu 10 cuộc vào + 10 cuộc ra số thật.
+
+Chi tiết: [PBX_CALL_CONTROLS](docs/PBX_CALL_CONTROLS.md).
+
+## Phục hồi sau sự cố — Phase 5
+
+- [x] SDK giới hạn chờ phục hồi: 10 giây lúc thiết lập/đổ chuông, 30 giây lúc đang nói; dọn phiên/micro và báo lỗi nếu không phục hồi.
+- [x] Tách trạng thái SIP và media; chỉ Online sau REGISTER; sự kiện lỗi lặp không kéo dài deadline.
+- [x] Cuộc gọi mới lấy token hiện hành để xử lý backend restart trong khi SIP socket còn sống.
+- [x] AMI retry cả khi lần kết nối đầu thất bại, heartbeat và không bỏ im lặng sự kiện khi buffer đầy.
+- [x] Đối chiếu CoreShowChannels theo ActionID/ListItems, khôi phục kênh và đóng cuộc gọi đã mất; đồng bộ endpoint presence mỗi 15 giây.
+- [x] Tách AI worker khỏi vòng quét presence; toàn bộ Go test và 65 test SDK đạt.
+- [x] Gateway WS tự nối lại/pong timeout, bỏ dữ liệu cũ khi mất kết nối; server replay cuộc gọi đang sống đúng tenant khi client quay lại.
+- [x] Local đạt AMI reconnect, backend restart, Asterisk restart và backend lên trước Asterisk; mỗi tình huống gọi mới/E2E đạt.
+- [ ] Nghiệm thu mất mạng/đổi Wi-Fi–4G trên thiết bị thật; giữ nguyên media giữa đổi mạng là kiểm chứng riêng.
+
+Hướng dẫn và phạm vi kiểm chứng: [OUTAGE_RECOVERY](docs/OUTAGE_RECOVERY.md).
+
+## Nghe gọi qua nhiều mạng — Phase 4 (đang triển khai)
+
+- [x] Dashboard dùng API/event WS cùng origin; SDK chặn SIP/TURN loopback cho thiết bị ở xa và WS trên HTTPS.
+- [x] Cấu hình NAT Asterisk tĩnh, TURN/UDP/TCP và overlay TURN/TLS; đối chiếu cổng RTP/relay/firewall.
+- [x] Dashboard ép relay trước khi kết nối; chẩn đoán cặp ICE được chọn và giao thức tới TURN.
+- [x] Có preflight không in secrets, test cấu hình và hướng dẫn triển khai/ma trận tại [NETWORK_TESTING](docs/NETWORK_TESTING.md).
+- [x] Stack local đồng bộ tenant và Redis AUTH; infra/telephony, relay UDP/TCP, REGISTER/reconnect, API/WS/CDR đạt kiểm tra thực tế.
+- [x] SDK/dashboard có lựa chọn TURN UDP/TCP/TLS; 59 test SDK đạt, có kiểm tra token qua dashboard proxy.
+- [ ] Kiểm chứng proxy HTTPS/WSS local bằng `scripts/verify-https-wss.mjs` (lượt đầu chưa đạt; chờ kiểm tra Docker).
+- [ ] Triển khai lên IP public/tên miền thật; kiểm chứng chứng chỉ, NAT, TURN TCP/TLS từ mạng ngoài.
+- [ ] Đủ 5 cuộc/tổ hợp Wi-Fi A/A, A/B, Wi-Fi/4G, 4G/Wi-Fi, ép relay/mạng khác; không còn lỗi một chiều chưa rõ nguyên nhân.
+
+## Ổn định nghe gọi local — Phase 3
+- [x] Preflight micro trước gọi/nghe, phân loại lỗi quyền/thiếu/bận; có kiểm tra micro riêng và thử lại.
+- [x] Xử lý autoplay bị chặn, nút bật âm thanh; cập nhật remote track đến muộn; dọn stream/listener/timer khi kết thúc.
+- [x] Tách trạng thái media với SIP, theo dõi ICE/PC và thay đổi thiết bị; khôi phục micro giữ mute/hold.
+- [x] Chẩn đoán gói audio, mất gói, jitter, RTT, codec; dữ liệu thiếu là null, không suy luận mất tiếng từ khoảng lặng.
+- [x] Kiểm tra Asterisk local nạp Opus, máy nhánh cho phép opus/ulaw với ICE/DTLS; SDK có test media và factory SIP.js thật.
+- [ ] Nghiệm thu 2 thiết bị thật, 3 cuộc 15–30 phút, loa/tai nghe, rút thiết bị và chỉ báo micro theo `docs/DEMO_RUNBOOK.md`.
+
+## Ổn định nghe gọi local — Phase 1 (kế hoạch hiện tại)
+- [x] Lifecycle SDK: đăng ký dùng chung tác vụ, chặn gọi khi chưa Registered; ngắt hủy timer/listener và bỏ phản hồi muộn.
+- [x] Phục hồi socket/REGISTER: giữ callback SIP.js, backoff, xin lại token, chỉ báo khôi phục sau SIP 200; sai xác thực dừng thử.
+- [x] Dashboard/widget đồng bộ trạng thái, có Hủy kết nối; đổi máy nhánh dọn phiên cũ; đăng xuất hủy ý định nối lại.
+- [x] Hồi quy tự động và script REGISTER Asterisk thật: `node scripts/verify-sdk-connection.mjs`.
+- [ ] Nghiệm thu hai trình duyệt/thiết bị, nhiều tab cùng máy nhánh và mất mạng thật theo `docs/DEMO_RUNBOOK.md`.
+
+
 Danh sách các hạng mục cần hoàn thành theo từng khối chức năng và làn phát triển song song.
 
 ---
@@ -108,20 +176,21 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 - [x] **P1-5:** Supervisor nghe lén & nhắc bài (`ChanSpy` chế độ Listen / Whisper) trực tiếp từ màn hình Giám sát.
 
 ## Phase 2 — Bảo mật, Vận hành & Quyền riêng tư dữ liệu
-- [ ] **P2-1:** Loại bỏ toàn bộ mật khẩu dev cố định (AMI, Postgres, Redis, Admin, TURN) — bắt buộc nạp từ secrets/biến môi trường và kiểm tra khi khởi động.
-- [ ] **P2-2:** Chống dò mật khẩu SIP (Fail2ban / giới hạn đăng nhập PJSIP, tường lửa cổng) bảo vệ máy chủ khi mở ra internet.
+- [x] **P2-1:** Loại bỏ toàn bộ mật khẩu dev cố định (AMI, Postgres, Redis, Admin, TURN) — bắt buộc nạp từ secrets/biến môi trường và kiểm tra khi khởi động.
+- [x] **P2-2:** Chống dò mật khẩu SIP (Fail2ban / giới hạn đăng nhập PJSIP, tường lửa cổng) bảo vệ máy chủ khi mở ra internet.
 - [x] **P2-3:** Sao lưu & khôi phục tự động (Backup/Restore) PostgreSQL + volume ghi âm, kèm chính sách tự động xóa file ghi âm quá hạn (Retention Policy).
 - [ ] **P2-4:** Log tập trung, giám sát sức khỏe dịch vụ và cảnh báo tức thì khi Asterisk hoặc AMI Adapter ngắt kết nối; quy trình triển khai lặp lại (`deploy` production).
 - [ ] **P2-5:** Quyền riêng tư dữ liệu cuộc gọi: phát thông báo ghi âm đầu cuộc gọi, bật/tắt gửi audio sang AI bên ngoài theo tenant và che thông tin nhạy cảm (PII).
 
 ## Phase 3 — Multi-tenant thật, Token SDK & Chiến dịch gọi ra
-- [ ] **P3-1:** Multi-tenant thật ở tầng Asterisk: tách riêng context dialplan, hàng đợi, lời chào IVR và máy nhánh theo từng doanh nghiệp (không chỉ dừng ở cột `tenant_id` trong DB).
+- [x] **P3-1:** Multi-tenant thật ở tầng Asterisk: tách riêng context dialplan, hàng đợi, lời chào IVR và máy nhánh theo từng doanh nghiệp (không chỉ dừng ở cột `tenant_id` trong DB). → endpoint `<số>@<tenant>.<suffix>`, `node scripts/verify-tenancy.mjs` đạt (hai tenant cùng số 101 không lẫn cuộc gọi/token/CDR).
+- [x] **P3-1b:** API tạo tenant (`POST /api/v1/tenants`), sinh `queues.conf` theo tenant, lời chào IVR theo tenant, định tuyến DID vào đúng tenant qua AstDB → `node scripts/verify-tenancy.mjs` 18/18. Trunk/DID/định tuyến lưu bảng `pbx_config`, nạp lại và đồng bộ AstDB khi khởi động.
 - [x] **P3-2:** Cấp phát `voice-token` ngắn hạn từ Backend cho `<voice-widget>` / `VoiceSDK` thay vì truyền trực tiếp mật khẩu SIP xuống trình duyệt.
 - [ ] **P3-3:** Chiến dịch gọi ra tự động (Outbound Campaign): nhập danh sách khách hàng, phân bổ cho Agent, theo dõi tiến độ, tỉ lệ kết nối và hẹn gọi lại.
 
 ## Phase 4 — Hạ tầng HTTPS/WSS & Chất lượng cuộc gọi ngoài đời (cần tên miền + VPS)
-- [ ] **P4-1:** Chuyển `ws://localhost` sang `wss://` và `https://` với tên miền & chứng chỉ TLS thật (Nginx/Caddy + Let's Encrypt) để Safari và điện thoại di động cấp quyền micro.
-- [ ] **P4-2:** Cấu hình Coturn với `external-ip` công khai chuẩn trên VPS, mở đúng dải cổng UDP/TLS.
+- [ ] **P4-1:** Chuyển `ws://localhost` sang `wss://` và `https://` với tên miền & chứng chỉ TLS thật (Nginx/Caddy + Let's Encrypt) để Safari và điện thoại di động cấp quyền micro. *(Đã có Caddy `--profile prod`: `/api`, `/ws`, `wss /sip`, HSTS; thử với `localhost` đạt, còn chờ tên miền thật.)*
+- [ ] **P4-2:** Cấu hình Coturn với `external-ip` công khai chuẩn trên VPS, mở đúng dải cổng UDP/TLS. *(Đã có `TURN_EXTERNAL_IP`, `TURN_URLS` trả kèm voice-token, tường lửa; còn chờ VPS để thử `relay`.)*
 - [ ] **P4-3:** Kiểm thử thực chiến ngoài đời: mạng yếu, mất gói (packet loss), chuyển mạng Wi-Fi ↔ 4G giữa cuộc gọi, tai nghe Bluetooth và mở nhiều tab song song.
 
 ## Phase 5 — Đường dây thật (SIP Trunk), Kiểm thử tải & Tối ưu chi phí AI
@@ -131,6 +200,15 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 - [ ] **P5-4:** Đo độ chính xác STT tiếng Việt trên ghi âm điện thoại PSTN thật (8 kHz) và tính toán chi phí AI thực tế trên mỗi phút / cuộc gọi.
 
 ---
+
+## INT — Tích hợp CRM (Omnicom)
+- [x] **INT-1:** API key máy-với-máy theo tenant (`kallo_sk_…`, chỉ lưu SHA-256) và `GET /integration/verify` → khóa đúng 200, sai/thu hồi 401, không vào được API Dashboard.
+- [x] **INT-2:** Webhook gửi đi `call.ended` (CDR + `recording_url`) và `call.ai_done`, ký HMAC `X-Kallo-Signature`, thử lại theo backoff, xoay vòng secret (secret cũ còn 24 giờ) → CRM mô phỏng nhận đúng chữ ký.
+- [x] **INT-3:** Đối soát `GET /calls?since=&until=` và `GET /calls/lookup?linked_id=` → khớp CDR vừa cúp máy.
+- [x] **INT-4:** `recording_url` ký tạm thời (`/recordings/{id}?exp=&sig=`), không cần JWT → sửa chữ ký 403, hết hạn 410.
+- [x] **INT-5:** API máy nhánh cho CRM: tạo extension gắn user CRM, thời gian đổ chuông (AstDB `kallo/ring`), voice-token và trạng thái cho máy nhánh cụ thể → tạo lại cùng user không trùng, xóa thì thu hồi token.
+- [x] **INT-6:** Ring group 7XX (`PUT/DELETE /api/v1/pbx/ring-groups/{số}`, ringall/hunt, DID định tuyến `ringgroup`) và tải lời chào IVR theo tenant (`PUT /api/v1/pbx/greeting`) → `node scripts/verify-callctl.mjs`. *(Chưa có TTS.)*
+- [x] **INT-7:** Hàng đợi webhook bền vững: bảng `webhook_deliveries`, nạp lại lần gửi đang chờ khi khởi động (giữ nguyên delivery id).
 
 ## Thứ tự gợi ý (nhiều làn chạy song song)
 - **Làn viễn thông:** `INF-1..3` → `TEL-1..9`. Đây là nền, vì `TEL-9` tạo dữ liệu mẫu cho khối adapter.

@@ -29,8 +29,12 @@ type Store interface {
 	DeleteAgent(tenantID, id string) error
 
 	ListExtensions(tenantID string) []domain.Extension
+	// ListAllExtensions trả máy nhánh của mọi tenant (provisioning sinh một file PJSIP chung).
+	ListAllExtensions() []domain.Extension
 	CreateExtension(ext domain.Extension) error
 	DeleteExtension(tenantID, id string) error
+	// UpdateExtension ghi đè tên hiển thị, user CRM và thời gian đổ chuông; ErrConflict nếu user CRM đã có máy nhánh khác.
+	UpdateExtension(ext domain.Extension) error
 
 	ListQueues(tenantID string) []domain.Queue
 	CreateQueue(q domain.Queue) error
@@ -41,6 +45,8 @@ type Store interface {
 	UpsertCallLog(c domain.CallLog) (bool, error)
 	ListCallLogs(f domain.CallFilter) ([]domain.CallLog, int)
 	GetCallLog(id string) (domain.CallLog, error)
+	// GetCallLogByLinkedID tìm CDR theo Linkedid của Asterisk (CRM gọi ngay sau khi cúp máy).
+	GetCallLogByLinkedID(tenantID, linkedID string) (domain.CallLog, error)
 }
 
 type MemoryStore struct {
@@ -178,11 +184,43 @@ func (m *MemoryStore) ListExtensions(tenantID string) []domain.Extension {
 	return out
 }
 
+func (m *MemoryStore) ListAllExtensions() []domain.Extension {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out := make([]domain.Extension, 0, len(m.extensions))
+	for _, e := range m.extensions {
+		out = append(out, e)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].TenantID != out[j].TenantID {
+			return out[i].TenantID < out[j].TenantID
+		}
+		return out[i].Number < out[j].Number
+	})
+	return out
+}
+
 func (m *MemoryStore) CreateExtension(ext domain.Extension) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	for _, e := range m.extensions {
-		if e.TenantID == ext.TenantID && e.Number == ext.Number {
+		if e.TenantID == ext.TenantID && (e.Number == ext.Number || (ext.ExternalUserID != "" && e.ExternalUserID == ext.ExternalUserID)) {
+			return ErrConflict
+		}
+	}
+	m.extensions[ext.ID] = ext
+	return nil
+}
+
+func (m *MemoryStore) UpdateExtension(ext domain.Extension) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cur, ok := m.extensions[ext.ID]
+	if !ok || cur.TenantID != ext.TenantID {
+		return ErrNotFound
+	}
+	for id, e := range m.extensions {
+		if id != ext.ID && ext.ExternalUserID != "" && e.TenantID == ext.TenantID && e.ExternalUserID == ext.ExternalUserID {
 			return ErrConflict
 		}
 	}
@@ -304,6 +342,12 @@ func (m *MemoryStore) ListCallLogs(f domain.CallFilter) ([]domain.CallLog, int) 
 		if f.AgentID != "" && c.AgentID != f.AgentID {
 			continue
 		}
+		if !f.Since.IsZero() && c.EndedAt.Before(f.Since) {
+			continue
+		}
+		if !f.Until.IsZero() && !c.EndedAt.Before(f.Until) {
+			continue
+		}
 		matched = append(matched, c)
 	}
 	sort.Slice(matched, func(i, j int) bool { return matched[i].EndedAt.After(matched[j].EndedAt) })
@@ -325,6 +369,16 @@ func (m *MemoryStore) ListCallLogs(f domain.CallFilter) ([]domain.CallLog, int) 
 		end = total
 	}
 	return matched[start:end], total
+}
+
+func (m *MemoryStore) GetCallLogByLinkedID(tenantID, linkedID string) (domain.CallLog, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	c, ok := m.callsByID[m.callsByLnk[linkedID]]
+	if !ok || c.TenantID != tenantID {
+		return domain.CallLog{}, ErrNotFound
+	}
+	return c, nil
 }
 
 func (m *MemoryStore) GetCallLog(id string) (domain.CallLog, error) {

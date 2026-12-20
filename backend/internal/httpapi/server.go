@@ -21,25 +21,32 @@ const claimsKey ctxKey = "claims"
 
 // Server đóng gói HTTP router và các dependency của Core API.
 type Server struct {
-	mux         *http.ServeMux
-	logger      *slog.Logger
-	store       repository.Store
-	tokens      *auth.TokenManager
-	provisioner *provisioning.PJSIPProvisioner
-	queueSyncer QueueSyncer
-	queuePauser QueuePauser
-	hub         *realtime.Hub
-	presence    *realtime.PresenceService
-	aiWorker    *ai.Worker
-	insights    ai.InsightStore
-	corsOrigin  string
-	loginLimit  *loginLimiter
-	bhStore     *businessHoursStore
-	cbStore     *callbackStore
-	blStore     *blacklistStore
-	blSyncer    BlacklistSyncer
-	spyCtrl     SpyController
-	voiceTokens *voiceTokenStore
+	mux          *http.ServeMux
+	logger       *slog.Logger
+	store        repository.Store
+	tokens       *auth.TokenManager
+	provisioner  *provisioning.PJSIPProvisioner
+	queueSyncer  QueueSyncer
+	queuePauser  QueuePauser
+	hub          *realtime.Hub
+	presence     *realtime.PresenceService
+	aiWorker     *ai.Worker
+	insights     ai.InsightStore
+	corsOrigin   string
+	loginLimit   *loginLimiter
+	bhStore      *businessHoursStore
+	cbStore      *callbackStore
+	blStore      *blacklistStore
+	telecom      *telecomStore
+	integ        integrationConfig
+	astdb        AstDBWriter
+	blSyncer     BlacklistSyncer
+	spyCtrl      SpyController
+	voiceTokens  *voiceTokenStore
+	tenants      repository.TenantStore
+	queueProv    *provisioning.QueueProvisioner
+	greetingsDir string
+	readiness    map[string]func(context.Context) error
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -50,23 +57,31 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		mux:        http.NewServeMux(),
 		logger:     logger,
 		store:      repository.NewMemoryStore(),
-		tokens:     auth.NewTokenManager("dev-only-jwt-secret"),
+		tokens:     auth.NewTokenManager(randHex(32)), // main.go luôn ghi đè bằng JWT_SECRET,
 		hub:        realtime.NewHub(),
 		corsOrigin: "*",
 		loginLimit: newLoginLimiter(10, time.Minute),
 		bhStore:    newBusinessHoursStore(),
+		tenants:    repository.NewMemoryTenantStore(),
 		cbStore:    newCallbackStore(),
 		blStore:    newBlacklistStore(),
+		telecom:    newTelecomStore(),
+		integ:      defaultIntegration(),
 	}
 	for _, opt := range opts {
 		opt(s)
 	}
 	s.mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	s.mux.HandleFunc("GET /health", s.handleHealth)
+	s.mux.HandleFunc("GET /ready", s.handleReadiness)
+	s.mux.HandleFunc("GET /api/v1/ready", s.handleReadiness)
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	s.mux.HandleFunc("GET /ws", s.hub.ServeWS(s.tokens))
 	s.registerExtensionRoutes()
 	s.registerQueueRoutes()
+	s.registerTenantRoutes()
+	s.registerGreetingRoutes()
+	s.registerRingGroupRoutes()
 	s.registerCallRoutes()
 	s.registerStatsRoutes()
 	s.registerAgentStatusRoutes()
@@ -77,6 +92,9 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerChanSpyRoutes()
 	s.registerVoiceTokenRoutes()
 	s.registerAgentRoutes()
+	s.registerTelecomRoutes()
+	s.registerIntegrationRoutes()
+	s.registerIntegrationExtensionRoutes()
 	return s
 }
 
@@ -90,6 +108,18 @@ func WithVoiceTokens(server string, ttl time.Duration, syncer VoiceTokenSyncer) 
 		s.voiceTokens.syncer = syncer
 	}
 }
+
+// WithIceServers gắn STUN/TURN vào mọi voice-token (gọi sau WithVoiceTokens).
+func WithIceServers(ice []IceServer) Option {
+	return func(s *Server) {
+		if s.voiceTokens != nil {
+			s.voiceTokens.ice = ice
+		}
+	}
+}
+
+// WithCORSOrigin giới hạn origin được gọi API từ trình duyệt (mặc định "*").
+func WithCORSOrigin(origin string) Option { return func(s *Server) { s.corsOrigin = origin } }
 
 func WithStore(st repository.Store) Option          { return func(s *Server) { s.store = st } }
 func WithTokenManager(tm *auth.TokenManager) Option { return func(s *Server) { s.tokens = tm } }
@@ -148,7 +178,14 @@ func (s *Server) requireAuth(allowedRoles []string, next http.HandlerFunc) http.
 			writeError(w, http.StatusUnauthorized, "missing bearer token")
 			return
 		}
-		claims, err := s.tokens.Verify(strings.TrimPrefix(hdr, "Bearer "))
+		raw := strings.TrimPrefix(hdr, "Bearer ")
+		var claims auth.Claims
+		var err error
+		if strings.HasPrefix(raw, apiKeyPrefix) {
+			claims, err = s.authenticateAPIKey(raw) // khóa máy-với-máy của CRM
+		} else {
+			claims, err = s.tokens.Verify(raw)
+		}
 		if err != nil {
 			writeError(w, http.StatusUnauthorized, err.Error())
 			return
@@ -175,4 +212,9 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 
 func writeError(w http.ResponseWriter, status int, msg string) {
 	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+// decodeJSON đọc thân JSON tối đa 1 MiB.
+func decodeJSON(r *http.Request, v any) error {
+	return json.NewDecoder(http.MaxBytesReader(nil, r.Body, 1<<20)).Decode(v)
 }

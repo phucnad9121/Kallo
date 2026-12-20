@@ -3,19 +3,12 @@
     <ExtensionsView v-if="tab === 'extensions'" />
     <AgentsView v-else-if="tab === 'agents'" />
     <QueuesView v-else-if="tab === 'queues'" />
-    <RolesPermissionsPanel v-else-if="tab === 'roles'" />
-
-    <TrunksRoutingPanel v-else-if="tab === 'trunks'" section="trunks" />
-    <TrunksRoutingPanel v-else-if="tab === 'dids'" section="dids" />
-    <TrunksRoutingPanel v-else-if="tab === 'routing'" section="routing" />
-
-    <IvrView v-else-if="tab === 'ivr'" />
+    <TrunksRoutingPanel v-else-if="tab === 'trunks' || tab === 'dids' || tab === 'routing'" :section="tab" />
     <BusinessHoursPanel v-else-if="tab === 'business-hours'" />
-    <BlacklistView v-else-if="tab === 'blacklist'" />
-
-    <IntegrationsSystemPanel v-else-if="tab === 'integrations'" section="integrations" />
-    <IntegrationsSystemPanel v-else-if="tab === 'recording'" section="recording" />
-    <IntegrationsSystemPanel v-else section="security" />
+    <RingGroupsPanel v-else-if="tab === 'ring-groups'" />
+    <GreetingPanel v-else-if="tab === 'ivr'" />
+    <TenantsPanel v-else-if="tab === 'tenants'" />
+    <BlacklistView v-else />
   </div>
 </template>
 
@@ -25,34 +18,16 @@ import { useRoute } from 'vue-router';
 import ExtensionsView from './ExtensionsView.vue';
 import AgentsView from './AgentsView.vue';
 import QueuesView from './QueuesView.vue';
-import IvrView from './IvrView.vue';
 import BlacklistView from './BlacklistView.vue';
-import RolesPermissionsPanel from './settings/RolesPermissionsPanel.vue';
 import TrunksRoutingPanel from './settings/TrunksRoutingPanel.vue';
 import BusinessHoursPanel from './settings/BusinessHoursPanel.vue';
-import IntegrationsSystemPanel from './settings/IntegrationsSystemPanel.vue';
+import RingGroupsPanel from './settings/RingGroupsPanel.vue';
+import GreetingPanel from './settings/GreetingPanel.vue';
+import TenantsPanel from './settings/TenantsPanel.vue';
 
-type TabId =
-  | 'extensions'
-  | 'agents'
-  | 'queues'
-  | 'roles'
-  | 'trunks'
-  | 'dids'
-  | 'routing'
-  | 'ivr'
-  | 'business-hours'
-  | 'blacklist'
-  | 'integrations'
-  | 'recording'
-  | 'security';
-
-const VALID_TABS = new Set<TabId>([
-  'extensions', 'agents', 'queues', 'roles',
-  'trunks', 'dids', 'routing',
-  'ivr', 'business-hours', 'blacklist',
-  'integrations', 'recording', 'security',
-]);
+// Chỉ các tab đã nối API thật; tab chưa làm hiển thị "sắp ra mắt" ở menu
+type TabId = 'extensions' | 'agents' | 'queues' | 'ring-groups' | 'trunks' | 'dids' | 'routing' | 'ivr' | 'business-hours' | 'blacklist' | 'tenants';
+const VALID_TABS = new Set<TabId>(['extensions', 'agents', 'queues', 'ring-groups', 'trunks', 'dids', 'routing', 'ivr', 'business-hours', 'blacklist', 'tenants']);
 
 const route = useRoute();
 const tab = computed<TabId>(() => {

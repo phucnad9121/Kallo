@@ -1,0 +1,91 @@
+<template>
+  <div class="space-y-6">
+    <PageHeader title="Lời chào IVR" icon="fa-solid fa-sitemap" subtitle="Lời chào phát khi khách gọi vào tổng đài trong giờ làm việc (bấm phím 1 vào hàng đợi sales)." />
+    <div class="grid gap-6 lg:grid-cols-2 items-start">
+      <BaseCard title="Lời chào hiện tại" icon="fa-solid fa-volume-high">
+        <div class="space-y-4">
+          <div class="flex items-center gap-3">
+            <BaseBadge :tone="status.custom ? 'success' : 'neutral'">{{ status.custom ? 'Lời chào riêng' : 'Lời chào mặc định' }}</BaseBadge>
+            <span v-if="status.custom" class="text-sm text-stone-500">{{ sizeKB }} KB · cập nhật {{ updated }}</span>
+          </div>
+          <audio v-if="audioUrl" :src="audioUrl" controls class="w-full"></audio>
+          <div class="flex gap-2">
+            <BaseButton v-if="status.custom && !audioUrl" variant="secondary" icon="fa-solid fa-play" @click="preview">Nghe thử</BaseButton>
+            <BaseButton v-if="status.custom" variant="danger" icon="fa-solid fa-rotate-left" @click="removeGreeting">Dùng lời chào mặc định</BaseButton>
+          </div>
+        </div>
+      </BaseCard>
+      <BaseCard title="Tải lời chào mới" icon="fa-solid fa-upload">
+        <div class="space-y-4">
+          <label class="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border border-dashed border-stone-300 bg-[#FAFAF9] cursor-pointer hover:border-stone-400">
+            <i class="fa-solid fa-file-audio text-2xl text-stone-400"></i>
+            <span class="text-sm text-stone-600">{{ file ? file.name : 'Chọn file WAV' }}</span>
+            <input type="file" accept=".wav,audio/wav" class="hidden" @change="pick" />
+          </label>
+          <p class="text-xs text-stone-500 leading-relaxed">
+            Định dạng WAV PCM 16-bit, mono, 8000 Hz, tối đa 5 MB. Chuyển đổi bằng:
+            <span class="font-mono">ffmpeg -i loichao.mp3 -ar 8000 -ac 1 -acodec pcm_s16le ivr-greeting.wav</span>
+          </p>
+          <BaseButton icon="fa-solid fa-cloud-arrow-up" class="w-full" :disabled="!file || busy" @click="upload">Tải lên</BaseButton>
+        </div>
+      </BaseCard>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, reactive, ref } from 'vue';
+import { apiFetch, getStoredToken, API_BASE } from '../../api/client';
+import { useToast } from '../../composables/useToast';
+import PageHeader from '../../components/ui/PageHeader.vue';
+import BaseCard from '../../components/ui/BaseCard.vue';
+import BaseButton from '../../components/ui/BaseButton.vue';
+import BaseBadge from '../../components/ui/BaseBadge.vue';
+
+const { show } = useToast();
+const status = reactive<{ custom: boolean; size?: number; updated_at?: string }>({ custom: false });
+const file = ref<File | null>(null);
+const busy = ref(false);
+const audioUrl = ref('');
+const sizeKB = computed(() => Math.round((status.size || 0) / 1024));
+const updated = computed(() => (status.updated_at ? new Date(status.updated_at).toLocaleString('vi-VN') : ''));
+const ERROR_VI: Record<string, string> = {
+  'WAV must be PCM 16-bit mono 8000 Hz': 'File phải là WAV PCM 16-bit, mono, 8000 Hz',
+  'file must be a WAV (RIFF/WAVE)': 'File không phải định dạng WAV',
+  'file too large (max 5 MB)': 'File quá 5 MB',
+  'greeting storage is not configured': 'Máy chủ chưa cấu hình nơi lưu lời chào (GREETINGS_DIR)',
+};
+
+function pick(e: Event) { file.value = (e.target as HTMLInputElement).files?.[0] || null; }
+async function load() {
+  Object.assign(status, { custom: false, size: 0, updated_at: '' }, await apiFetch<typeof status>('/pbx/greeting').catch(() => ({})));
+  if (audioUrl.value) URL.revokeObjectURL(audioUrl.value);
+  audioUrl.value = '';
+}
+async function preview() {
+  const res = await fetch(`${API_BASE}/pbx/greeting?download=1`, { headers: { Authorization: `Bearer ${getStoredToken()}` } });
+  if (res.ok) audioUrl.value = URL.createObjectURL(await res.blob());
+}
+async function upload() {
+  if (!file.value) return;
+  busy.value = true;
+  try {
+    await apiFetch('/pbx/greeting', { method: 'PUT', body: file.value, headers: { 'Content-Type': 'audio/wav' } });
+    show('Đã cập nhật lời chào', 'fa-solid fa-circle-check');
+    file.value = null;
+    await load();
+  } catch (e) {
+    const raw = e instanceof Error ? e.message : String(e);
+    const key = raw.match(/"error"\s*:\s*"([^"]+)"/)?.[1] || raw;
+    show(ERROR_VI[key] || key, 'fa-solid fa-triangle-exclamation');
+  } finally {
+    busy.value = false;
+  }
+}
+async function removeGreeting() {
+  await apiFetch('/pbx/greeting', { method: 'DELETE' }).catch(() => undefined);
+  show('Đã quay về lời chào mặc định', 'fa-solid fa-circle-check');
+  await load();
+}
+onMounted(load);
+</script>

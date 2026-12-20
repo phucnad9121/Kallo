@@ -4,17 +4,24 @@ import (
 	"strings"
 
 	"github.com/phucnad9121/kallo/backend/internal/contracts"
+
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
 )
 
 // ParseAgentPresence chuyển sự kiện DeviceStateChange hoặc ExtensionStatus của Asterisk thành AgentPresence.
 func ParseAgentPresence(msg Message) (contracts.AgentPresence, bool) {
 	switch msg["Event"] {
-	case "DeviceStateChange":
-		dev := msg["Device"]
-		if !strings.HasPrefix(dev, "PJSIP/") {
+	case "EndpointList":
+		_, ext, ok := tenancy.ParseChannel("PJSIP/" + msg["ObjectName"])
+		if !ok {
 			return contracts.AgentPresence{}, false
 		}
-		ext := strings.TrimPrefix(dev, "PJSIP/")
+		return contracts.AgentPresence{AgentId: ext, Extension: ext, Status: mapDeviceState(msg["DeviceState"])}, true
+	case "DeviceStateChange":
+		_, ext, ok := tenancy.ParseChannel(msg["Device"])
+		if !ok {
+			return contracts.AgentPresence{}, false
+		}
 		return contracts.AgentPresence{
 			AgentId:   ext,
 			Extension: ext,
@@ -36,8 +43,8 @@ func ParseAgentPresence(msg Message) (contracts.AgentPresence, bool) {
 }
 
 func mapDeviceState(state string) string {
-	switch strings.ToUpper(state) {
-	case "NOT_INUSE":
+	switch strings.NewReplacer("_", "", " ", "").Replace(strings.ToUpper(state)) {
+	case "NOTINUSE":
 		return "available"
 	case "RINGING", "RINGINUSE":
 		return "ringing"

@@ -10,6 +10,10 @@ COPY dashboard ./dashboard
 RUN ln -s /src/dashboard/node_modules /src/sdk/node_modules
 
 WORKDIR /src/dashboard
+# Địa chỉ API/WebSocket gắn vào bundle lúc build (docker-compose.yml truyền từ .env).
+ARG VITE_API_BASE
+ARG VITE_WS_BASE
+ENV VITE_API_BASE=$VITE_API_BASE VITE_WS_BASE=$VITE_WS_BASE
 RUN npm run build
 
 FROM nginx:1.27-alpine

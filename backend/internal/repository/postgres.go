@@ -22,11 +22,13 @@ func NewPostgresStore(db *sql.DB) *PostgresStore {
 	return &PostgresStore{db: db}
 }
 
+// SaveUser tạo hoặc cập nhật mật khẩu theo email: admin seed luôn khớp ADMIN_PASSWORD trong .env
+// (đổi .env rồi khởi động lại là mật khẩu cũ, kể cả admin123 thời dev, hết hiệu lực).
 func (p *PostgresStore) SaveUser(u domain.User) error {
 	_, err := p.db.Exec(
 		`INSERT INTO users (id, tenant_id, email, password_hash, role)
 		 VALUES ($1, $2, $3, $4, $5)
-		 ON CONFLICT (email) DO NOTHING`,
+		 ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash`,
 		u.ID, u.TenantID, u.Email, u.PasswordHash, u.Role,
 	)
 	return err
@@ -139,10 +141,18 @@ func dupToConflict(err error) error {
 }
 
 func (p *PostgresStore) ListExtensions(tenantID string) []domain.Extension {
+	return p.queryExtensions(`WHERE tenant_id = $1 ORDER BY number`, tenantID)
+}
+
+func (p *PostgresStore) ListAllExtensions() []domain.Extension {
+	return p.queryExtensions(`ORDER BY tenant_id, number`)
+}
+
+func (p *PostgresStore) queryExtensions(cond string, args ...any) []domain.Extension {
 	rows, err := p.db.Query(
-		`SELECT id, tenant_id, number, display_name, password, active
-		 FROM extensions WHERE tenant_id = $1 ORDER BY number`,
-		tenantID,
+		`SELECT id, tenant_id, number, display_name, password, active, COALESCE(external_user_id,''), ring_timeout
+		 FROM extensions `+cond,
+		args...,
 	)
 	if err != nil {
 		return nil
@@ -152,7 +162,7 @@ func (p *PostgresStore) ListExtensions(tenantID string) []domain.Extension {
 	var out []domain.Extension
 	for rows.Next() {
 		var e domain.Extension
-		if rows.Scan(&e.ID, &e.TenantID, &e.Number, &e.DisplayName, &e.Password, &e.Active) == nil {
+		if rows.Scan(&e.ID, &e.TenantID, &e.Number, &e.DisplayName, &e.Password, &e.Active, &e.ExternalUserID, &e.RingTimeout) == nil {
 			out = append(out, e)
 		}
 	}
@@ -161,14 +171,33 @@ func (p *PostgresStore) ListExtensions(tenantID string) []domain.Extension {
 
 func (p *PostgresStore) CreateExtension(ext domain.Extension) error {
 	_, err := p.db.Exec(
-		`INSERT INTO extensions (id, tenant_id, number, display_name, password, active)
-		 VALUES ($1, $2, $3, $4, $5, $6)`,
-		ext.ID, ext.TenantID, ext.Number, ext.DisplayName, ext.Password, ext.Active,
+		`INSERT INTO extensions (id, tenant_id, number, display_name, password, active, external_user_id, ring_timeout)
+		 VALUES ($1, $2, $3, $4, $5, $6, NULLIF($7, ''), $8)`,
+		ext.ID, ext.TenantID, ext.Number, ext.DisplayName, ext.Password, ext.Active, ext.ExternalUserID, ringOrDefault(ext.RingTimeout),
 	)
 	if err != nil && strings.Contains(err.Error(), "duplicate key") {
 		return ErrConflict
 	}
 	return err
+}
+
+func (p *PostgresStore) UpdateExtension(ext domain.Extension) error {
+	res, err := p.db.Exec(
+		`UPDATE extensions SET display_name = $3, external_user_id = NULLIF($4, ''), ring_timeout = $5
+		 WHERE tenant_id = $1 AND id = $2`,
+		ext.TenantID, ext.ID, ext.DisplayName, ext.ExternalUserID, ringOrDefault(ext.RingTimeout),
+	)
+	if err != nil && strings.Contains(err.Error(), "duplicate key") {
+		return ErrConflict
+	}
+	return affectedOrNotFound(res, err)
+}
+
+func ringOrDefault(sec int) int {
+	if sec <= 0 {
+		return 30
+	}
+	return sec
 }
 
 func (p *PostgresStore) DeleteExtension(tenantID, id string) error {
@@ -306,6 +335,16 @@ func (p *PostgresStore) ListCallLogs(f domain.CallFilter) ([]domain.CallLog, int
 		args = append(args, f.AgentID)
 		idx++
 	}
+	if !f.Since.IsZero() {
+		where = append(where, fmt.Sprintf("ended_at >= $%d", idx))
+		args = append(args, f.Since)
+		idx++
+	}
+	if !f.Until.IsZero() {
+		where = append(where, fmt.Sprintf("ended_at < $%d", idx))
+		args = append(args, f.Until)
+		idx++
+	}
 	cond := strings.Join(where, " AND ")
 
 	var total int
@@ -343,6 +382,18 @@ func (p *PostgresStore) ListCallLogs(f domain.CallFilter) ([]domain.CallLog, int
 		}
 	}
 	return items, total
+}
+
+func (p *PostgresStore) GetCallLogByLinkedID(tenantID, linkedID string) (domain.CallLog, error) {
+	var id string
+	err := p.db.QueryRow(`SELECT id FROM call_logs WHERE tenant_id = $1 AND linked_id = $2`, tenantID, linkedID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.CallLog{}, ErrNotFound
+	}
+	if err != nil {
+		return domain.CallLog{}, err
+	}
+	return p.GetCallLog(id)
 }
 
 func (p *PostgresStore) GetCallLog(id string) (domain.CallLog, error) {

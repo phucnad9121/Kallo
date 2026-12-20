@@ -40,21 +40,28 @@ else
   row "TURN-2" FAIL "thiếu cấu hình bắt buộc trong turnserver.conf hoặc rtp.conf"
 fi
 
-# 3. Cấp phát phiên TURN thật (ALLOCATE + CREATE_PERMISSION + CHANNEL_BIND)
-out=$(docker exec kallo-coturn timeout 4 turnutils_uclient -y -n 1 -m 1 -l 16 -u "$TURN_USER" -w "$TURN_PASSWORD" -p 3478 127.0.0.1 2>&1 || true)
-logs=$(docker logs --since 15s kallo-coturn 2>&1 || true)
-if echo "$logs" | grep -q "CREATE_PERMISSION processed, success" && \
-   echo "$logs" | grep -q "CHANNEL_BIND processed, success"; then
-  row "TURN-3" PASS "ALLOCATE + CREATE_PERMISSION + CHANNEL_BIND thành công với user=$TURN_USER"
-else
-  row "TURN-3" FAIL "không thấy CREATE_PERMISSION/CHANNEL_BIND thành công trong log Coturn"
-fi
+# 3. Phải nhận được gói thật trong chính lượt thử; không dùng log của phiên khác.
+target=$(docker exec kallo-coturn hostname -i 2>/dev/null | awk '{print $1}')
+for protocol in udp tcp; do
+  flags=()
+  [ "$protocol" = udp ] || flags=(-t)
+  out=$(docker exec kallo-coturn timeout 15 turnutils_uclient -y -c -n 5 -m 1 -l 160 -u "$TURN_USER" -w "$TURN_PASSWORD" "${flags[@]}" -p 3478 "$target" 2>&1)
+  rc=$?
+  if [ "$rc" = 0 ] && echo "$out" | grep -q 'tot_send_msgs=10, tot_recv_msgs=10'; then
+    row "TURN-3/$protocol" PASS "gửi 10/nhận 10 gói relay local"
+  else
+    row "TURN-3/$protocol" FAIL "relay local chưa nhận đủ gói; kiểm tra external-ip/NAT (public NAT có thể không hỗ trợ hairpin)"
+  fi
+done
 
 # 4. Từ chối mật khẩu sai
-bad_out=$(docker exec kallo-coturn timeout 5 turnutils_uclient -y -n 1 -m 1 -u "$TURN_USER" -w "sai-mat-khau-123" -p 3478 127.0.0.1 2>&1 || true)
-bad_logs=$(docker logs --since 10s kallo-coturn 2>&1 || true)
-if echo "$bad_out$bad_logs" | grep -qiE "401|error|Unauthorized|Wrong|failed"; then
-  row "TURN-4" PASS "mật khẩu TURN sai bị từ chối"
+bad_out=$(docker exec kallo-coturn timeout 8 turnutils_uclient -v -y -c -n 1 -m 1 -u "$TURN_USER" -w "sai-mat-khau-123" -p 3478 127.0.0.1 2>&1 || true)
+# uclient lặp challenge mà không in mã 401. Cần có nhiều phản hồi thật và không
+# được cấp relay; timeout/im lặng đơn thuần không được tính PASS.
+bad_responses=$(printf '%s\n' "$bad_out" | grep -c 'allocate response received' || true)
+if [ "$bad_responses" -ge 3 ] && \
+   ! echo "$bad_out" | grep -qiE 'Received relay addr|INFO success|unknown allocate response|tot_recv_msgs=[1-9]'; then
+  row "TURN-4" PASS "mật khẩu sai nhận challenge lặp, không được cấp relay"
 else
   row "TURN-4" FAIL "không thấy từ chối khi sai mật khẩu TURN"
 fi

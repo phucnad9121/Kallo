@@ -1,261 +1,299 @@
 <template>
   <div class="space-y-6">
-    <PageHeader
-      :title="pageTitle"
-      :subtitle="pageSubtitle"
-      icon="fa-solid fa-network-wired"
-    />
+    <PageHeader :title="pageTitle" icon="fa-solid fa-network-wired" />
 
-    <!-- 1. SIP Trunks -->
-    <template v-if="section === 'trunks'">
-      <div class="grid gap-6 lg:grid-cols-12 items-start">
-        <div class="lg:col-span-5">
-          <BaseCard title="Khai báo đường truyền SIP Trunk" subtitle="Kết nối nhà mạng Viettel, VNPT, FPT, CMC..." icon="fa-solid fa-tower-cell">
-            <form @submit.prevent="addTrunk" class="space-y-3.5">
-              <BaseInput v-model="trunkForm.name" label="Tên Trunk" placeholder="viettel-sip" icon="fa-solid fa-tag" required />
-              <BaseSelect v-model="trunkForm.provider" label="Nhà cung cấp" icon="fa-solid fa-building">
-                <option value="Viettel">Viettel</option>
-                <option value="VNPT">VNPT</option>
-                <option value="FPT">FPT Telecom</option>
-                <option value="CMC">CMC Telecom</option>
-                <option value="Khác">Nhà mạng khác</option>
-              </BaseSelect>
-              <div class="grid grid-cols-3 gap-2">
-                <BaseInput v-model="trunkForm.host" label="IP / Host" placeholder="sip.viettel.vn" class="col-span-2" required />
-                <BaseInput v-model="trunkForm.port" label="Cổng" placeholder="5060" />
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <BaseSelect v-model="trunkForm.authMode" label="Xác thực">
-                  <option value="ip">IP Whitelist</option>
-                  <option value="register">Tài khoản Register</option>
-                </BaseSelect>
-                <BaseInput v-model="trunkForm.codecs" label="Codec" placeholder="ulaw,alaw,opus" />
-              </div>
-              <BaseButton type="submit" icon="fa-solid fa-plus" class="w-full">Lưu đường truyền</BaseButton>
-            </form>
-          </BaseCard>
-        </div>
+    <!-- SIP Trunks -->
+    <div v-if="section === 'trunks'" class="grid gap-6 lg:grid-cols-12 items-start">
+      <BaseCard class="lg:col-span-5" title="Thêm SIP Trunk" icon="fa-solid fa-tower-cell">
+        <form class="space-y-3.5" @submit.prevent="addTrunk">
+          <BaseInput v-model="trunkForm.name" label="Tên Trunk" placeholder="viettel-sip" required />
+          <BaseSelect v-model="trunkForm.provider" label="Nhà cung cấp">
+            <option v-for="p in PROVIDERS" :key="p" :value="p">{{ p }}</option>
+          </BaseSelect>
+          <div class="grid grid-cols-3 gap-2">
+            <BaseInput v-model="trunkForm.host" label="IP / Host" placeholder="sip.nhamang.vn" class="col-span-2" required />
+            <BaseInput v-model="trunkForm.port" label="Cổng" type="number" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <BaseSelect v-model="trunkForm.auth_mode" label="Xác thực">
+              <option value="ip">IP Whitelist</option>
+              <option value="register">Tài khoản Register</option>
+            </BaseSelect>
+            <BaseInput v-model="trunkForm.codecs" label="Codec" />
+          </div>
+          <div v-if="trunkForm.auth_mode === 'register'" class="grid grid-cols-2 gap-2">
+            <BaseInput v-model="trunkForm.username" label="Tài khoản" required />
+            <BaseInput v-model="trunkForm.password" label="Mật khẩu" type="password" required />
+          </div>
+          <BaseButton type="submit" icon="fa-solid fa-plus" class="w-full">Lưu Trunk</BaseButton>
+        </form>
+      </BaseCard>
 
-        <div class="lg:col-span-7 space-y-5">
-          <BaseCard title="Danh sách SIP Trunks" :subtitle="`${trunks.length} đường truyền đã khai báo`" icon="fa-solid fa-list" no-padding>
-            <div class="overflow-x-auto">
-              <table class="w-full text-xs text-left">
-                <thead class="bg-[#FAFAF9] text-stone-500 uppercase border-b border-stone-100">
-                  <tr>
-                    <th class="px-5 py-3">Tên / Nhà mạng</th>
-                    <th class="px-5 py-3">Host:Port</th>
-                    <th class="px-5 py-3">Xác thực</th>
-                    <th class="px-5 py-3 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-stone-100">
-                  <tr v-for="t in trunks" :key="t.id" class="hover:bg-stone-50/70">
-                    <td class="px-5 py-3">
-                      <div class="font-semibold text-[#0A0A0A]">{{ t.name }}</div>
-                      <div class="text-[11px] text-stone-400">{{ t.provider }} · {{ t.codecs }}</div>
-                    </td>
-                    <td class="px-5 py-3 font-mono text-stone-700">{{ t.host }}:{{ t.port }}</td>
-                    <td class="px-5 py-3"><BaseBadge tone="neutral">{{ t.authMode === 'ip' ? 'IP' : 'Register' }}</BaseBadge></td>
-                    <td class="px-5 py-3 text-right">
-                      <BaseButton variant="danger" size="sm" icon="fa-solid fa-trash" @click="removeTrunk(t.id)" />
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </BaseCard>
-
-          <BaseCard title="Cấu hình PJSIP gợi ý (pjsip.conf)" icon="fa-solid fa-code">
-            <pre class="text-[11px] font-mono bg-[#0A0A0A] text-stone-200 p-4 rounded-2xl overflow-auto leading-relaxed">{{ pjsipPreview }}</pre>
-          </BaseCard>
-        </div>
+      <div class="lg:col-span-7 space-y-5">
+        <BaseCard title="Danh sách SIP Trunk" icon="fa-solid fa-list" no-padding>
+          <table v-if="trunks.length" class="w-full text-sm text-left">
+            <thead class="bg-[#FAFAF9] text-xs text-stone-500 uppercase border-b border-stone-100">
+              <tr>
+                <th class="px-5 py-3">Tên</th>
+                <th class="px-5 py-3">Host</th>
+                <th class="px-5 py-3">Xác thực</th>
+                <th class="px-5 py-3"></th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-stone-100">
+              <tr v-for="t in trunks" :key="t.name">
+                <td class="px-5 py-3 font-semibold text-[#0A0A0A]">{{ t.name }} <span class="font-normal text-stone-400">{{ t.provider }}</span></td>
+                <td class="px-5 py-3 font-mono text-stone-700">{{ t.host }}:{{ t.port }}</td>
+                <td class="px-5 py-3"><BaseBadge tone="neutral">{{ t.auth_mode === 'ip' ? 'IP' : 'Register' }}</BaseBadge></td>
+                <td class="px-5 py-3 text-right">
+                  <BaseButton variant="danger" size="sm" icon="fa-solid fa-trash" @click="remove(`/pbx/trunks/${t.name}`)" />
+                </td>
+              </tr>
+            </tbody>
+          </table>
+          <EmptyState v-else icon="fa-solid fa-tower-cell" title="Chưa có SIP Trunk" />
+        </BaseCard>
+        <BaseCard v-if="trunks.length" title="pjsip.conf sinh ra" icon="fa-solid fa-code">
+          <pre class="text-xs font-mono bg-[#0A0A0A] text-stone-200 p-4 rounded-2xl overflow-auto max-h-80">{{ preview.pjsip }}</pre>
+        </BaseCard>
       </div>
-    </template>
+    </div>
 
-    <!-- 2. DIDs / Phone Numbers -->
-    <template v-else-if="section === 'dids'">
-      <div class="grid gap-6 lg:grid-cols-12 items-start">
-        <div class="lg:col-span-4">
-          <BaseCard title="Gắn đầu số Hotline (DID)" icon="fa-solid fa-phone-plus">
-            <form @submit.prevent="addDid" class="space-y-3.5">
-              <BaseInput v-model="didForm.number" label="Đầu số Hotline" placeholder="19001234 / 0247300xxxx" icon="fa-solid fa-hashtag" required />
-              <BaseSelect v-model="didForm.type" label="Loại đầu số">
-                <option value="1900">1900 / 1800</option>
-                <option value="Cố định">Số cố định (024/028)</option>
-                <option value="Di động SIP">Di động SIP / Brandname</option>
-              </BaseSelect>
-              <BaseInput v-model="didForm.trunk" label="Đường truyền gắn kèm" placeholder="viettel-sip" />
-              <BaseButton type="submit" icon="fa-solid fa-plus" class="w-full">Thêm đầu số</BaseButton>
-            </form>
-          </BaseCard>
-        </div>
+    <!-- Đầu số DID -->
+    <div v-else-if="section === 'dids'" class="grid gap-6 lg:grid-cols-12 items-start">
+      <BaseCard class="lg:col-span-4" title="Thêm đầu số" icon="fa-solid fa-hashtag">
+        <form class="space-y-3.5" @submit.prevent="addDid">
+          <BaseInput v-model="didForm.number" label="Đầu số" placeholder="19001234" required />
+          <BaseSelect v-model="didForm.kind" label="Loại">
+            <option value="hotline">1900 / 1800</option>
+            <option value="fixed">Số cố định</option>
+            <option value="mobile">Di động SIP</option>
+          </BaseSelect>
+          <BaseSelect v-model="didForm.trunk" label="SIP Trunk">
+            <option v-for="t in trunks" :key="t.name" :value="t.name">{{ t.name }}</option>
+          </BaseSelect>
+          <BaseButton type="submit" icon="fa-solid fa-plus" class="w-full" :disabled="!trunks.length">Thêm đầu số</BaseButton>
+        </form>
+      </BaseCard>
 
-        <div class="lg:col-span-8">
-          <BaseCard title="Danh sách đầu số Hotline (DIDs)" icon="fa-solid fa-list" no-padding>
-            <table class="w-full text-xs text-left">
-              <thead class="bg-[#FAFAF9] text-stone-500 uppercase border-b border-stone-100">
-                <tr>
-                  <th class="px-5 py-3">Đầu số</th>
-                  <th class="px-5 py-3">Loại</th>
-                  <th class="px-5 py-3">Trunk</th>
-                  <th class="px-5 py-3 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-stone-100">
-                <tr v-for="d in dids" :key="d.number" class="hover:bg-stone-50/70">
-                  <td class="px-5 py-3 font-mono font-bold text-[#0A0A0A]">{{ d.number }}</td>
-                  <td class="px-5 py-3"><BaseBadge tone="neutral">{{ d.type }}</BaseBadge></td>
-                  <td class="px-5 py-3 font-mono text-stone-600">{{ d.trunk }}</td>
-                  <td class="px-5 py-3 text-right">
-                    <BaseButton variant="danger" size="sm" icon="fa-solid fa-trash" @click="removeDid(d.number)" />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </BaseCard>
-        </div>
-      </div>
-    </template>
+      <BaseCard class="lg:col-span-8" title="Danh sách đầu số" icon="fa-solid fa-list" no-padding>
+        <table v-if="dids.length" class="w-full text-sm text-left">
+          <thead class="bg-[#FAFAF9] text-xs text-stone-500 uppercase border-b border-stone-100">
+            <tr>
+              <th class="px-5 py-3">Đầu số</th>
+              <th class="px-5 py-3">Loại</th>
+              <th class="px-5 py-3">Trunk</th>
+              <th class="px-5 py-3">Định tuyến vào</th>
+              <th class="px-5 py-3"></th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-stone-100">
+            <tr v-for="d in dids" :key="d.number">
+              <td class="px-5 py-3 font-mono font-bold text-[#0A0A0A]">{{ d.number }}</td>
+              <td class="px-5 py-3"><BaseBadge tone="neutral">{{ KIND_LABEL[d.kind] }}</BaseBadge></td>
+              <td class="px-5 py-3 font-mono text-stone-600">{{ d.trunk }}</td>
+              <td class="px-5 py-3 text-stone-600">{{ inboundLabel(d.number) }}</td>
+              <td class="px-5 py-3 text-right">
+                <BaseButton variant="danger" size="sm" icon="fa-solid fa-trash" @click="remove(`/pbx/dids/${d.number}`)" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <EmptyState v-else icon="fa-solid fa-hashtag" :title="trunks.length ? 'Chưa có đầu số' : 'Cần thêm SIP Trunk trước'" />
+      </BaseCard>
+    </div>
 
-    <!-- 3. Inbound & Outbound Routes -->
+    <!-- Định tuyến vào / ra -->
     <template v-else>
-      <div class="grid gap-6 lg:grid-cols-2">
-        <BaseCard title="Định tuyến cuộc gọi vào (Inbound Routes)" subtitle="Điều hướng từng đầu số Hotline tới IVR hoặc Hàng đợi" icon="fa-solid fa-arrow-right-to-bracket">
+      <div class="grid gap-6 lg:grid-cols-2 items-start">
+        <BaseCard title="Định tuyến vào" icon="fa-solid fa-arrow-right-to-bracket">
           <div class="space-y-3">
-            <div v-for="(r, idx) in inboundRoutes" :key="idx" class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 flex items-center justify-between gap-2 text-xs">
-              <div>
-                <div class="font-mono font-bold text-[#0A0A0A]">DID {{ r.did }}</div>
-                <div class="text-stone-500 mt-0.5"><i class="fa-solid fa-arrow-right text-[10px] mr-1"></i>{{ r.destination }}</div>
-              </div>
-              <BaseButton variant="danger" size="sm" icon="fa-solid fa-xmark" @click="inboundRoutes.splice(idx, 1); persistAll()" />
+            <div v-for="r in inbound" :key="r.did" class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 flex items-center justify-between gap-2 text-sm">
+              <span class="font-mono font-bold text-[#0A0A0A]">{{ r.did }}</span>
+              <span class="flex-1 text-stone-600"><i class="fa-solid fa-angle-right text-xs mx-2"></i>{{ TARGET_LABEL[r.target_type] }} {{ r.target }}</span>
+              <BaseButton variant="danger" size="sm" icon="fa-solid fa-xmark" @click="remove(`/pbx/routes/inbound/${r.did}`)" />
             </div>
-            <form @submit.prevent="addInbound" class="flex gap-2 pt-2 border-t border-stone-100">
-              <BaseInput v-model="inForm.did" placeholder="1900" class="w-32" required />
-              <BaseInput v-model="inForm.destination" placeholder="IVR Chính / Queue Sales" class="flex-1" required />
-              <BaseButton type="submit" size="sm" icon="fa-solid fa-plus">Thêm</BaseButton>
+            <form class="grid grid-cols-2 gap-2 pt-2 border-t border-stone-100" @submit.prevent="addInbound">
+              <BaseSelect v-model="inForm.did" label="Đầu số">
+                <option v-for="d in dids" :key="d.number" :value="d.number">{{ d.number }}</option>
+              </BaseSelect>
+              <BaseSelect v-model="inForm.target_type" label="Chuyển tới">
+                <option value="queue">Hàng đợi</option>
+                <option value="extension">Máy nhánh</option>
+                <option value="ringgroup">Ring group</option>
+                <option value="ivr">IVR lời chào</option>
+              </BaseSelect>
+              <BaseSelect v-if="inForm.target_type === 'queue'" v-model="inForm.target" label="Hàng đợi" class="col-span-2">
+                <option v-for="q in queues" :key="q.id" :value="q.name">{{ q.name }}</option>
+              </BaseSelect>
+              <BaseSelect v-else-if="inForm.target_type === 'extension'" v-model="inForm.target" label="Máy nhánh" class="col-span-2">
+                <option v-for="e in extensions" :key="e.id" :value="e.number">{{ e.number }} {{ e.display_name }}</option>
+              </BaseSelect>
+              <BaseSelect v-else-if="inForm.target_type === 'ringgroup'" v-model="inForm.target" label="Ring group" class="col-span-2">
+                <option v-for="g in ringGroups" :key="g.number" :value="g.number">{{ g.number }} {{ g.name }}</option>
+              </BaseSelect>
+              <p v-else class="col-span-2 text-xs text-stone-500">Khách nghe lời chào IVR của doanh nghiệp (Cài đặt &gt; Lời chào IVR), bấm 1 vào hàng đợi sales.</p>
+              <BaseButton type="submit" size="sm" icon="fa-solid fa-plus" class="col-span-2" :disabled="!dids.length">Lưu định tuyến</BaseButton>
             </form>
           </div>
         </BaseCard>
 
-        <BaseCard title="Định tuyến cuộc gọi ra (Outbound Routes)" subtitle="Chọn Trunk & Caller ID tối ưu cước theo đầu số đích" icon="fa-solid fa-arrow-right-from-bracket">
+        <BaseCard title="Định tuyến ra" icon="fa-solid fa-arrow-right-from-bracket">
           <div class="space-y-3">
-            <div v-for="(r, idx) in outboundRoutes" :key="idx" class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 flex items-center justify-between gap-2 text-xs">
-              <div>
-                <div class="font-mono font-bold text-[#0A0A0A]">Tiền tố {{ r.prefix }} → {{ r.trunk }}</div>
-                <div class="text-stone-500 mt-0.5">Hiển thị Caller ID: <span class="font-mono">{{ r.callerId }}</span></div>
-              </div>
-              <BaseButton variant="danger" size="sm" icon="fa-solid fa-xmark" @click="outboundRoutes.splice(idx, 1); persistAll()" />
+            <div v-for="r in outbound" :key="r.id" class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 flex items-center justify-between gap-2 text-sm">
+              <span class="font-mono font-bold text-[#0A0A0A]">_{{ r.prefix }}</span>
+              <span class="flex-1 text-stone-600"><i class="fa-solid fa-angle-right text-xs mx-2"></i>{{ r.trunk }}<span v-if="r.caller_id" class="font-mono"> · {{ r.caller_id }}</span></span>
+              <BaseButton variant="danger" size="sm" icon="fa-solid fa-xmark" @click="remove(`/pbx/routes/outbound/${r.id}`)" />
             </div>
-            <form @submit.prevent="addOutbound" class="flex flex-wrap gap-2 pt-2 border-t border-stone-100">
-              <BaseInput v-model="outForm.prefix" placeholder="09x / 03x" class="w-28" required />
-              <BaseInput v-model="outForm.trunk" placeholder="viettel-sip" class="w-32" required />
-              <BaseInput v-model="outForm.callerId" placeholder="Caller ID" class="flex-1 min-w-[110px]" required />
-              <BaseButton type="submit" size="sm" icon="fa-solid fa-plus">Thêm</BaseButton>
+            <form class="grid grid-cols-3 gap-2 pt-2 border-t border-stone-100" @submit.prevent="addOutbound">
+              <BaseInput v-model="outForm.prefix" label="Mẫu số" placeholder="09X." required />
+              <BaseSelect v-model="outForm.trunk" label="Trunk">
+                <option v-for="t in trunks" :key="t.name" :value="t.name">{{ t.name }}</option>
+              </BaseSelect>
+              <BaseSelect v-model="outForm.caller_id" label="Caller ID">
+                <option value="">Mặc định</option>
+                <option v-for="d in dids" :key="d.number" :value="d.number">{{ d.number }}</option>
+              </BaseSelect>
+              <BaseButton type="submit" size="sm" icon="fa-solid fa-plus" class="col-span-3" :disabled="!trunks.length">Lưu định tuyến</BaseButton>
             </form>
           </div>
         </BaseCard>
       </div>
+      <BaseCard v-if="inbound.length || outbound.length" title="Dialplan sinh ra" icon="fa-solid fa-code">
+        <pre class="text-xs font-mono bg-[#0A0A0A] text-stone-200 p-4 rounded-2xl overflow-auto max-h-80">{{ preview.extensions }}</pre>
+      </BaseCard>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { api, apiFetch } from '../../api/client';
+import { useToast } from '../../composables/useToast';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import BaseCard from '../../components/ui/BaseCard.vue';
 import BaseButton from '../../components/ui/BaseButton.vue';
 import BaseBadge from '../../components/ui/BaseBadge.vue';
 import BaseInput from '../../components/ui/BaseInput.vue';
 import BaseSelect from '../../components/ui/BaseSelect.vue';
+import EmptyState from '../../components/ui/EmptyState.vue';
+
+interface Trunk { name: string; provider: string; host: string; port: number; auth_mode: 'ip' | 'register'; codecs: string }
+interface Did { number: string; kind: 'hotline' | 'fixed' | 'mobile'; trunk: string }
+interface Inbound { did: string; target_type: 'queue' | 'extension' | 'ringgroup' | 'ivr'; target: string }
+interface Outbound { id: string; prefix: string; trunk: string; caller_id: string }
 
 const props = defineProps<{ section: 'trunks' | 'dids' | 'routing' }>();
+const { show } = useToast();
 
-const pageTitle = computed(() => {
-  if (props.section === 'trunks') return 'Đường truyền (SIP Trunks)';
-  if (props.section === 'dids') return 'Quản lý đầu số (DIDs / Hotlines)';
-  return 'Định tuyến cuộc gọi Vào / Ra';
-});
+const PROVIDERS = ['Viettel', 'VNPT', 'FPT Telecom', 'CMC Telecom', 'Khác'];
+const KIND_LABEL: Record<Did['kind'], string> = { hotline: '1900 / 1800', fixed: 'Cố định', mobile: 'Di động SIP' };
+const TARGET_LABEL: Record<Inbound['target_type'], string> = { queue: 'Hàng đợi', extension: 'Máy nhánh', ringgroup: 'Ring group', ivr: 'IVR' };
 
-const pageSubtitle = computed(() => {
-  if (props.section === 'trunks') return 'Khai báo kết nối nhà mạng Viettel, VNPT, FPT, CMC và bộ giải mã âm thanh';
-  if (props.section === 'dids') return 'Quản lý các đầu số 1900, 1800, số cố định và di động SIP gắn vào tổng đài';
-  return 'Thiết lập quy tắc phân luồng cuộc gọi vào theo đầu số và chọn Trunk tối ưu cước khi gọi ra';
-});
+// Thông báo lỗi tiếng Việt cho các lỗi kiểm tra từ backend
+const ERROR_VI: Record<string, string> = {
+  'trunk already exists': 'Tên Trunk đã tồn tại',
+  'trunk not found': 'Không tìm thấy Trunk',
+  'trunk is used by a DID or outbound route': 'Trunk đang được đầu số hoặc định tuyến ra sử dụng',
+  'did already exists': 'Đầu số đã tồn tại',
+  'did not found': 'Không tìm thấy đầu số',
+  'ring group not found': 'Không tìm thấy ring group',
+  'target is invalid': 'Đích chuyển cuộc gọi không hợp lệ',
+  'prefix already routed': 'Mẫu số này đã có định tuyến',
+  'number is invalid': 'Đầu số không hợp lệ',
+  'prefix is invalid': 'Mẫu số chỉ gồm chữ số và X, Z, N, .',
+  'host is invalid': 'Host không hợp lệ',
+  'name must be 2-32 chars of a-z, 0-9, - or _': 'Tên Trunk gồm 2-32 ký tự a-z, 0-9, - hoặc _',
+};
 
-const saved = JSON.parse(localStorage.getItem('kallo_telecom_cfg') || 'null');
-const trunks = ref(saved?.trunks || [
-  { id: 't1', name: 'viettel-sip', provider: 'Viettel', host: 'sip.viettel.vn', port: '5060', authMode: 'ip', codecs: 'ulaw,alaw,opus' },
-]);
-const dids = ref(saved?.dids || [
-  { number: '19001900', type: '1900', trunk: 'viettel-sip' },
-  { number: '02473001900', type: 'Cố định', trunk: 'viettel-sip' },
-]);
-const inboundRoutes = ref(saved?.inbound || [
-  { did: '19001900', destination: 'IVR Chính (ivr-main)' },
-  { did: '02473001900', destination: 'Hàng đợi Kinh doanh (sales)' },
-]);
-const outboundRoutes = ref(saved?.outbound || [
-  { prefix: '09x / 03x', trunk: 'viettel-sip', callerId: '02473001900' },
-]);
+const pageTitle = computed(() =>
+  props.section === 'trunks' ? 'SIP Trunks' : props.section === 'dids' ? 'Đầu số Hotline' : 'Định tuyến Vào / Ra',
+);
 
-const trunkForm = reactive({ name: '', provider: 'Viettel', host: '', port: '5060', authMode: 'ip', codecs: 'ulaw,alaw,opus' });
-const didForm = reactive({ number: '', type: '1900', trunk: 'viettel-sip' });
-const inForm = reactive({ did: '', destination: '' });
-const outForm = reactive({ prefix: '', trunk: 'viettel-sip', callerId: '' });
+const trunks = ref<Trunk[]>([]);
+const dids = ref<Did[]>([]);
+const inbound = ref<Inbound[]>([]);
+const outbound = ref<Outbound[]>([]);
+const queues = ref<{ id: string; name: string }[]>([]);
+const extensions = ref<{ id: string; number: string; display_name: string }[]>([]);
+const ringGroups = ref<{ number: string; name: string }[]>([]);
+const preview = reactive({ pjsip: '', extensions: '' });
 
-function persistAll() {
-  localStorage.setItem('kallo_telecom_cfg', JSON.stringify({
-    trunks: trunks.value,
-    dids: dids.value,
-    inbound: inboundRoutes.value,
-    outbound: outboundRoutes.value,
-  }));
+const trunkForm = reactive({ name: '', provider: 'Viettel', host: '', port: '5060', auth_mode: 'ip', codecs: 'ulaw,alaw', username: '', password: '' });
+const didForm = reactive({ number: '', kind: 'hotline', trunk: '' });
+const inForm = reactive({ did: '', target_type: 'queue' as Inbound['target_type'], target: '' });
+const outForm = reactive({ prefix: '', trunk: '', caller_id: '' });
+
+watch(() => inForm.target_type, (t) => (inForm.target = t === 'ivr' ? 'main' : ''));
+
+function inboundLabel(num: string) {
+  const r = inbound.value.find((i) => i.did === num);
+  return r ? `${TARGET_LABEL[r.target_type]} ${r.target}` : 'Chưa định tuyến';
 }
 
-function addTrunk() {
-  trunks.value.push({ id: 't-' + Date.now(), ...trunkForm });
-  trunkForm.name = '';
-  trunkForm.host = '';
-  persistAll();
-}
-function removeTrunk(id: string) {
-  trunks.value = trunks.value.filter((t: { id: string }) => t.id !== id);
-  persistAll();
-}
-function addDid() {
-  dids.value.push({ ...didForm });
-  didForm.number = '';
-  persistAll();
-}
-function removeDid(num: string) {
-  dids.value = dids.value.filter((d: { number: string }) => d.number !== num);
-  persistAll();
-}
-function addInbound() {
-  inboundRoutes.value.push({ ...inForm });
-  inForm.did = '';
-  inForm.destination = '';
-  persistAll();
-}
-function addOutbound() {
-  outboundRoutes.value.push({ ...outForm });
-  outForm.prefix = '';
-  outForm.callerId = '';
-  persistAll();
+function errMsg(e: unknown) {
+  const raw = e instanceof Error ? e.message : String(e);
+  const m = raw.match(/"error"\s*:\s*"([^"]+)"/);
+  const key = m ? m[1] : raw;
+  return ERROR_VI[key] || key;
 }
 
-const pjsipPreview = computed(() => {
-  const t = trunks.value[0];
-  if (!t) return '; Chưa có SIP Trunk nào';
-  return `[${t.name}]
-type=endpoint
-context=from-trunk
-disallow=all
-allow=${t.codecs}
-aors=${t.name}
+async function load() {
+  const [t, d, i, o, p, q, x, g] = await Promise.all([
+    apiFetch<Trunk[]>('/pbx/trunks').catch(() => []),
+    apiFetch<Did[]>('/pbx/dids').catch(() => []),
+    apiFetch<Inbound[]>('/pbx/routes/inbound').catch(() => []),
+    apiFetch<Outbound[]>('/pbx/routes/outbound').catch(() => []),
+    apiFetch<{ pjsip: string; extensions: string }>('/pbx/config-preview').catch(() => ({ pjsip: '', extensions: '' })),
+    api.listQueues<{ id: string; name: string }[]>().catch(() => []),
+    api.listExtensions<{ id: string; number: string; display_name: string }[]>().catch(() => []),
+    apiFetch<{ number: string; name: string }[]>('/pbx/ring-groups').catch(() => []),
+  ]);
+  ringGroups.value = g || [];
+  trunks.value = t || [];
+  dids.value = d || [];
+  inbound.value = i || [];
+  outbound.value = o || [];
+  Object.assign(preview, p);
+  queues.value = q || [];
+  extensions.value = x || [];
+  // Chọn sẵn giá trị đầu tiên cho các ô chọn
+  didForm.trunk ||= trunks.value[0]?.name || '';
+  outForm.trunk ||= trunks.value[0]?.name || '';
+  inForm.did ||= dids.value[0]?.number || '';
+}
 
-[${t.name}]
-type=aor
-contact=sip:${t.host}:${t.port}`;
-});
+async function send(path: string, method: string, body?: object, ok?: string) {
+  try {
+    await apiFetch(path, { method, body: body ? JSON.stringify(body) : undefined });
+    if (ok) show(ok, 'fa-solid fa-circle-check');
+    await load();
+    return true;
+  } catch (e) {
+    show(errMsg(e), 'fa-solid fa-triangle-exclamation');
+    return false;
+  }
+}
+
+async function addTrunk() {
+  const body = { ...trunkForm, port: Number(trunkForm.port) || 5060 };
+  if (await send('/pbx/trunks', 'POST', body, 'Đã lưu SIP Trunk')) {
+    Object.assign(trunkForm, { name: '', host: '', username: '', password: '' });
+  }
+}
+async function addDid() {
+  if (await send('/pbx/dids', 'POST', didForm, 'Đã thêm đầu số')) didForm.number = '';
+}
+async function addInbound() {
+  if (!inForm.target) return show('Chọn đích chuyển cuộc gọi', 'fa-solid fa-triangle-exclamation');
+  await send('/pbx/routes/inbound', 'PUT', inForm, 'Đã lưu định tuyến vào');
+}
+async function addOutbound() {
+  if (await send('/pbx/routes/outbound', 'POST', outForm, 'Đã lưu định tuyến ra')) outForm.prefix = '';
+}
+function remove(path: string) {
+  void send(path, 'DELETE');
+}
+
+onMounted(load);
 </script>

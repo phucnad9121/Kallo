@@ -68,7 +68,7 @@
       </div>
     </div>
 
-    <div v-if="regStatus !== 'registered'" class="kallo-section">
+    <div v-if="regStatus !== 'registered' && !activeCall && !incomingCall" class="kallo-section">
       <div class="kallo-row">
         <label class="kallo-field">
           <span class="kallo-label">Máy nhánh</span>
@@ -76,6 +76,7 @@
             <i class="fa-solid fa-phone kallo-input-ico"></i>
             <input
               v-model="formExt"
+              :disabled="connecting"
               class="kallo-input has-ico"
               placeholder="101"
               autocomplete="off"
@@ -89,6 +90,7 @@
             <i class="fa-solid fa-lock kallo-input-ico"></i>
             <input
               v-model="formPass"
+              :disabled="connecting"
               type="password"
               class="kallo-input has-ico"
               placeholder="••••••"
@@ -104,6 +106,7 @@
         <i :class="connecting ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-plug'"></i>
         <span>{{ connecting ? 'Đang kết nối...' : 'Kết nối máy nhánh' }}</span>
       </button>
+      <button v-if="connecting" type="button" class="kallo-btn secondary" @click="doUnregister">Hủy kết nối</button>
     </div>
 
     <!-- Bàn phím & Điều khiển cuộc gọi -->
@@ -214,7 +217,27 @@
       </div>
     </div>
 
-    <div v-if="errorMsg" class="kallo-error">
+    <div class="kallo-section kallo-audio-status" aria-live="polite">
+      <p v-if="mediaStatus.callId">Âm thanh: {{ mediaLabel }}</p>
+      <p v-if="mediaStatus.microphone === 'requesting'">Đang chờ cấp quyền micro…</p>
+      <button v-if="['blocked', 'error'].includes(mediaStatus.playback)" type="button" class="kallo-btn primary" :disabled="mediaBusy" @click="audioAction(() => sdk.resumeAudio())">Bật âm thanh</button>
+      <button v-if="activeCall && ['ended', 'denied', 'missing', 'unavailable'].includes(mediaStatus.microphone)" type="button" class="kallo-btn secondary" :disabled="mediaBusy" @click="audioAction(() => sdk.retryMicrophone())">Thử lại micro</button>
+      <button v-if="!activeCall && !incomingCall" type="button" class="kallo-btn secondary" :disabled="mediaBusy" @click="audioAction(() => sdk.checkMicrophone(), 'Micro dùng được, đã dừng thu âm thử.')">Kiểm tra micro</button>
+      <p v-if="mediaMessage">{{ mediaMessage }}</p>
+      <details v-if="mediaStats" aria-live="off">
+        <summary>Chẩn đoán âm thanh</summary>
+        <p>Gói gửi / nhận: {{ mediaStats.packetsSent ?? '—' }} / {{ mediaStats.packetsReceived ?? '—' }}</p>
+        <p>Mất gói nhận: {{ metric(mediaStats.packetLossPercent) }}% · Jitter: {{ metric(mediaStats.jitterMs) }} ms</p>
+        <p>RTT mạng: {{ metric(mediaStats.roundTripTimeMs) }} ms</p>
+        <p>Codec gửi: {{ mediaStats.sendCodec || 'Chưa có' }}</p>
+        <p>Codec nhận: {{ mediaStats.receiveCodec || 'Chưa có' }}</p>
+        <p>Đường kết nối: {{ mediaStats.candidateType || 'Chưa có' }}</p>
+        <p>Phía tổng đài: {{ mediaStats.remoteCandidateType || 'Chưa có' }}; giao thức: {{ mediaStats.transportProtocol || 'Chưa có' }}; tới TURN: {{ mediaStats.relayProtocol || 'Chưa có' }}</p>
+        <p>Mẫu gần nhất: {{ new Date(mediaStats.sampledAt).toLocaleTimeString('vi-VN') }}</p>
+      </details>
+    </div>
+    <p v-if="transferMessage" role="status" aria-live="polite">{{ transferMessage }}</p>
+    <div v-if="errorMsg" class="kallo-error" role="alert">
       <i class="fa-solid fa-circle-exclamation"></i>
       <span>{{ errorMsg }}</span>
     </div>
@@ -224,7 +247,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { VoiceSDK } from './voice-sdk';
-import type { CallInfo, VoiceToken } from './types';
+import type { CallInfo, VoiceToken, VoiceMediaStats } from './types';
 
 const props = defineProps<{
   server?: string;
@@ -246,6 +269,29 @@ const emit = defineEmits<{
 }>();
 
 const sdk = new VoiceSDK();
+const mediaStatus = ref(sdk.getMediaStatus());
+const mediaStats = ref<VoiceMediaStats | null>(null);
+const mediaBusy = ref(false);
+const mediaMessage = ref('');
+const mediaLabel = computed(() => ({ idle: 'Chưa có luồng', connecting: 'Đang thiết lập', connected: 'Đã kết nối đường truyền',
+  disconnected: 'Đường truyền bị gián đoạn', failed: 'Không kết nối được', closed: 'Đã đóng' })[mediaStatus.value.connection]);
+const metric = (value: number | null) => value === null ? '—' : value.toFixed(1);
+sdk.on('mediaState', (status) => {
+  if (status.callId !== mediaStatus.value.callId) { mediaStats.value = null; mediaMessage.value = ''; }
+  if (status.microphone === 'requesting') mediaMessage.value = '';
+  mediaStatus.value = status;
+});
+sdk.on('mediaStats', (stats) => { mediaStats.value = stats; });
+sdk.on('mediaDevicesChanged', () => { mediaMessage.value = 'Thiết bị âm thanh vừa thay đổi. Kiểm tra loa/tai nghe và micro.'; });
+async function audioAction(action: () => Promise<void>, success = '') {
+  if (mediaBusy.value) return;
+  mediaBusy.value = true;
+  mediaMessage.value = '';
+  errorMsg.value = '';
+  try { await action(); mediaMessage.value = success; }
+  catch (error) { errorMsg.value = error instanceof Error ? error.message : String(error); }
+  finally { mediaBusy.value = false; }
+}
 const keypad = [
   { digit: '1', sub: '' },
   { digit: '2', sub: 'ABC' },
@@ -267,12 +313,16 @@ const formServer = ref(props.server || 'ws://localhost:8088/ws');
 const formExt = ref(props.extension || '');
 const formPass = ref(props.password || '');
 const dialNumber = ref('');
-const regStatus = ref<'idle' | 'registered' | 'error'>('idle');
+const regStatus = ref<ReturnType<VoiceSDK['getConnectionState']>>('idle');
+let registerTask: Promise<void> | null = null;
+let registerVersion = 0;
 const incomingCall = ref<CallInfo | null>(null);
 const activeCall = ref<CallInfo | null>(null);
 const showTransfer = ref(false);
 const transferTarget = ref('');
 const errorMsg = ref('');
+const transferMessage = ref('');
+sdk.on('transferState', (status) => { transferMessage.value = status.message; });
 
 const elapsedSec = ref(0);
 let timerId: ReturnType<typeof setInterval> | null = null;
@@ -302,6 +352,9 @@ const formattedTimer = computed(() => {
 const statusLabel = computed(() => {
   if (regStatus.value === 'registered') return `Online (${formExt.value})`;
   if (regStatus.value === 'error') return 'Lỗi';
+  if (regStatus.value === 'connecting') return 'Đang kết nối';
+  if (regStatus.value === 'reconnecting') return 'Đang kết nối lại';
+  if (regStatus.value === 'disconnected') return 'Mất kết nối';
   return 'Offline';
 });
 
@@ -313,23 +366,33 @@ const callStateLabel = computed(() => {
   return 'Đang kết nối...';
 });
 
+sdk.on('connectionState', ({ state }) => {
+  regStatus.value = state;
+  connecting.value = state === 'connecting' || state === 'reconnecting';
+  if (state === 'registered' || state === 'idle') errorMsg.value = '';
+});
+sdk.on('connectionLost', ({ attempt }) => {
+  errorMsg.value = `Mất kết nối tổng đài. Đang thử lại lần ${attempt}…`;
+});
+sdk.on('reconnected', () => { errorMsg.value = ''; });
 sdk.on('registered', (p) => {
+  formExt.value = p.extension;
   regStatus.value = 'registered';
   connecting.value = false;
   errorMsg.value = '';
   emit('registered', p);
 });
 sdk.on('unregistered', (p) => {
-  regStatus.value = 'idle';
-  connecting.value = false;
   emit('unregistered', p);
 });
 sdk.on('incomingCall', (info) => {
+  transferMessage.value = '';
   incomingCall.value = info;
   collapsed.value = false;
   emit('incomingCall', info);
 });
 sdk.on('callStarted', (info) => {
+  transferMessage.value = '';
   incomingCall.value = null;
   activeCall.value = info;
   startTimer();
@@ -344,26 +407,35 @@ sdk.on('callEnded', (info) => {
   emit('callEnded', info);
 });
 sdk.on('error', (err) => {
-  regStatus.value = 'error';
-  connecting.value = false;
+  regStatus.value = sdk.getConnectionState();
   errorMsg.value = err.message;
   emit('error', err);
 });
 
-async function doRegister() {
+function doRegister(): Promise<void> {
+  if (registerTask) return registerTask;
   errorMsg.value = '';
   connecting.value = true;
-  try {
+  const version = ++registerVersion;
+  const task = (async () => {
+    const stopped = sdk.unregister();
+    connecting.value = true;
+    await stopped;
+    if (version !== registerVersion) return;
     if (props.tokenUrl) {
       sdk.init({ tokenProvider: fetchVoiceToken });
     } else {
       sdk.init({ server: formServer.value, extension: formExt.value, password: formPass.value });
     }
     await sdk.register();
-  } catch (e) {
-    connecting.value = false;
-    errorMsg.value = e instanceof Error ? e.message : String(e);
-  }
+  })();
+  const pending = task.catch((e) => {
+    if (version === registerVersion) errorMsg.value = e instanceof Error ? e.message : String(e);
+  }).finally(() => {
+    if (registerTask === pending) registerTask = null;
+  });
+  registerTask = pending;
+  return pending;
 }
 
 async function fetchVoiceToken(): Promise<VoiceToken> {
@@ -381,6 +453,8 @@ async function fetchVoiceToken(): Promise<VoiceToken> {
 }
 
 async function doUnregister() {
+  registerVersion++;
+  registerTask = null;
   await sdk.unregister();
 }
 
@@ -388,8 +462,9 @@ async function doCall() {
   if (!dialNumber.value.trim()) return;
   errorMsg.value = '';
   try {
-    await sdk.call(dialNumber.value.trim());
+    const pending = sdk.call(dialNumber.value.trim());
     activeCall.value = sdk.getState();
+    await pending;
   } catch (e) {
     errorMsg.value = e instanceof Error ? e.message : String(e);
   }
@@ -417,9 +492,11 @@ function toggleMute() {
 
 async function toggleHold() {
   if (!activeCall.value) return;
+  try {
   if (activeCall.value.held) await sdk.unhold();
   else await sdk.hold();
   activeCall.value = sdk.getState();
+  } catch (error) { errorMsg.value = error instanceof Error ? error.message : String(error); }
 }
 
 async function doTransfer() {
@@ -471,6 +548,10 @@ defineExpose({ sdk });
 </script>
 
 <style>
+.kallo-audio-status { font-size: 12px; color: #475569; display: grid; gap: 8px; }
+.kallo-audio-status p { margin: 0; line-height: 1.5; }
+.kallo-audio-status details { border: 1px solid #e2e8f0; padding: 10px; border-radius: 12px; }
+.kallo-audio-status summary { cursor: pointer; }
 :host {
   all: initial;
   position: fixed;

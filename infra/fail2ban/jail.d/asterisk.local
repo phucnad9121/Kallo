@@ -15,3 +15,12 @@ banaction = iptables-allports[chain=DOCKER-USER]
 # Không bao giờ chặn mạng nội bộ: trên Docker Desktop mọi gói tin đến Asterisk đều
 # mang IP gateway nội bộ, chặn nó là tự khóa mình. Thêm IP văn phòng/Viettel nếu cần.
 ignoreip = 127.0.0.0/8 ::1 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+
+# Kẻ tái phạm: bị chặn 3 lần trong 1 ngày (bất kỳ jail nào) -> chặn 1 tuần.
+[recidive]
+enabled = true
+logpath = /var/log/fail2ban.log
+maxretry = 3
+findtime = 1d
+bantime = 1w
+banaction = iptables-allports[chain=DOCKER-USER]

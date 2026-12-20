@@ -12,6 +12,11 @@ services:
     environment:
       TZ: ${TZ}
       AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
+      # Đuôi domain SIP theo tenant (<tenant>.<suffix>); dialplan [sub-tenant] đọc qua ENV().
+      SIP_DOMAIN_SUFFIX: ${SIP_DOMAIN_SUFFIX:-kallo.local}
+      ASTERISK_PUBLIC_IP: ${ASTERISK_PUBLIC_IP:-}
+      ASTERISK_ICE_LOCAL_IP: ${ASTERISK_ICE_LOCAL_IP:-}
+      ASTERISK_LOCAL_NETS: ${ASTERISK_LOCAL_NETS:-}
       # SIP Trunk Viettel: gen-trunk.sh đọc các biến này; dialplan đọc VIETTEL_HOTLINE.
       VIETTEL_TRUNK_HOST: ${VIETTEL_TRUNK_HOST:-}
       VIETTEL_TRUNK_OUT_PORT: ${VIETTEL_TRUNK_OUT_PORT:-}
@@ -25,7 +30,7 @@ services:
     entrypoint:
       - "sh"
       - "-c"
-      - 'umask 0077 && printf "secret=%s\\n" "$$AMI_SECRET" > /etc/asterisk/manager_secret.conf && chown asterisk /etc/asterisk/manager_secret.conf && sh /usr/local/bin/gen-trunk.sh && umask 0022 && chmod 755 /var/spool/asterisk/recordings && ln -sf "/usr/share/zoneinfo/$$TZ" /etc/localtime && exec /usr/local/bin/entrypoint.sh "$$@"'
+      - 'umask 0077 && printf "secret=%s\\n" "$$AMI_SECRET" > /etc/asterisk/manager_secret.conf && chown asterisk /etc/asterisk/manager_secret.conf && sh /usr/local/bin/gen-trunk.sh && sh /usr/local/bin/gen-network.sh && umask 0022 && chmod 755 /var/spool/asterisk/recordings && ln -sf "/usr/share/zoneinfo/$$TZ" /etc/localtime && exec /usr/local/bin/entrypoint.sh "$$@"'
       - "kallo-entrypoint"
     # Đã đổi entrypoint thì phải ghi lại CMD gốc của image (giữ nguyên, không sửa).
     # -f: chạy ở tiền cảnh (container cần vậy), -vvv/-ddd: mức log, -U asterisk: hạ quyền từ root xuống user này.
@@ -44,6 +49,7 @@ services:
       - ./infra/asterisk/conf/pjsip_dev_extensions.conf:/etc/asterisk/pjsip_dev_extensions.conf:ro
       # Script sinh pjsip_trunk.conf từ .env (chạy trong entrypoint).
       - ./infra/asterisk/gen-trunk.sh:/usr/local/bin/gen-trunk.sh:ro
+      - ./infra/asterisk/gen-network.sh:/usr/local/bin/gen-network.sh:ro
       - ./infra/asterisk/conf/http.conf:/etc/asterisk/http.conf:ro
       - ./infra/asterisk/conf/rtp.conf:/etc/asterisk/rtp.conf:ro
       - ./infra/asterisk/conf/manager.conf:/etc/asterisk/manager.conf:ro
@@ -55,6 +61,8 @@ services:
       - pjsip_generated:/etc/asterisk/pjsip_generated:ro
       # File âm thanh tự thu. Trong dialplan gọi bằng tên "custom/<tên-file>".
       - ./infra/asterisk/sounds:/var/lib/asterisk/sounds/custom:ro
+      # Lời chào riêng từng tenant do backend ghi (PUT /api/v1/pbx/greeting): tenant/<tenant>/ivr-greeting.wav.
+      - tenant_sounds:/var/lib/asterisk/sounds/tenant:ro
       # Nơi lưu ghi âm cuộc gọi. Entrypoint của image tự chown cho user asterisk.
       - recordings:/var/spool/asterisk/recordings
       # Log Asterisk (có file security), chia sẻ chỉ-đọc cho fail2ban.
@@ -64,7 +72,7 @@ services:
       - "127.0.0.1:5038:5038"           # AMI: backend Go điều khiển Asterisk
       - "127.0.0.1:8088:8088"           # HTTP/WebSocket cho trình duyệt
       - "10000-10100:10000-10100/udp"   # RTP (âm thanh), phải khớp rtp.conf
-      # Khi cần wss (truy cập từ máy khác): thêm cổng 8089
+      # WSS từ máy khác đi qua Caddy /sip trên 443, không cần publish 8089.
       # Khi đấu trunk Viettel thật: mở SIP UDP (và chặn mọi IP trừ dải Viettel ở firewall)
       # - "5060:5060/udp"
     healthcheck:
@@ -84,15 +92,15 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ}
+      TURN_USER: ${TURN_USER:?thiếu TURN_USER trong .env}
+      TURN_PASSWORD: ${TURN_PASSWORD:?thiếu TURN_PASSWORD trong .env}
+      TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
     volumes:
       - ./infra/coturn/turnserver.conf:/etc/coturn/turnserver.conf:ro
-    # Entrypoint tự thêm "turnserver" phía trước khi tham số đầu bắt đầu bằng "-".
-    # Khai báo command cũng thay thế CMD mặc định (thêm external-ip khi triển khai ra internet).
-    command:
-      - "-c"
-      - "/etc/coturn/turnserver.conf"
-      - "--user=${TURN_USER:?thiếu TURN_USER trong .env}:${TURN_PASSWORD:?thiếu TURN_PASSWORD trong .env}"
-      - "--external-ip=${TURN_EXTERNAL_IP:-127.0.0.1}"
+      - ./infra/coturn/start.sh:/usr/local/bin/kallo-turn.sh:ro
+    # Wrapper bỏ ánh xạ loopback khi local; public dùng TURN_EXTERNAL_IP.
+    entrypoint: ["/bin/sh", "/usr/local/bin/kallo-turn.sh"]
+    command: ["--no-tls"]
     ports:
       - "3478:3478/tcp"
       - "3478:3478/udp"
@@ -143,14 +151,16 @@ services:
     restart: unless-stopped
     environment:
       TZ: ${TZ}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?thiếu REDIS_PASSWORD trong .env, chạy make secrets}
     # appendonly: ghi mọi thay đổi xuống đĩa để khởi động lại không mất dữ liệu.
-    command: ["redis-server", "--appendonly", "yes"]
+    # requirepass: bắt buộc AUTH, kể cả khi cổng chỉ bind 127.0.0.1.
+    command: ["sh", "-c", 'exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"']
     volumes:
       - redisdata:/data
     ports:
       - "127.0.0.1:6380:6379"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli ping | grep -q PONG']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -175,16 +185,34 @@ services:
       HTTP_ADDR: ":8080"
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
       REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?thiếu REDIS_PASSWORD trong .env, chạy make secrets}
       MIGRATIONS_DIR: /app/migrations
-      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me}
+      # Không có giá trị mặc định: thiếu thì compose dừng, yếu thì backend tự dừng (config.Validate).
+      JWT_SECRET: ${JWT_SECRET:?thiếu JWT_SECRET trong .env, chạy make secrets}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@kallo.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?thiếu ADMIN_PASSWORD trong .env, chạy make secrets}
       AMI_ADDR: asterisk:5038
+      ASTERISK_WS_ADDR: ${ASTERISK_WS_ADDR:-asterisk:8088}
+      TURN_HEALTH_ADDR: ${TURN_HEALTH_ADDR:-coturn:3478}
       # Voice-token: địa chỉ WebSocket SIP trình duyệt dùng và thời hạn mỗi token (tối thiểu 1m).
       VOICE_WS_URL: ${VOICE_WS_URL:-ws://localhost:8088/ws}
       VOICE_TOKEN_TTL: ${VOICE_TOKEN_TTL:-1h}
+      # Tích hợp CRM: địa chỉ công khai của API (dựng URL ghi âm ký tạm thời) và webhook.
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8081}
+      RECORDING_URL_TTL: ${RECORDING_URL_TTL:-1h}
+      WEBHOOK_ALLOW_HTTP: ${WEBHOOK_ALLOW_HTTP:-false}
+      # Origin trình duyệt được gọi API ("*" khi dev; production đặt https://<domain>,https://<crm>).
+      CORS_ORIGIN: ${CORS_ORIGIN:-*}
+      SIP_DOMAIN_SUFFIX: ${SIP_DOMAIN_SUFFIX:-kallo.local}
+      # STUN/TURN trả kèm voice-token, ví dụ turn:kallo.vn:3478?transport=udp,turn:kallo.vn:3478?transport=tcp
+      TURN_URLS: ${TURN_URLS:-}
+      TURN_USER: ${TURN_USER}
+      TURN_PASSWORD: ${TURN_PASSWORD}
       AMI_USER: kallo
       AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
       RECORDINGS_DIR: /var/spool/asterisk/recordings
       PJSIP_GENERATED_OUT: /etc/asterisk/pjsip_generated/extensions.conf
+      GREETINGS_DIR: /var/lib/kallo/greetings
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
       LLM_API_KEY: ${LLM_API_KEY:-}
@@ -192,10 +220,14 @@ services:
     volumes:
       - recordings:/var/spool/asterisk/recordings:ro
       - pjsip_generated:/etc/asterisk/pjsip_generated
+      - tenant_sounds:/var/lib/kallo/greetings
+    # Cho webhook tới CRM chạy trên máy dev (http://host.docker.internal:...).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:8081:8080"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/api/v1/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/ready"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -208,6 +240,10 @@ services:
     build:
       context: ./packages
       dockerfile: dashboard/Dockerfile
+      # Địa chỉ Dashboard gọi tới, gắn lúc build. Sau Caddy dùng cùng tên miền: https://<domain>/api/v1
+      args:
+        VITE_API_BASE: ${PUBLIC_API_BASE:-}
+        VITE_WS_BASE: ${PUBLIC_WS_BASE:-}
     container_name: kallo-web
     restart: unless-stopped
     depends_on:
@@ -254,6 +290,32 @@ services:
     networks:
       - kallo-net
 
+  # ------------------------------------------------ Reverse proxy HTTPS/WSS
+  # Chỉ bật khi triển khai có tên miền:  docker compose --profile prod up -d
+  # Mở cổng 80/443 ra internet; các dịch vụ khác vẫn chỉ ở 127.0.0.1 hoặc trong mạng Docker.
+  proxy:
+    image: caddy:2.10-alpine
+    container_name: kallo-proxy
+    profiles: ["prod"]
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - web
+    environment:
+      KALLO_DOMAIN: ${KALLO_DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Chứng chỉ và khóa ACME: phải giữ qua các lần tạo lại container (tránh bị Let's Encrypt giới hạn).
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - kallo-net
+
   # ------------------------------------------------- Chống dò mật khẩu SIP
   # Chỉ bật khi chạy trên máy chủ Linux mở cổng SIP ra internet:
   #   docker compose --profile security up -d fail2ban
@@ -276,6 +338,8 @@ services:
       - asterisk_logs:/var/log/asterisk:ro
 
 volumes:
+  caddy_data:
+  caddy_config:
   # Dữ liệu Postgres 16 cũ (đã chuyển sang postgres_data). Giữ lại để quay về nếu cần;
   # xóa khi chắc chắn không dùng nữa: docker volume rm kallo_pgdata
   pgdata:
@@ -283,6 +347,7 @@ volumes:
   redisdata:
   recordings:
   pjsip_generated:
+  tenant_sounds:
   asterisk_logs:
 
 networks:

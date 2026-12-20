@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "status": "not_started",
+  "targetConcurrentCalls": 5,
+  "targetAgents": 5,
+  "verifiedMediaConcurrency": 0,
+  "verifiedRegisteredAgents": 0,
+  "loadEnvironment": "",
+  "loadDurationMinutes": 0,
+  "devices": [],
+  "evidence": {
+    "backendTests": false,
+    "sdkTests": false,
+    "frontendChecks": false,
+    "audioAcceptance": false,
+    "recoveryAcceptance": false,
+    "traceCorrelation": false,
+    "dependencyReadiness": false
+  },
+  "pilotDays": [],
+  "incidents": []
+}

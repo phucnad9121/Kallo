@@ -92,7 +92,7 @@ func (s *Server) handlePutBusinessHours(w http.ResponseWriter, r *http.Request) 
 		req.Timezone = "Asia/Ho_Chi_Minh"
 	}
 	s.bhStore.set(c.TenantID, req)
-	// Đồng bộ sang AstDB family "pbx" để dialplan [sub-business-hours] áp dụng ngay.
+	// Đồng bộ sang AstDB family "pbx/<tenant>" để dialplan [sub-business-hours] áp dụng ngay.
 	if s.blSyncer != nil {
 		enabled := "0"
 		if req.Enabled {
@@ -103,7 +103,7 @@ func (s *Server) handlePutBusinessHours(w http.ResponseWriter, r *http.Request) 
 			"bh_days":    req.Days,
 			"bh_enabled": enabled,
 		} {
-			if err := s.blSyncer.DBPut(r.Context(), "pbx", k, v); err != nil {
+			if err := s.blSyncer.DBPut(r.Context(), "pbx/"+claimsFrom(r).TenantID, k, v); err != nil {
 				writeError(w, http.StatusBadGateway, "sync business hours to asterisk failed")
 				return
 			}

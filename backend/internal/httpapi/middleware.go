@@ -3,6 +3,7 @@ package httpapi
 import (
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -49,10 +50,20 @@ func (l *loginLimiter) allow(remoteAddr string) bool {
 }
 
 func applyCORS(w http.ResponseWriter, r *http.Request, allowOrigin string) bool {
-	if allowOrigin == "" {
-		allowOrigin = "*"
+	// allowOrigin là "*" hoặc danh sách origin cách nhau dấu phẩy; trình duyệt chỉ chấp nhận
+	// một origin trong header, nên trả lại đúng origin của request nếu nằm trong danh sách.
+	if allowOrigin == "" || allowOrigin == "*" {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+	} else {
+		w.Header().Add("Vary", "Origin")
+		origin := r.Header.Get("Origin")
+		for _, o := range strings.Split(allowOrigin, ",") {
+			if o = strings.TrimSpace(o); o != "" && o == origin {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+				break
+			}
+		}
 	}
-	w.Header().Set("Access-Control-Allow-Origin", allowOrigin)
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Range")
 	w.Header().Set("Access-Control-Expose-Headers", "Content-Range, Accept-Ranges, Content-Length")

@@ -2,12 +2,17 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -25,18 +30,29 @@ import (
 	"github.com/phucnad9121/kallo/backend/internal/provisioning"
 	"github.com/phucnad9121/kallo/backend/internal/realtime"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
+	"github.com/phucnad9121/kallo/backend/internal/tenancy"
+	"github.com/phucnad9121/kallo/backend/internal/webhook"
 )
 
 func main() {
 	cfg := config.Load()
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	tenancy.SetDomainSuffix(cfg.SIPDomainSuffix)
+	// Không cho chạy với bí mật trống hoặc mật khẩu dev: báo lỗi rõ và dừng ngay.
+	if err := cfg.Validate(); err != nil {
+		logger.Error("cấu hình bí mật không an toàn, dừng khởi động", "error", err.Error())
+		os.Exit(1)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	// 1. Khởi tạo kho lưu trữ (PostgreSQL thật nếu có DATABASE_URL, dự phòng MemoryStore)
 	var (
-		store    repository.Store = repository.NewMemoryStore()
-		insStore ai.InsightStore  = ai.NewMemoryInsightStore()
+		store    repository.Store            = repository.NewMemoryStore()
+		integ    repository.IntegrationStore = repository.NewMemoryIntegrationStore()
+		insStore ai.InsightStore             = ai.NewMemoryInsightStore()
+		tenants  repository.TenantStore      = repository.NewMemoryTenantStore()
+		pbxCfg   repository.PBXConfigStore   = repository.NewMemoryPBXConfigStore()
 		sqlDB    *sql.DB
 	)
 	if cfg.DatabaseURL != "" {
@@ -58,6 +74,9 @@ func main() {
 		pg := repository.NewPostgresStore(sqlDB)
 		store = pg
 		insStore = pg
+		integ = pg
+		tenants = pg
+		pbxCfg = pg
 		logger.Info("postgres connected and migrated")
 	}
 
@@ -75,31 +94,29 @@ func main() {
 	// 2. Realtime Hub + Redis Presence + AI Worker
 	hub := realtime.NewHub()
 	bridge := realtime.NewEventBridge(hub)
-	kv := &realtime.RedisKV{Addr: cfg.RedisAddr}
+	kv := &realtime.RedisKV{Addr: cfg.RedisAddr, Password: cfg.RedisPassword}
 	presence := realtime.NewPresenceService(kv, bridge, 30*time.Second)
 
 	sttClient := ai.NewGroqSTTClient(cfg.GroqAPIKey)
 	llmClient := ai.NewLLMClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel)
 	aiWorker := ai.NewWorker(insStore, ai.NewPipelineHandler(sttClient, llmClient))
-	aiWorker.SetNotifier(bridge)
-
-	// Vòng lặp quét agent hết hạn TTL và xử lý hàng đợi AI ở nền
-	go func() {
-		sweepTicker := time.NewTicker(10 * time.Second)
-		aiTicker := time.NewTicker(500 * time.Millisecond)
-		defer sweepTicker.Stop()
-		defer aiTicker.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-sweepTicker.C:
-				presence.SweepExpired(ctx)
-			case <-aiTicker.C:
-				aiWorker.ProcessNext(ctx)
-			}
+	// Webhook gửi sang CRM: call.ended (kèm CDR + URL ghi âm) và call.ai_done (kết quả AI).
+	dispatcher := webhook.NewDispatcher(integ, logger)
+	if sqlDB != nil {
+		// Lần gửi webhook chưa xong của lần chạy trước được nạp lại và thử tiếp.
+		if n, err := dispatcher.UseStore(webhook.PGDeliveryStore{DB: sqlDB}); err != nil {
+			logger.Warn("load webhook deliveries failed", "error", err)
+		} else {
+			logger.Info("webhook deliveries loaded", "pending", n)
 		}
-	}()
+	}
+	go dispatcher.Run(ctx)
+	var callView atomic.Value // func(domain.CallLog) httpapi.CallView, gán sau khi dựng API
+	aiWorker.SetNotifier(aiDoneFanout{bridge: bridge, dispatcher: dispatcher, insights: insStore, store: store})
+
+	// AI chờ dịch vụ ngoài không được giữ vòng quét presence.
+	go runPeriodic(ctx, 10*time.Second, func(ctx context.Context) { presence.SweepExpired(ctx) })
+	go runPeriodic(ctx, 500*time.Millisecond, func(ctx context.Context) { aiWorker.ProcessNext(ctx) })
 
 	// 3. Kết nối AMI thật tới Asterisk (nếu có AMIAddr)
 	var amiCtrl *ami.Controller
@@ -110,50 +127,96 @@ func main() {
 			Secret:   cfg.AMISecret,
 			OnConnected: func(cctx context.Context, c *ami.Client) {
 				logger.Info("ami connected, requesting channel reconciliation")
-				_, _ = c.SendAction(cctx, map[string]string{"Action": "CoreShowChannels"})
+				reconcile := func() {
+					probe, cancel := context.WithTimeout(cctx, 5*time.Second)
+					defer cancel()
+					if err := c.RequestChannelSnapshot(probe); err != nil {
+						logger.Warn("ami channel snapshot failed", "error", err)
+					}
+					_, _ = c.SendAction(probe, map[string]string{"Action": "PJSIPShowEndpoints"})
+				}
+				reconcile()
+				runPeriodic(cctx, 15*time.Second, func(context.Context) { reconcile() })
 			},
 		})
 		if err := amiClient.Start(ctx); err != nil {
-			logger.Warn("ami initial connect failed (continuing without live AMI)", "error", err)
-		} else {
-			defer amiClient.Close()
-			amiCtrl = ami.NewController(amiClient)
-			tracker := ami.NewCallTracker()
-			ingestor := cdr.NewIngestor(store)
-			go func() {
-				for {
-					select {
-					case <-ctx.Done():
-						return
-					case ev := <-amiClient.Events():
-						for _, de := range tracker.Handle(ev) {
-							if de.Type == "call.ended" {
-								ended := de.Payload.(contracts.CallEnded)
-								_ = ami.AttachRecording(cfg.RecordingsDir, &ended)
-								de.Payload = ended
-								_, _ = ingestor.SaveFromCallEnded("default", ended)
-								_, _ = aiWorker.EnqueueFromCallEnded("default", ended)
+			logger.Warn("ami initial connect failed (retrying in background)", "error", err)
+		}
+		defer amiClient.Close()
+		amiCtrl = ami.NewController(amiClient)
+		tracker := ami.NewCallTracker()
+		ingestor := cdr.NewIngestor(store)
+		go func() {
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case ev := <-amiClient.Events():
+					if ev["Event"] == "UserEvent" && ev["UserEvent"] == "KalloCallTrace" {
+						logger.Info("voice call correlation", "tenant_id", ev["Tenant"], "sip_call_id", ev["SipCallId"], "linked_id", ev["Linkedid"], "unique_id", ev["Uniqueid"])
+					}
+					for _, de := range tracker.Handle(ev) {
+						if de.Type == "call.ended" {
+							ended := de.Payload.(contracts.CallEnded)
+							_ = ami.AttachRecording(cfg.RecordingsDir, &ended)
+							de.Payload = ended
+							_, saveErr := ingestor.SaveFromCallEnded(de.TenantID, ended)
+							logger.Info("voice call cdr", "tenant_id", de.TenantID, "linked_id", ended.LinkedId, "cdr_id", "call-"+ended.LinkedId, "stored", saveErr == nil)
+							_, _ = aiWorker.EnqueueFromCallEnded(de.TenantID, ended)
+							if cl, err := store.GetCallLogByLinkedID(de.TenantID, ended.LinkedId); err == nil {
+								if view, ok := callView.Load().(func(domain.CallLog) httpapi.CallView); ok {
+									dispatcher.Publish(de.TenantID, webhook.EventCallEnded, view(cl))
+								}
 							}
-							_ = bridge.PublishDomainEvent("default", de)
 						}
-						if p, ok := ami.ParseAgentPresence(ev); ok {
-							_ = presence.SetStatus(ctx, "default", p)
-						}
+						_ = bridge.PublishDomainEvent(de.TenantID, de)
+					}
+					if p, ok := ami.ParseAgentPresence(ev); ok {
+						_ = presence.SetStatus(ctx, ami.PresenceTenant(ev), p)
 					}
 				}
-			}()
-		}
+			}
+		}()
 	}
 
 	// 4. Dựng HTTP API + WebSocket Server với đầy đủ dependency thật
+	checks := map[string]func(context.Context) error{
+		"postgres": func(ctx context.Context) error {
+			if sqlDB == nil {
+				return errors.New("postgres not configured")
+			}
+			return sqlDB.PingContext(ctx)
+		},
+		"redis": kv.Ping,
+		"asterisk_ami": func(ctx context.Context) error {
+			if amiCtrl == nil {
+				return errors.New("ami not configured")
+			}
+			return amiCtrl.Ping(ctx)
+		},
+		"asterisk_ws": listenerProbe(cfg.AsteriskWSAddr),
+	}
+	if len(cfg.TURNURLs) > 0 {
+		checks["turn_listener"] = listenerProbe(cfg.TURNHealthAddr)
+	}
 	opts := []httpapi.Option{
+		httpapi.WithReadiness(checks),
 		httpapi.WithStore(store),
+		httpapi.WithCORSOrigin(cfg.CORSOrigin),
 		httpapi.WithTokenManager(auth.NewTokenManager(cfg.JWTSecret)),
 		httpapi.WithHub(hub),
 		httpapi.WithPresence(presence),
 		httpapi.WithAI(aiWorker, insStore),
+		httpapi.WithIntegration(integ, dispatcher, recordingSignKey(cfg.JWTSecret), cfg.PublicBaseURL, cfg.RecordingURLTTL, cfg.WebhookAllowHTTP),
 		httpapi.WithProvisioner(&provisioning.PJSIPProvisioner{
 			OutPath:  cfg.PJSIPGeneratedOut,
+			Reloader: amiCtrl,
+		}),
+		// queues.conf phụ đặt cạnh file máy nhánh (cùng volume pjsip_generated).
+		httpapi.WithPBXConfigStore(pbxCfg),
+		httpapi.WithGreetingsDir(cfg.GreetingsDir),
+		httpapi.WithTenants(tenants, &provisioning.QueueProvisioner{
+			OutPath:  filepath.Join(filepath.Dir(cfg.PJSIPGeneratedOut), "queues.conf"),
 			Reloader: amiCtrl,
 		}),
 	}
@@ -165,6 +228,8 @@ func main() {
 			httpapi.WithBlacklistSyncer(amiCtrl),
 			httpapi.WithSpyController(amiCtrl),
 			httpapi.WithVoiceTokens(cfg.VoiceWSURL, cfg.VoiceTokenTTL, amiCtrl),
+			httpapi.WithAstDB(amiCtrl),
+			httpapi.WithIceServers(iceServers(cfg)),
 		)
 		// Token của lần chạy trước không còn được theo dõi để thu hồi: xóa hết, trình duyệt sẽ xin lại.
 		if err := amiCtrl.DBDelTree(ctx, "kallo/auth"); err != nil {
@@ -173,6 +238,25 @@ func main() {
 	}
 
 	apiSrv := httpapi.NewServer(logger, opts...)
+	// Trunk/DID/định tuyến đã lưu: nạp lại và đẩy khóa did/didroute vào AstDB.
+	if n, err := apiSrv.LoadTelecom(ctx); err != nil {
+		logger.Warn("load pbx config failed", "error", err)
+	} else {
+		logger.Info("pbx config loaded", "dids_synced", n)
+	}
+	callView.Store(apiSrv.CallView)
+	if amiCtrl != nil {
+		// AstDB mất khi container Asterisk được tạo lại: đẩy lại thời gian đổ chuông.
+		logger.Info("ring timeouts synced to astdb", "count", apiSrv.SyncRingTimeouts(ctx))
+		// Sinh lại endpoint của mọi tenant theo quy ước tên hiện tại (sau nâng cấp tên cũ "101"
+		// thành "101@<tenant>.<suffix>").
+		if err := apiSrv.ReprovisionAll(ctx); err != nil {
+			logger.Warn("reprovision pjsip failed", "error", err)
+		}
+		if err := apiSrv.SyncQueues(ctx); err != nil {
+			logger.Warn("sync queues failed", "error", err)
+		}
+	}
 	go apiSrv.RunVoiceTokenRevoker(ctx)
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,
@@ -193,4 +277,45 @@ func main() {
 		logger.Error("server exited", "error", err)
 		os.Exit(1)
 	}
+}
+
+// iceServers dựng STUN/TURN trả cho trình duyệt: STUN không cần mật khẩu, TURN dùng TURN_USER/TURN_PASSWORD.
+func iceServers(cfg config.Config) []httpapi.IceServer {
+	var out []httpapi.IceServer
+	for _, u := range cfg.TURNURLs {
+		if strings.HasPrefix(u, "stun:") {
+			out = append(out, httpapi.IceServer{URLs: []string{u}})
+		} else {
+			out = append(out, httpapi.IceServer{URLs: []string{u}, Username: cfg.TURNUser, Credential: cfg.TURNPassword})
+		}
+	}
+	return out
+}
+
+// recordingSignKey tách khóa ký URL ghi âm khỏi JWT_SECRET (cùng gốc, khác mục đích).
+func recordingSignKey(jwtSecret string) []byte {
+	mac := hmac.New(sha256.New, []byte(jwtSecret))
+	mac.Write([]byte("kallo-recording-url-v1"))
+	return mac.Sum(nil)
+}
+
+// aiDoneFanout phát call.ai_done ra WebSocket như cũ, đồng thời gửi webhook kèm kết quả AI.
+type aiDoneFanout struct {
+	bridge     ai.DoneNotifier
+	dispatcher *webhook.Dispatcher
+	insights   ai.InsightStore
+	store      repository.Store
+}
+
+func (f aiDoneFanout) PublishAIDone(tenantID string, d contracts.CallAIDone) error {
+	err := f.bridge.PublishAIDone(tenantID, d)
+	payload := map[string]any{"call_id": d.CallId, "status": d.Status}
+	if cl, e := f.store.GetCallLog(d.CallId); e == nil {
+		payload["linked_id"] = cl.LinkedID
+	}
+	if ins, e := f.insights.Get(d.CallId); e == nil {
+		payload["insight"] = ins
+	}
+	f.dispatcher.Publish(tenantID, webhook.EventCallAIDone, payload)
+	return err
 }

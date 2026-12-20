@@ -1,15 +1,23 @@
 package config
 
 import (
+	"errors"
+	"fmt"
+	"net"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 )
 
 // Config gom toàn bộ biến môi trường cho backend Go (không hard-code bí mật).
 type Config struct {
+	AsteriskWSAddr    string
+	TURNHealthAddr    string
 	HTTPAddr          string
 	DatabaseURL       string
 	RedisAddr         string
+	RedisPassword     string
 	MigrationsDir     string
 	JWTSecret         string
 	AdminEmail        string
@@ -18,6 +26,7 @@ type Config struct {
 	AMIUser           string
 	AMISecret         string
 	RecordingsDir     string
+	GreetingsDir      string
 	PJSIPGeneratedOut string
 	GroqAPIKey        string
 	LLMBaseURL        string
@@ -25,21 +34,33 @@ type Config struct {
 	LLMModel          string
 	VoiceWSURL        string        // địa chỉ WebSocket SIP trả cho trình duyệt kèm voice-token
 	VoiceTokenTTL     time.Duration // thời hạn mỗi voice-token
+	PublicBaseURL     string        // địa chỉ công khai của API, dùng dựng URL ghi âm ký tạm thời
+	RecordingURLTTL   time.Duration // thời hạn URL ghi âm cho hệ thống ngoài
+	WebhookAllowHTTP  bool          // cho phép đăng ký webhook http:// (chỉ nên bật khi dev)
+	CORSOrigin        string        // origin được phép gọi API từ trình duyệt ("*" khi dev)
+	SIPDomainSuffix   string        // đuôi domain SIP theo tenant: <tenant>.<suffix>
+	TURNURLs          []string      // ví dụ turn:kallo.vn:3478?transport=udp, trả kèm voice-token
+	TURNUser          string
+	TURNPassword      string
 }
 
 func Load() Config {
 	return Config{
+		AsteriskWSAddr:    envOr("ASTERISK_WS_ADDR", "asterisk:8088"),
+		TURNHealthAddr:    envOr("TURN_HEALTH_ADDR", "coturn:3478"),
 		HTTPAddr:          envOr("HTTP_ADDR", ":8080"),
 		DatabaseURL:       envOr("DATABASE_URL", ""),
 		RedisAddr:         envOr("REDIS_ADDR", "127.0.0.1:6379"),
+		RedisPassword:     os.Getenv("REDIS_PASSWORD"),
 		MigrationsDir:     envOr("MIGRATIONS_DIR", "migrations"),
-		JWTSecret:         envOr("JWT_SECRET", "dev-only-jwt-secret-change-me"),
+		JWTSecret:         os.Getenv("JWT_SECRET"),
 		AdminEmail:        envOr("ADMIN_EMAIL", "admin@kallo.local"),
-		AdminPassword:     envOr("ADMIN_PASSWORD", "admin123"),
+		AdminPassword:     os.Getenv("ADMIN_PASSWORD"),
 		AMIAddr:           envOr("AMI_ADDR", "127.0.0.1:5038"),
 		AMIUser:           envOr("AMI_USER", "kallo"),
 		AMISecret:         envOr("AMI_SECRET", ""),
 		RecordingsDir:     envOr("RECORDINGS_DIR", "/var/spool/asterisk/recordings"),
+		GreetingsDir:      envOr("GREETINGS_DIR", ""),
 		PJSIPGeneratedOut: envOr("PJSIP_GENERATED_OUT", "/etc/asterisk/pjsip_generated/extensions.conf"),
 		GroqAPIKey:        os.Getenv("GROQ_API_KEY"),
 		LLMBaseURL:        envOr("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
@@ -47,7 +68,103 @@ func Load() Config {
 		LLMModel:          envOr("LLM_MODEL", "openai/gpt-oss-20b"),
 		VoiceWSURL:        envOr("VOICE_WS_URL", "ws://localhost:8088/ws"),
 		VoiceTokenTTL:     durationOr("VOICE_TOKEN_TTL", time.Hour),
+		PublicBaseURL:     envOr("PUBLIC_BASE_URL", "http://localhost:8081"),
+		RecordingURLTTL:   durationOr("RECORDING_URL_TTL", time.Hour),
+		WebhookAllowHTTP:  os.Getenv("WEBHOOK_ALLOW_HTTP") == "true",
+		CORSOrigin:        envOr("CORS_ORIGIN", "*"),
+		SIPDomainSuffix:   envOr("SIP_DOMAIN_SUFFIX", "kallo.local"),
+		TURNURLs:          splitList(os.Getenv("TURN_URLS")),
+		TURNUser:          os.Getenv("TURN_USER"),
+		TURNPassword:      os.Getenv("TURN_PASSWORD"),
 	}
+}
+
+// weakMarkers: chuỗi thường gặp trong mật khẩu mẫu/dev, gặp là coi như chưa đổi.
+var weakMarkers = []string{"doi_", "change", "dev-only", "admin123", "password", "secret", "123456"}
+
+// checkSecret báo lỗi nếu bí mật trống, quá ngắn hoặc vẫn là giá trị mẫu.
+func checkSecret(name, v string, minLen int) error {
+	if v == "" {
+		return fmt.Errorf("%s chưa được đặt", name)
+	}
+	if len(v) < minLen {
+		return fmt.Errorf("%s quá ngắn (cần ít nhất %d ký tự)", name, minLen)
+	}
+	low := strings.ToLower(v)
+	for _, m := range weakMarkers {
+		if strings.Contains(low, m) {
+			return fmt.Errorf("%s vẫn là giá trị mẫu/dev, hãy chạy make secrets", name)
+		}
+	}
+	return nil
+}
+
+// Validate dừng backend ngay khi khởi động nếu thiếu bí mật hoặc còn dùng mật khẩu dev.
+// Trả về tất cả lỗi cùng lúc để sửa .env một lần.
+func (c Config) Validate() error {
+	errs := []error{
+		checkSecret("JWT_SECRET", c.JWTSecret, 32),
+		checkSecret("ADMIN_PASSWORD", c.AdminPassword, 12),
+		checkSecret("AMI_SECRET", c.AMISecret, 16),
+		checkSecret("REDIS_PASSWORD", c.RedisPassword, 16),
+	}
+	if c.DatabaseURL != "" {
+		u, err := url.Parse(c.DatabaseURL)
+		if err != nil {
+			errs = append(errs, fmt.Errorf("DATABASE_URL không hợp lệ: %w", err))
+		} else {
+			pw, _ := u.User.Password()
+			errs = append(errs, checkSecret("POSTGRES_PASSWORD", pw, 16))
+		}
+	}
+	errs = append(errs, c.validateVoiceNetwork())
+	return errors.Join(errs...)
+}
+
+// Môi trường public không được phát voice-token trỏ về máy của người dùng.
+func (c Config) validateVoiceNetwork() error {
+	base, err := url.Parse(c.PublicBaseURL)
+	if err != nil {
+		return errors.New("PUBLIC_BASE_URL không hợp lệ")
+	}
+	if base.Scheme != "https" {
+		return nil
+	} // giữ cấu hình local HTTP hiện hành
+	local := func(host string) bool {
+		ip := net.ParseIP(host)
+		return host == "" || host == "localhost" || strings.HasSuffix(host, ".localhost") || (ip != nil && (ip.IsLoopback() || ip.IsUnspecified()))
+	}
+	if local(base.Hostname()) {
+		return errors.New("PUBLIC_BASE_URL HTTPS cần hostname truy cập được từ thiết bị khác")
+	}
+	ws, err := url.Parse(c.VoiceWSURL)
+	if err != nil || ws.Scheme != "wss" || local(ws.Hostname()) {
+		return errors.New("VOICE_WS_URL phải là WSS công khai khi PUBLIC_BASE_URL dùng HTTPS")
+	}
+	for _, raw := range c.TURNURLs {
+		scheme, rest, ok := strings.Cut(raw, ":")
+		if !ok || (scheme != "stun" && scheme != "stuns" && scheme != "turn" && scheme != "turns") {
+			return errors.New("TURN_URLS có scheme không hợp lệ")
+		}
+		u, err := url.Parse("https://" + rest)
+		if err != nil || local(u.Hostname()) || u.User != nil {
+			return errors.New("TURN_URLS cần hostname truy cập được, không chứa thông tin đăng nhập")
+		}
+		if strings.HasPrefix(scheme, "turn") && (c.TURNUser == "" || c.TURNPassword == "") {
+			return errors.New("TURN_URLS cần TURN_USER và TURN_PASSWORD")
+		}
+	}
+	return nil
+}
+
+func splitList(v string) []string {
+	var out []string
+	for _, p := range strings.Split(v, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func envOr(key, fallback string) string {
