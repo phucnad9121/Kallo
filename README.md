@@ -122,7 +122,7 @@ Build: `cd packages/sdk && npm install && npm run build`. Đầy đủ phương 
 | Nhóm | Endpoint (tiền tố `/api/v1`) |
 |---|---|
 | Xác thực & sức khỏe | `POST /auth/login`, `GET /health`, `GET /ready` |
-| Tài nguyên tổng đài | `/extensions`, `/queues`, `/agents`, `/blacklist`, `/pbx/{trunks,dids,routes,ring-groups,greeting,business-hours}`, `/tenants` |
+| Tài nguyên tổng đài | `/extensions`, `/queues`, `/agents`, `/blacklist`, `/pbx/{trunks,dids,routes,ring-groups,greeting,business-hours,privacy}`, `/tenants` |
 | Cuộc gọi & thống kê | `/calls`, `/calls/{id}/recording`, `/calls/{id}/insight`, `/calls/chanspy`, `/callbacks`, `/stats/{daily,agents,sla}` |
 | Voice | `POST /voice-token` |
 | Tích hợp (API key) | `/integration/{verify,api-keys,webhooks,extensions}`, `/calls/lookup`, `/recordings/{id}` có chữ ký |
