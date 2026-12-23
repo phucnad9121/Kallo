@@ -294,7 +294,7 @@ services:
   # Chỉ bật khi triển khai có tên miền:  docker compose --profile prod up -d
   # Mở cổng 80/443 ra internet; các dịch vụ khác vẫn chỉ ở 127.0.0.1 hoặc trong mạng Docker.
   proxy:
-    image: caddy:2.10-alpine
+    image: caddy:2.11-alpine
     container_name: kallo-proxy
     profiles: ["prod"]
     restart: unless-stopped
