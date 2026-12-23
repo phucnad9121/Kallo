@@ -27,6 +27,7 @@ import (
 	"github.com/phucnad9121/kallo/backend/internal/db"
 	"github.com/phucnad9121/kallo/backend/internal/domain"
 	"github.com/phucnad9121/kallo/backend/internal/httpapi"
+	"github.com/phucnad9121/kallo/backend/internal/monitor"
 	"github.com/phucnad9121/kallo/backend/internal/provisioning"
 	"github.com/phucnad9121/kallo/backend/internal/realtime"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
@@ -199,6 +200,22 @@ func main() {
 	if len(cfg.TURNURLs) > 0 {
 		checks["turn_listener"] = listenerProbe(cfg.TURNHealthAddr)
 	}
+	// Giám sát sức khỏe: báo ngay khi AMI/Asterisk/Postgres/Redis mất kết nối hoặc phục hồi.
+	var sinks []monitor.Sink
+	if cfg.AlertWebhookURL != "" {
+		sinks = append(sinks, monitor.WebhookSink{URL: cfg.AlertWebhookURL})
+	}
+	if cfg.AlertTelegramBot != "" && cfg.AlertTelegramChat != "" {
+		sinks = append(sinks, monitor.TelegramSink{Token: cfg.AlertTelegramBot, ChatID: cfg.AlertTelegramChat})
+	}
+	monChecks := make(map[string]monitor.Check, len(checks))
+	for name, c := range checks {
+		monChecks[name] = c
+	}
+	watcher := monitor.NewWatcher(logger, monChecks, sinks...)
+	watcher.Interval = cfg.MonitorInterval
+	go watcher.Run(ctx)
+	logger.Info("health monitor started", "interval", cfg.MonitorInterval.String(), "alert_sinks", len(sinks))
 	opts := []httpapi.Option{
 		httpapi.WithReadiness(checks),
 		httpapi.WithStore(store),

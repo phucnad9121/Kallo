@@ -2,9 +2,19 @@
 # Mật khẩu đọc từ file .env, KHÔNG ghi trực tiếp ở đây.
 name: kallo
 
+# Log tập trung: mọi service ghi JSON qua driver json-file của Docker, giới hạn 10 MB x 5 file
+# mỗi service để không đầy đĩa. Xem gộp: make logs; lọc cảnh báo: make alerts.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+    tag: "{{.Name}}"
+
 services:
   # ---------------------------------------------------------------- Tổng đài
   asterisk:
+    logging: *default-logging
     image: andrius/asterisk:22.10.1_debian-trixie
     container_name: kallo-asterisk
     hostname: kallo-asterisk
@@ -87,6 +97,7 @@ services:
 
   # ------------------------------------------------------------- STUN / TURN
   coturn:
+    logging: *default-logging
     image: coturn/coturn:4.19.2-r0
     container_name: kallo-coturn
     restart: unless-stopped
@@ -117,6 +128,7 @@ services:
 
   # ------------------------------------------------------------ Cơ sở dữ liệu
   postgres:
+    logging: *default-logging
     # &pg_image: đặt tên cho giá trị này để service backup dùng lại đúng image (*pg_image).
     image: &pg_image postgres:19-alpine
     container_name: kallo-postgres
@@ -146,6 +158,7 @@ services:
 
   # ---------------------------------------------------------- Cache / hàng đợi
   redis:
+    logging: *default-logging
     image: redis:8-alpine
     container_name: kallo-redis
     restart: unless-stopped
@@ -169,6 +182,7 @@ services:
 
   # ------------------------------------------------------------ Backend (Go)
   backend:
+    logging: *default-logging
     build:
       context: ./backend
     container_name: kallo-backend
@@ -213,6 +227,11 @@ services:
       RECORDINGS_DIR: /var/spool/asterisk/recordings
       PJSIP_GENERATED_OUT: /etc/asterisk/pjsip_generated/extensions.conf
       GREETINGS_DIR: /var/lib/kallo/greetings
+      # Cảnh báo khi AMI/Asterisk/Postgres/Redis mất kết nối (trống = chỉ ghi log "alert":true).
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      ALERT_TELEGRAM_BOT_TOKEN: ${ALERT_TELEGRAM_BOT_TOKEN:-}
+      ALERT_TELEGRAM_CHAT_ID: ${ALERT_TELEGRAM_CHAT_ID:-}
+      MONITOR_INTERVAL: ${MONITOR_INTERVAL:-15s}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.groq.com/openai/v1}
       LLM_API_KEY: ${LLM_API_KEY:-}
@@ -237,6 +256,7 @@ services:
 
   # -------------------------------------------------------- Giao diện Web (Vue)
   web:
+    logging: *default-logging
     build:
       context: ./packages
       dockerfile: dashboard/Dockerfile
@@ -263,6 +283,7 @@ services:
   # Mỗi ngày lúc BACKUP_HOUR: xóa ghi âm quá hạn, dump PostgreSQL + nén ghi âm vào ./backups,
   # giữ BACKUP_KEEP bản mới nhất. Chạy ngay: make backup. Khôi phục: make restore NAME=...
   backup:
+    logging: *default-logging
     # Luôn cùng image với service postgres: pg_dump khác phiên bản sinh ra bản sao lưu
     # mà server không khôi phục được (ví dụ tham số transaction_timeout chỉ có từ bản 17).
     image: *pg_image
@@ -294,6 +315,7 @@ services:
   # Chỉ bật khi triển khai có tên miền:  docker compose --profile prod up -d
   # Mở cổng 80/443 ra internet; các dịch vụ khác vẫn chỉ ở 127.0.0.1 hoặc trong mạng Docker.
   proxy:
+    logging: *default-logging
     image: caddy:2.11-alpine
     container_name: kallo-proxy
     profiles: ["prod"]
@@ -321,6 +343,7 @@ services:
   #   docker compose --profile security up -d fail2ban
   # Trên Docker Desktop (Windows/Mac) không có tác dụng vì Asterisk chỉ thấy IP gateway.
   fail2ban:
+    logging: *default-logging
     image: crazymax/fail2ban:1.1.1
     container_name: kallo-fail2ban
     profiles: ["security"]

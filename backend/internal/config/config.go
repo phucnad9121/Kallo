@@ -42,6 +42,11 @@ type Config struct {
 	TURNURLs          []string      // ví dụ turn:kallo.vn:3478?transport=udp, trả kèm voice-token
 	TURNUser          string
 	TURNPassword      string
+	// Cảnh báo sức khỏe dịch vụ (trống = chỉ ghi log).
+	AlertWebhookURL   string        // POST JSON {"text": ...}, tương thích Slack/Discord/Google Chat
+	AlertTelegramBot  string        // token bot Telegram
+	AlertTelegramChat string        // chat_id nhận cảnh báo
+	MonitorInterval   time.Duration // chu kỳ kiểm tra dependency
 }
 
 func Load() Config {
@@ -70,6 +75,10 @@ func Load() Config {
 		VoiceTokenTTL:     durationOr("VOICE_TOKEN_TTL", time.Hour),
 		PublicBaseURL:     envOr("PUBLIC_BASE_URL", "http://localhost:8081"),
 		RecordingURLTTL:   durationOr("RECORDING_URL_TTL", time.Hour),
+		AlertWebhookURL:   envOr("ALERT_WEBHOOK_URL", ""),
+		AlertTelegramBot:  envOr("ALERT_TELEGRAM_BOT_TOKEN", ""),
+		AlertTelegramChat: envOr("ALERT_TELEGRAM_CHAT_ID", ""),
+		MonitorInterval:   durationOr("MONITOR_INTERVAL", 15*time.Second),
 		WebhookAllowHTTP:  os.Getenv("WEBHOOK_ALLOW_HTTP") == "true",
 		CORSOrigin:        envOr("CORS_ORIGIN", "*"),
 		SIPDomainSuffix:   envOr("SIP_DOMAIN_SUFFIX", "kallo.local"),

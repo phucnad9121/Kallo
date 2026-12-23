@@ -8,7 +8,7 @@ else
 BASH_BIN := bash
 endif
 
-.PHONY: secrets firewall up down restart logs ps cli smoke smoke-restart ext-gen creds reload backup restore verify docs-lint gen
+.PHONY: secrets firewall up down restart logs alerts deploy ps cli smoke smoke-restart ext-gen creds reload backup restore verify docs-lint gen
 
 secrets:        ## Sinh bí mật ngẫu nhiên cho .env (chỉ thay giá trị trống/mẫu)
 	$(BASH_BIN) scripts/gen-secrets.sh
@@ -25,8 +25,14 @@ down:           ## Tắt, vẫn giữ dữ liệu trong volume
 restart:        ## Khởi động lại (cần sau khi sửa file cấu hình)
 	docker compose restart
 
-logs:           ## Xem log liên tục, Ctrl+C để thoát
-	docker compose logs -f --tail=100
+logs:           ## Xem log gộp mọi service (lọc 1 service: make logs SVC=backend), Ctrl+C để thoát
+	docker compose logs -f --tail=100 $(SVC)
+
+alerts:         ## Lịch sử cảnh báo mất kết nối/phục hồi dependency của backend
+	docker compose logs --no-log-prefix backend | grep '"alert":true' || echo "Chưa có cảnh báo."
+
+deploy:         ## Triển khai production: kéo code, sao lưu, build, bật profile prod, kiểm tra /ready
+	$(BASH_BIN) scripts/deploy.sh $(ARGS)
 
 ps:             ## Trạng thái các service
 	docker compose ps

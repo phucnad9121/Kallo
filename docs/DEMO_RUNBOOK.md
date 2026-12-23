@@ -92,5 +92,6 @@ Tài liệu hướng dẫn trình diễn hệ thống Kallo từ đầu đến c
 2. Trong `.env` đặt `KALLO_DOMAIN`, `ACME_EMAIL`, `PUBLIC_BASE_URL=https://<domain>`, `PUBLIC_API_BASE=https://<domain>/api/v1`,
    `PUBLIC_WS_BASE=wss://<domain>/ws`, `VOICE_WS_URL=wss://<domain>/sip`, `CORS_ORIGIN=https://<domain>,https://<crm>`,
    `TURN_EXTERNAL_IP=<IP công khai>`, `TURN_URLS=turn:<domain>:3478?transport=udp,turn:<domain>:3478?transport=tcp`, `WEBHOOK_ALLOW_HTTP=false`.
-3. `make secrets && docker compose --profile prod up -d --build`, sau đó bật fail2ban (`--profile security`).
+3. `make secrets && make deploy` (sao lưu, build, bật profile prod, chờ `/ready`; lần sau chỉ cần `make deploy`), sau đó bật fail2ban (`--profile security`).
+   Cảnh báo mất kết nối AMI/Asterisk/DB/Redis: đặt `ALERT_WEBHOOK_URL` hoặc `ALERT_TELEGRAM_BOT_TOKEN` + `ALERT_TELEGRAM_CHAT_ID`; xem lịch sử bằng `make alerts`.
 4. Kiểm tra: `https://<domain>/api/v1/health` trả 200; widget đăng ký qua `wss://<domain>/sip`; ép `relay` vẫn có tiếng.
