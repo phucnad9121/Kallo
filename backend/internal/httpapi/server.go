@@ -35,6 +35,7 @@ type Server struct {
 	corsOrigin   string
 	loginLimit   *loginLimiter
 	bhStore      *businessHoursStore
+	privacy      *privacyStore
 	cbStore      *callbackStore
 	blStore      *blacklistStore
 	telecom      *telecomStore
@@ -62,6 +63,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		corsOrigin: "*",
 		loginLimit: newLoginLimiter(10, time.Minute),
 		bhStore:    newBusinessHoursStore(),
+		privacy:    newPrivacyStore(),
 		tenants:    repository.NewMemoryTenantStore(),
 		cbStore:    newCallbackStore(),
 		blStore:    newBlacklistStore(),
@@ -71,6 +73,9 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	for _, opt := range opts {
 		opt(s)
 	}
+	if s.aiWorker != nil {
+		s.aiWorker.SetPolicy(s.privacy)
+	}
 	s.mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	s.mux.HandleFunc("GET /health", s.handleHealth)
 	s.mux.HandleFunc("GET /ready", s.handleReadiness)
@@ -78,6 +83,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	s.mux.HandleFunc("GET /ws", s.hub.ServeWS(s.tokens))
 	s.registerExtensionRoutes()
+	s.registerPrivacyRoutes()
 	s.registerQueueRoutes()
 	s.registerTenantRoutes()
 	s.registerGreetingRoutes()
