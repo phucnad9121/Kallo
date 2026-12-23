@@ -8,7 +8,7 @@ else
 BASH_BIN := bash
 endif
 
-.PHONY: secrets firewall up down restart logs ps cli smoke smoke-restart ext-gen creds reload backup restore verify docs-lint gen
+.PHONY: secrets firewall up down restart logs ps cli smoke smoke-restart ext-gen creds reload backup restore verify docs-lint load-test gen
 
 secrets:        ## Sinh bí mật ngẫu nhiên cho .env (chỉ thay giá trị trống/mẫu)
 	$(BASH_BIN) scripts/gen-secrets.sh
@@ -58,6 +58,9 @@ smoke:          ## Kiểm tra nhanh hạ tầng + viễn thông
 
 smoke-restart:  ## Kiểm tra hạ tầng kèm down/up để xác nhận dữ liệu còn nguyên (A11)
 	$(BASH_BIN) scripts/verify-infra.sh --restart
+
+load-test:      ## Kiểm thử tải SIPp: make load-test (đổi bậc: STEPS="10 25 50" DURATION=30 EXTEN=1001)
+	$(BASH_BIN) scripts/load-test.sh
 
 docs-lint:      ## Kiểm tra ngân sách dòng tài liệu (không cần Docker)
 	$(BASH_BIN) scripts/docs-lint.sh
