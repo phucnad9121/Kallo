@@ -29,7 +29,8 @@ else
   git -C "$REPO_ROOT" worktree add -q --detach "$WORK"
   git -C "$WORK" checkout -q --orphan sdk-dist
 fi
-git -C "$WORK" rm -rq --ignore-unmatch . >/dev/null
+git -C "$WORK" rm -rqf --ignore-unmatch . >/dev/null
+git -C "$WORK" clean -fdxq
 cp -R .pack/. "$WORK"/
 git -C "$WORK" add -A
 git -C "$WORK" commit -q -m "chore(sdk): phát hành @kallo/voice-sdk $VERSION từ $SRC_SHA"
