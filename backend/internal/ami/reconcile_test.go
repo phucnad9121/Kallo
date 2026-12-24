@@ -1,6 +1,10 @@
 package ami
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/phucnad9121/kallo/backend/internal/contracts"
+)
 
 func TestSnapshotReconcilesOnlyCompleteMatchingList(t *testing.T) {
 	tracker := NewCallTracker()
@@ -59,5 +63,36 @@ func TestEndpointSnapshotTenantAndState(t *testing.T) {
 	state, ok := ParseAgentPresence(msg)
 	if !ok || state.Extension != "101" || state.Status != "available" || PresenceTenant(msg) != "acme" {
 		t.Fatal(state, ok)
+	}
+}
+
+func snapshotRow(linked, channel, exten string) Message {
+	return Message{"Event": "CoreShowChannel", "ActionID": "s", "Linkedid": linked, "Channel": channel,
+		"ChannelStateDesc": "Up", "CallerIDNum": "101", "Exten": exten}
+}
+
+func TestSnapshotAppCallHasNoAgent(t *testing.T) {
+	tracker := NewCallTracker()
+	tracker.Handle(Message{"Event": "ChannelSnapshotStarted", "ActionID": "s"})
+	tracker.Handle(snapshotRow("echo", "PJSIP/101@default.kallo.local-1", "600"))
+	out := tracker.Handle(Message{"Event": "CoreShowChannelsComplete", "ActionID": "s", "ListItems": "1"})
+	tracker.Handle(Message{"Event": "ChannelSnapshotStarted", "ActionID": "s2"})
+	out = tracker.Handle(Message{"Event": "CoreShowChannelsComplete", "ActionID": "s2", "ListItems": "0"})
+	if len(out) != 1 {
+		t.Fatalf("missing end: %+v", out)
+	}
+	if ended := out[0].Payload.(contracts.CallEnded); ended.AgentExt != "" || ended.Disposition != "ANSWERED" {
+		t.Fatalf("app call: %+v", ended)
+	}
+}
+
+func TestSnapshotBridgedCallTakesAgentFromCalleeLeg(t *testing.T) {
+	tracker := NewCallTracker()
+	tracker.Handle(Message{"Event": "ChannelSnapshotStarted", "ActionID": "s"})
+	tracker.Handle(snapshotRow("b", "PJSIP/101@default.kallo.local-1", "102"))
+	tracker.Handle(snapshotRow("b", "PJSIP/viettel-2", "102"))
+	tracker.Handle(snapshotRow("b", "PJSIP/102@default.kallo.local-3", "102"))
+	if got := tracker.calls["b"].agentExt; got != "102" {
+		t.Fatalf("agent = %q", got)
 	}
 }
