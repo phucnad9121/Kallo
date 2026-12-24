@@ -8,6 +8,7 @@
     <RingGroupsPanel v-else-if="tab === 'ring-groups'" />
     <GreetingPanel v-else-if="tab === 'ivr'" />
     <TenantsPanel v-else-if="tab === 'tenants'" />
+    <IntegrationsSystemPanel v-else-if="tab === 'integrations' || tab === 'recording' || tab === 'security'" :section="tab" />
     <BlacklistView v-else />
   </div>
 </template>
@@ -24,10 +25,11 @@ import BusinessHoursPanel from './settings/BusinessHoursPanel.vue';
 import RingGroupsPanel from './settings/RingGroupsPanel.vue';
 import GreetingPanel from './settings/GreetingPanel.vue';
 import TenantsPanel from './settings/TenantsPanel.vue';
+import IntegrationsSystemPanel from './settings/IntegrationsSystemPanel.vue';
 
 // Chỉ các tab đã nối API thật; tab chưa làm hiển thị "sắp ra mắt" ở menu
-type TabId = 'extensions' | 'agents' | 'queues' | 'ring-groups' | 'trunks' | 'dids' | 'routing' | 'ivr' | 'business-hours' | 'blacklist' | 'tenants';
-const VALID_TABS = new Set<TabId>(['extensions', 'agents', 'queues', 'ring-groups', 'trunks', 'dids', 'routing', 'ivr', 'business-hours', 'blacklist', 'tenants']);
+type TabId = 'extensions' | 'agents' | 'queues' | 'ring-groups' | 'trunks' | 'dids' | 'routing' | 'ivr' | 'business-hours' | 'blacklist' | 'tenants' | 'integrations' | 'recording' | 'security';
+const VALID_TABS = new Set<TabId>(['extensions', 'agents', 'queues', 'ring-groups', 'trunks', 'dids', 'routing', 'ivr', 'business-hours', 'blacklist', 'tenants', 'integrations', 'recording', 'security']);
 
 const route = useRoute();
 const tab = computed<TabId>(() => {
