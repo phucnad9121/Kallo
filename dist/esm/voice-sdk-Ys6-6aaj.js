@@ -1,24 +1,24 @@
-var lt = Object.defineProperty;
-var ut = (a, e, t) => e in a ? lt(a, e, { enumerable: !0, configurable: !0, writable: !0, value: t }) : a[e] = t;
-var b = (a, e, t) => ut(a, typeof e != "symbol" ? e + "" : e, t);
-const gt = "0.21.1";
+var ut = Object.defineProperty;
+var gt = (a, e, t) => e in a ? ut(a, e, { enumerable: !0, configurable: !0, writable: !0, value: t }) : a[e] = t;
+var b = (a, e, t) => gt(a, typeof e != "symbol" ? e + "" : e, t);
+const ft = "0.21.1";
 class ue extends Error {
   constructor(e) {
     super(e), Object.setPrototypeOf(this, new.target.prototype);
   }
 }
-class Ue extends ue {
+class Le extends ue {
   constructor(e) {
     super(e || "Unsupported content type.");
   }
 }
-class Le extends ue {
+class Be extends ue {
   /** @internal */
   constructor(e) {
     super(e || "Request pending.");
   }
 }
-class ft extends ue {
+class pt extends ue {
   constructor(e) {
     super(e || "Unspecified session description handler error.");
   }
@@ -33,7 +33,7 @@ class ve extends ue {
     super(e || "An error occurred during state transition.");
   }
 }
-class pt {
+class mt {
   /** @internal */
   constructor(e) {
     this.incomingAckRequest = e;
@@ -43,7 +43,7 @@ class pt {
     return this.incomingAckRequest.message;
   }
 }
-class mt {
+class wt {
   /** @internal */
   constructor(e) {
     this.incomingByeRequest = e;
@@ -61,7 +61,7 @@ class mt {
     return this.incomingByeRequest.reject(e), Promise.resolve();
   }
 }
-class wt {
+class Tt {
   /** @internal */
   constructor(e) {
     this.incomingCancelRequest = e;
@@ -133,7 +133,7 @@ class ye {
     return this.addListener(e, { once: !0 });
   }
 }
-class Tt {
+class vt {
   /** @internal */
   constructor(e) {
     this.incomingInfoRequest = e;
@@ -151,7 +151,7 @@ class Tt {
     return this.incomingInfoRequest.reject(e), Promise.resolve();
   }
 }
-class Xe {
+class Qe {
   constructor(e) {
     this.parameters = {};
     for (const t in e)
@@ -177,7 +177,7 @@ class Xe {
     this.parameters = {};
   }
 }
-class U extends Xe {
+class U extends Qe {
   /**
    * Constructor
    * @param uri -
@@ -207,7 +207,7 @@ class U extends Xe {
     return e;
   }
 }
-class X extends Xe {
+class Q extends Qe {
   /**
    * Constructor
    * @param scheme -
@@ -281,7 +281,7 @@ class X extends Xe {
     this.headers = {};
   }
   clone() {
-    return new X(this._raw.scheme, this._raw.user || "", this._raw.host, this._raw.port, JSON.parse(JSON.stringify(this.parameters)), JSON.parse(JSON.stringify(this.headers)));
+    return new Q(this._raw.scheme, this._raw.user || "", this._raw.host, this._raw.port, JSON.parse(JSON.stringify(this.parameters)), JSON.parse(JSON.stringify(this.headers)));
   }
   toRaw() {
     return this._toString(this._raw);
@@ -336,12 +336,12 @@ class X extends Xe {
     return t[r] && (r = t[r]), r;
   }
 }
-function Ve(a, e) {
+function Ge(a, e) {
   if (a.scheme !== e.scheme || a.user !== e.user || a.host !== e.host || a.port !== e.port)
     return !1;
   function t(r, n) {
     const c = Object.keys(r.parameters), h = Object.keys(n.parameters);
-    return !(!c.filter((l) => h.includes(l)).every((l) => r.parameters[l] === n.parameters[l]) || !["user", "ttl", "method", "transport"].every((l) => r.hasParam(l) && n.hasParam(l) || !r.hasParam(l) && !n.hasParam(l)) || !["maddr"].every((l) => r.hasParam(l) && n.hasParam(l) || !r.hasParam(l) && !n.hasParam(l)));
+    return !(!c.filter((d) => h.includes(d)).every((d) => r.parameters[d] === n.parameters[d]) || !["user", "ttl", "method", "transport"].every((d) => r.hasParam(d) && n.hasParam(d) || !r.hasParam(d) && !n.hasParam(d)) || !["maddr"].every((d) => r.hasParam(d) && n.hasParam(d) || !r.hasParam(d) && !n.hasParam(d)));
   }
   if (!t(a, e))
     return !1;
@@ -367,18 +367,18 @@ class pe extends Error {
       return u.charCodeAt(0).toString(16).toUpperCase();
     }
     function i(u) {
-      return u.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\0/g, "\\0").replace(/\t/g, "\\t").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/[\x00-\x0F]/g, (l) => "\\x0" + s(l)).replace(/[\x10-\x1F\x7F-\x9F]/g, (l) => "\\x" + s(l));
+      return u.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\0/g, "\\0").replace(/\t/g, "\\t").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/[\x00-\x0F]/g, (d) => "\\x0" + s(d)).replace(/[\x10-\x1F\x7F-\x9F]/g, (d) => "\\x" + s(d));
     }
     function r(u) {
-      return u.replace(/\\/g, "\\\\").replace(/\]/g, "\\]").replace(/\^/g, "\\^").replace(/-/g, "\\-").replace(/\0/g, "\\0").replace(/\t/g, "\\t").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/[\x00-\x0F]/g, (l) => "\\x0" + s(l)).replace(/[\x10-\x1F\x7F-\x9F]/g, (l) => "\\x" + s(l));
+      return u.replace(/\\/g, "\\\\").replace(/\]/g, "\\]").replace(/\^/g, "\\^").replace(/-/g, "\\-").replace(/\0/g, "\\0").replace(/\t/g, "\\t").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/[\x00-\x0F]/g, (d) => "\\x0" + s(d)).replace(/[\x10-\x1F\x7F-\x9F]/g, (d) => "\\x" + s(d));
     }
     function n(u) {
       switch (u.type) {
         case "literal":
           return '"' + i(u.text) + '"';
         case "class":
-          const l = u.parts.map((g) => Array.isArray(g) ? r(g[0]) + "-" + r(g[1]) : r(g));
-          return "[" + (u.inverted ? "^" : "") + l + "]";
+          const d = u.parts.map((g) => Array.isArray(g) ? r(g[0]) + "-" + r(g[1]) : r(g));
+          return "[" + (u.inverted ? "^" : "") + d + "]";
         case "any":
           return "any character";
         case "end":
@@ -388,20 +388,20 @@ class pe extends Error {
       }
     }
     function c(u) {
-      const l = u.map(n);
+      const d = u.map(n);
       let g, E;
-      if (l.sort(), l.length > 0) {
-        for (g = 1, E = 1; g < l.length; g++)
-          l[g - 1] !== l[g] && (l[E] = l[g], E++);
-        l.length = E;
+      if (d.sort(), d.length > 0) {
+        for (g = 1, E = 1; g < d.length; g++)
+          d[g - 1] !== d[g] && (d[E] = d[g], E++);
+        d.length = E;
       }
-      switch (l.length) {
+      switch (d.length) {
         case 1:
-          return l[0];
+          return d[0];
         case 2:
-          return l[0] + " or " + l[1];
+          return d[0] + " or " + d[1];
         default:
-          return l.slice(0, -1).join(", ") + ", or " + l[l.length - 1];
+          return d.slice(0, -1).join(", ") + ", or " + d[d.length - 1];
       }
     }
     function h(u) {
@@ -420,12 +420,12 @@ class pe extends Error {
         }
       let r = this.location.start, n = this.location.source + ":" + r.line + ":" + r.column;
       if (s) {
-        let c = this.location.end, h = Fe("", r.line.toString().length, " "), u = s[r.line - 1], l = r.line === c.line ? c.column : u.length + 1;
+        let c = this.location.end, h = Fe("", r.line.toString().length, " "), u = s[r.line - 1], d = r.line === c.line ? c.column : u.length + 1;
         t += `
  --> ` + n + `
 ` + h + ` |
 ` + r.line + " | " + u + `
-` + h + " | " + Fe("", r.column - 1, " ") + Fe("", l - r.column, "^");
+` + h + " | " + Fe("", r.column - 1, " ") + Fe("", d - r.column, "^");
       } else
         t += `
  at ` + n;
@@ -433,7 +433,7 @@ class pe extends Error {
     return t;
   }
 }
-function vt(a, e) {
+function Et(a, e) {
   e = e !== void 0 ? e : {};
   const t = {}, s = e.grammarSource, i = { Contact: 119, Name_Addr_Header: 156, Record_Route: 176, Request_Response: 81, SIP_URI: 45, Subscription_State: 186, Supported: 191, Require: 182, Via: 194, absoluteURI: 84, Call_ID: 118, Content_Disposition: 130, Content_Length: 135, Content_Type: 136, CSeq: 146, displayName: 122, Event: 149, From: 151, host: 52, Max_Forwards: 154, Min_SE: 213, Proxy_Authenticate: 157, quoted_string: 40, Refer_To: 178, Replaces: 179, Session_Expires: 210, stun_URI: 217, To: 192, turn_URI: 223, uuid: 226, WWW_Authenticate: 209, challenge: 158, sipfrag: 230, Referred_By: 231 };
   let r = 119;
@@ -567,8 +567,8 @@ function vt(a, e) {
     H([["*", "["]], !1, !1),
     /^[\]-~]/,
     H([["]", "~"]], !1, !1),
-    function(d) {
-      return d;
+    function(l) {
+      return l;
     },
     /^[#-[]/,
     H([["#", "["]], !1, !1),
@@ -579,17 +579,17 @@ function vt(a, e) {
     /^[\x0E-\x7F]/,
     H([["", ""]], !1, !1),
     function() {
-      e = e || { data: {} }, e.data.uri = new X(e.data.scheme, e.data.user, e.data.host, e.data.port), delete e.data.scheme, delete e.data.user, delete e.data.host, delete e.data.host_type, delete e.data.port;
+      e = e || { data: {} }, e.data.uri = new Q(e.data.scheme, e.data.user, e.data.host, e.data.port), delete e.data.scheme, delete e.data.user, delete e.data.host, delete e.data.host_type, delete e.data.port;
     },
     function() {
-      e = e || { data: {} }, e.data.uri = new X(e.data.scheme, e.data.user, e.data.host, e.data.port, e.data.uri_params, e.data.uri_headers), delete e.data.scheme, delete e.data.user, delete e.data.host, delete e.data.host_type, delete e.data.port, delete e.data.uri_params, e.startRule === "SIP_URI" && (e.data = e.data.uri);
+      e = e || { data: {} }, e.data.uri = new Q(e.data.scheme, e.data.user, e.data.host, e.data.port, e.data.uri_params, e.data.uri_headers), delete e.data.scheme, delete e.data.user, delete e.data.host, delete e.data.host_type, delete e.data.port, delete e.data.uri_params, e.startRule === "SIP_URI" && (e.data = e.data.uri);
     },
     "sips",
     m("sips", !0),
     "sip",
     m("sip", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.scheme = d;
+    function(l) {
+      e = e || { data: {} }, e.data.scheme = l;
     },
     function() {
       e = e || { data: {} }, e.data.user = decodeURIComponent(R().slice(0, -1));
@@ -630,8 +630,8 @@ function vt(a, e) {
     m("1", !1),
     /^[1-9]/,
     H([["1", "9"]], !1, !1),
-    function(d) {
-      return e = e || { data: {} }, d = parseInt(d.join("")), e.data.port = d, d;
+    function(l) {
+      return e = e || { data: {} }, l = parseInt(l.join("")), e.data.port = l, l;
     },
     "transport=",
     m("transport=", !0),
@@ -643,8 +643,8 @@ function vt(a, e) {
     m("sctp", !0),
     "tls",
     m("tls", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.uri_params || (e.data.uri_params = {}), e.data.uri_params.transport = d.toLowerCase();
+    function(l) {
+      e = e || { data: {} }, e.data.uri_params || (e.data.uri_params = {}), e.data.uri_params.transport = l.toLowerCase();
     },
     "user=",
     m("user=", !0),
@@ -652,37 +652,37 @@ function vt(a, e) {
     m("phone", !0),
     "ip",
     m("ip", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.uri_params || (e.data.uri_params = {}), e.data.uri_params.user = d.toLowerCase();
+    function(l) {
+      e = e || { data: {} }, e.data.uri_params || (e.data.uri_params = {}), e.data.uri_params.user = l.toLowerCase();
     },
     "method=",
     m("method=", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.uri_params || (e.data.uri_params = {}), e.data.uri_params.method = d;
+    function(l) {
+      e = e || { data: {} }, e.data.uri_params || (e.data.uri_params = {}), e.data.uri_params.method = l;
     },
     "ttl=",
     m("ttl=", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.params || (e.data.params = {}), e.data.params.ttl = d;
+    function(l) {
+      e = e || { data: {} }, e.data.params || (e.data.params = {}), e.data.params.ttl = l;
     },
     "maddr=",
     m("maddr=", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.uri_params || (e.data.uri_params = {}), e.data.uri_params.maddr = d;
+    function(l) {
+      e = e || { data: {} }, e.data.uri_params || (e.data.uri_params = {}), e.data.uri_params.maddr = l;
     },
     "lr",
     m("lr", !0),
     function() {
       e = e || { data: {} }, e.data.uri_params || (e.data.uri_params = {}), e.data.uri_params.lr = void 0;
     },
-    function(d, T) {
-      e = e || { data: {} }, e.data.uri_params || (e.data.uri_params = {}), T === null ? T = void 0 : T = T[1], e.data.uri_params[d.toLowerCase()] = T;
+    function(l, T) {
+      e = e || { data: {} }, e.data.uri_params || (e.data.uri_params = {}), T === null ? T = void 0 : T = T[1], e.data.uri_params[l.toLowerCase()] = T;
     },
-    function(d, T) {
-      d = d.join("").toLowerCase(), T = T.join(""), e = e || { data: {} }, e.data.uri_headers || (e.data.uri_headers = {}), e.data.uri_headers[d] ? e.data.uri_headers[d].push(T) : e.data.uri_headers[d] = [T];
+    function(l, T) {
+      l = l.join("").toLowerCase(), T = T.join(""), e = e || { data: {} }, e.data.uri_headers || (e.data.uri_headers = {}), e.data.uri_headers[l] ? e.data.uri_headers[l].push(T) : e.data.uri_headers[l] = [T];
     },
     function() {
-      e = e || { data: {} }, e.startRule === "Refer_To" && (e.data.uri = new X(e.data.scheme, e.data.user, e.data.host, e.data.port, e.data.uri_params, e.data.uri_headers), delete e.data.scheme, delete e.data.user, delete e.data.host, delete e.data.host_type, delete e.data.port, delete e.data.uri_params);
+      e = e || { data: {} }, e.startRule === "Refer_To" && (e.data.uri = new Q(e.data.scheme, e.data.user, e.data.host, e.data.port, e.data.uri_params, e.data.uri_headers), delete e.data.scheme, delete e.data.user, delete e.data.host, delete e.data.host_type, delete e.data.port, delete e.data.uri_params);
     },
     "//",
     m("//", !1),
@@ -718,8 +718,8 @@ function vt(a, e) {
     function() {
       return e = e || { data: {} }, e.data.method = R(), e.data.method;
     },
-    function(d) {
-      e = e || { data: {} }, e.data.status_code = parseInt(d.join(""));
+    function(l) {
+      e = e || { data: {} }, e.data.status_code = parseInt(l.join(""));
     },
     function() {
       e = e || { data: {} }, e.data.reason_phrase = R();
@@ -728,51 +728,51 @@ function vt(a, e) {
       e = e || { data: {} }, e.data = R();
     },
     function() {
-      var d, T;
-      for (e = e || { data: {} }, T = e.data.multi_header.length, d = 0; d < T; d++)
-        if (e.data.multi_header[d].parsed === null) {
+      var l, T;
+      for (e = e || { data: {} }, T = e.data.multi_header.length, l = 0; l < T; l++)
+        if (e.data.multi_header[l].parsed === null) {
           e.data = null;
           break;
         }
       e.data !== null ? e.data = e.data.multi_header : e.data = -1;
     },
     function() {
-      var d;
+      var l;
       e = e || { data: {} }, e.data.multi_header || (e.data.multi_header = []);
       try {
-        d = new U(e.data.uri, e.data.displayName, e.data.params), delete e.data.uri, delete e.data.displayName, delete e.data.params;
+        l = new U(e.data.uri, e.data.displayName, e.data.params), delete e.data.uri, delete e.data.displayName, delete e.data.params;
       } catch {
-        d = null;
+        l = null;
       }
       e.data.multi_header.push({
         position: h,
         offset: O().start.offset,
-        parsed: d
+        parsed: l
       });
     },
-    function(d) {
-      d = R().trim(), d[0] === '"' && (d = d.substring(1, d.length - 1)), e = e || { data: {} }, e.data.displayName = d;
+    function(l) {
+      l = R().trim(), l[0] === '"' && (l = l.substring(1, l.length - 1)), e = e || { data: {} }, e.data.displayName = l;
     },
     "q",
     m("q", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.params || (e.data.params = {}), e.data.params.q = d;
+    function(l) {
+      e = e || { data: {} }, e.data.params || (e.data.params = {}), e.data.params.q = l;
     },
     "expires",
     m("expires", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.params || (e.data.params = {}), e.data.params.expires = d;
+    function(l) {
+      e = e || { data: {} }, e.data.params || (e.data.params = {}), e.data.params.expires = l;
     },
-    function(d) {
-      return parseInt(d.join(""));
+    function(l) {
+      return parseInt(l.join(""));
     },
     "0",
     m("0", !1),
     function() {
       return parseFloat(R());
     },
-    function(d, T) {
-      e = e || { data: {} }, e.data.params || (e.data.params = {}), T === null ? T = void 0 : T = T[1], e.data.params[d.toLowerCase()] = T;
+    function(l, T) {
+      e = e || { data: {} }, e.data.params || (e.data.params = {}), T === null ? T = void 0 : T = T[1], e.data.params[l.toLowerCase()] = T;
     },
     "render",
     m("render", !0),
@@ -791,8 +791,8 @@ function vt(a, e) {
     m("optional", !0),
     "required",
     m("required", !0),
-    function(d) {
-      e = e || { data: {} }, e.data = parseInt(d.join(""));
+    function(l) {
+      e = e || { data: {} }, e.data = parseInt(l.join(""));
     },
     function() {
       e = e || { data: {} }, e.data = R();
@@ -813,30 +813,30 @@ function vt(a, e) {
     m("multipart", !0),
     "x-",
     m("x-", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.value = parseInt(d.join(""));
+    function(l) {
+      e = e || { data: {} }, e.data.value = parseInt(l.join(""));
     },
-    function(d) {
-      e = e || { data: {} }, e.data = d;
+    function(l) {
+      e = e || { data: {} }, e.data = l;
     },
-    function(d) {
-      e = e || { data: {} }, e.data.event = d.toLowerCase();
+    function(l) {
+      e = e || { data: {} }, e.data.event = l.toLowerCase();
     },
     function() {
       e = e || { data: {} };
-      var d = e.data.tag;
-      e.data = new U(e.data.uri, e.data.displayName, e.data.params), d && e.data.setParam("tag", d);
+      var l = e.data.tag;
+      e.data = new U(e.data.uri, e.data.displayName, e.data.params), l && e.data.setParam("tag", l);
     },
     "tag",
     m("tag", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.tag = d;
+    function(l) {
+      e = e || { data: {} }, e.data.tag = l;
     },
-    function(d) {
-      e = e || { data: {} }, e.data = parseInt(d.join(""));
+    function(l) {
+      e = e || { data: {} }, e.data = parseInt(l.join(""));
     },
-    function(d) {
-      e = e || { data: {} }, e.data = d;
+    function(l) {
+      e = e || { data: {} }, e.data = l;
     },
     function() {
       e = e || { data: {} }, e.data = new U(e.data.uri, e.data.displayName, e.data.params);
@@ -845,20 +845,20 @@ function vt(a, e) {
     m("Digest", !0),
     "realm",
     m("realm", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.realm = d;
+    function(l) {
+      e = e || { data: {} }, e.data.realm = l;
     },
     "domain",
     m("domain", !0),
     "nonce",
     m("nonce", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.nonce = d;
+    function(l) {
+      e = e || { data: {} }, e.data.nonce = l;
     },
     "opaque",
     m("opaque", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.opaque = d;
+    function(l) {
+      e = e || { data: {} }, e.data.opaque = l;
     },
     "stale",
     m("stale", !0),
@@ -878,8 +878,8 @@ function vt(a, e) {
     m("MD5", !0),
     "md5-sess",
     m("MD5-sess", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.algorithm = d.toUpperCase();
+    function(l) {
+      e = e || { data: {} }, e.data.algorithm = l.toUpperCase();
     },
     "qop",
     m("qop", !0),
@@ -887,33 +887,33 @@ function vt(a, e) {
     m("auth-int", !0),
     "auth",
     m("auth", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.qop || (e.data.qop = []), e.data.qop.push(d.toLowerCase());
+    function(l) {
+      e = e || { data: {} }, e.data.qop || (e.data.qop = []), e.data.qop.push(l.toLowerCase());
     },
-    function(d) {
-      e = e || { data: {} }, e.data.value = parseInt(d.join(""));
+    function(l) {
+      e = e || { data: {} }, e.data.value = parseInt(l.join(""));
     },
     function() {
-      var d, T;
-      for (e = e || { data: {} }, T = e.data.multi_header.length, d = 0; d < T; d++)
-        if (e.data.multi_header[d].parsed === null) {
+      var l, T;
+      for (e = e || { data: {} }, T = e.data.multi_header.length, l = 0; l < T; l++)
+        if (e.data.multi_header[l].parsed === null) {
           e.data = null;
           break;
         }
       e.data !== null ? e.data = e.data.multi_header : e.data = -1;
     },
     function() {
-      var d;
+      var l;
       e = e || { data: {} }, e.data.multi_header || (e.data.multi_header = []);
       try {
-        d = new U(e.data.uri, e.data.displayName, e.data.params), delete e.data.uri, delete e.data.displayName, delete e.data.params;
+        l = new U(e.data.uri, e.data.displayName, e.data.params), delete e.data.uri, delete e.data.displayName, delete e.data.params;
       } catch {
-        d = null;
+        l = null;
       }
       e.data.multi_header.push({
         position: h,
         offset: O().start.offset,
-        parsed: d
+        parsed: l
       });
     },
     function() {
@@ -929,30 +929,30 @@ function vt(a, e) {
     },
     "from-tag",
     m("from-tag", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.replaces_from_tag = d;
+    function(l) {
+      e = e || { data: {} }, e.data.replaces_from_tag = l;
     },
     "to-tag",
     m("to-tag", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.replaces_to_tag = d;
+    function(l) {
+      e = e || { data: {} }, e.data.replaces_to_tag = l;
     },
     "early-only",
     m("early-only", !0),
     function() {
       e = e || { data: {} }, e.data.early_only = !0;
     },
-    function(d, T) {
+    function(l, T) {
       return T;
     },
-    function(d, T) {
-      return _e(d, T);
+    function(l, T) {
+      return _e(l, T);
     },
-    function(d) {
-      e = e || { data: {} }, e.startRule === "Require" && (e.data = d || []);
+    function(l) {
+      e = e || { data: {} }, e.startRule === "Require" && (e.data = l || []);
     },
-    function(d) {
-      e = e || { data: {} }, e.data.value = parseInt(d.join(""));
+    function(l) {
+      e = e || { data: {} }, e.data.value = parseInt(l.join(""));
     },
     "active",
     m("active", !0),
@@ -965,16 +965,16 @@ function vt(a, e) {
     },
     "reason",
     m("reason", !0),
-    function(d) {
-      e = e || { data: {} }, typeof d < "u" && (e.data.reason = d);
+    function(l) {
+      e = e || { data: {} }, typeof l < "u" && (e.data.reason = l);
     },
-    function(d) {
-      e = e || { data: {} }, typeof d < "u" && (e.data.expires = d);
+    function(l) {
+      e = e || { data: {} }, typeof l < "u" && (e.data.expires = l);
     },
     "retry_after",
     m("retry_after", !0),
-    function(d) {
-      e = e || { data: {} }, typeof d < "u" && (e.data.retry_after = d);
+    function(l) {
+      e = e || { data: {} }, typeof l < "u" && (e.data.retry_after = l);
     },
     "deactivated",
     m("deactivated", !0),
@@ -990,60 +990,60 @@ function vt(a, e) {
     m("noresource", !0),
     "invariant",
     m("invariant", !0),
-    function(d) {
-      e = e || { data: {} }, e.startRule === "Supported" && (e.data = d || []);
+    function(l) {
+      e = e || { data: {} }, e.startRule === "Supported" && (e.data = l || []);
     },
     function() {
       e = e || { data: {} };
-      var d = e.data.tag;
-      e.data = new U(e.data.uri, e.data.displayName, e.data.params), d && e.data.setParam("tag", d);
+      var l = e.data.tag;
+      e.data = new U(e.data.uri, e.data.displayName, e.data.params), l && e.data.setParam("tag", l);
     },
     "ttl",
     m("ttl", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.ttl = d;
+    function(l) {
+      e = e || { data: {} }, e.data.ttl = l;
     },
     "maddr",
     m("maddr", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.maddr = d;
+    function(l) {
+      e = e || { data: {} }, e.data.maddr = l;
     },
     "received",
     m("received", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.received = d;
+    function(l) {
+      e = e || { data: {} }, e.data.received = l;
     },
     "branch",
     m("branch", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.branch = d;
+    function(l) {
+      e = e || { data: {} }, e.data.branch = l;
     },
     "rport",
     m("rport", !0),
-    function(d) {
-      e = e || { data: {} }, typeof d < "u" && (e.data.rport = d.join(""));
+    function(l) {
+      e = e || { data: {} }, typeof l < "u" && (e.data.rport = l.join(""));
     },
-    function(d) {
-      e = e || { data: {} }, e.data.protocol = d;
+    function(l) {
+      e = e || { data: {} }, e.data.protocol = l;
     },
     m("UDP", !0),
     m("TCP", !0),
     m("TLS", !0),
     m("SCTP", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.transport = d;
+    function(l) {
+      e = e || { data: {} }, e.data.transport = l;
     },
     function() {
       e = e || { data: {} }, e.data.host = R();
     },
-    function(d) {
-      e = e || { data: {} }, e.data.port = parseInt(d.join(""));
+    function(l) {
+      e = e || { data: {} }, e.data.port = parseInt(l.join(""));
     },
-    function(d) {
-      return parseInt(d.join(""));
+    function(l) {
+      return parseInt(l.join(""));
     },
-    function(d) {
-      e = e || { data: {} }, e.startRule === "Session_Expires" && (e.data.deltaSeconds = d);
+    function(l) {
+      e = e || { data: {} }, e.startRule === "Session_Expires" && (e.data.deltaSeconds = l);
     },
     "refresher",
     m("refresher", !1),
@@ -1051,21 +1051,21 @@ function vt(a, e) {
     m("uas", !1),
     "uac",
     m("uac", !1),
-    function(d) {
-      e = e || { data: {} }, e.startRule === "Session_Expires" && (e.data.refresher = d);
+    function(l) {
+      e = e || { data: {} }, e.startRule === "Session_Expires" && (e.data.refresher = l);
     },
-    function(d) {
-      e = e || { data: {} }, e.startRule === "Min_SE" && (e.data = d);
+    function(l) {
+      e = e || { data: {} }, e.startRule === "Min_SE" && (e.data = l);
     },
     "stuns",
     m("stuns", !0),
     "stun",
     m("stun", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.scheme = d;
+    function(l) {
+      e = e || { data: {} }, e.data.scheme = l;
     },
-    function(d) {
-      e = e || { data: {} }, e.data.host = d;
+    function(l) {
+      e = e || { data: {} }, e.data.host = l;
     },
     "?transport=",
     m("?transport=", !1),
@@ -1073,8 +1073,8 @@ function vt(a, e) {
     m("turns", !0),
     "turn",
     m("turn", !0),
-    function(d) {
-      e = e || { data: {} }, e.data.transport = d;
+    function(l) {
+      e = e || { data: {} }, e.data.transport = l;
     },
     function() {
       e = e || { data: {} }, e.data = R();
@@ -1323,8 +1323,8 @@ function vt(a, e) {
     o(`%;D/S#;,/J$2:""6:7;/;$;,.# &;T/,$;E/#$+%)(%'#($'#(#'#("'#&'#`)
   ];
   let h = 0, u = 0;
-  const l = [{ line: 1, column: 1 }];
-  let g = 0, E = [], I = 0, D;
+  const d = [{ line: 1, column: 1 }];
+  let g = 0, E = [], S = 0, D;
   if (e.startRule !== void 0) {
     if (!(e.startRule in i))
       throw new Error(`Can't start parsing from rule "` + e.startRule + '".');
@@ -1336,34 +1336,34 @@ function vt(a, e) {
   function O() {
     return fe(u, h);
   }
-  function m(d, T) {
-    return { type: "literal", text: d, ignoreCase: T };
+  function m(l, T) {
+    return { type: "literal", text: l, ignoreCase: T };
   }
-  function H(d, T, f) {
-    return { type: "class", parts: d, inverted: T, ignoreCase: f };
+  function H(l, T, f) {
+    return { type: "class", parts: l, inverted: T, ignoreCase: f };
   }
   function ge() {
     return { type: "end" };
   }
-  function Te(d) {
-    let T = l[d], f;
+  function Te(l) {
+    let T = d[l], f;
     if (T)
       return T;
-    for (f = d - 1; !l[f]; )
+    for (f = l - 1; !d[f]; )
       f--;
-    for (T = l[f], T = {
+    for (T = d[f], T = {
       line: T.line,
       column: T.column
-    }; f < d; )
+    }; f < l; )
       a.charCodeAt(f) === 10 ? (T.line++, T.column = 1) : T.column++, f++;
-    return l[d] = T, T;
+    return d[l] = T, T;
   }
-  function fe(d, T) {
-    const f = Te(d), G = Te(T);
+  function fe(l, T) {
+    const f = Te(l), G = Te(T);
     return {
       source: s,
       start: {
-        offset: d,
+        offset: l,
         line: f.line,
         column: f.column
       },
@@ -1374,75 +1374,75 @@ function vt(a, e) {
       }
     };
   }
-  function C(d) {
-    h < g || (h > g && (g = h, E = []), E.push(d));
+  function C(l) {
+    h < g || (h > g && (g = h, E = []), E.push(l));
   }
-  function W(d, T, f) {
-    return new pe(pe.buildMessage(d, T), d, T, f);
+  function W(l, T, f) {
+    return new pe(pe.buildMessage(l, T), l, T, f);
   }
-  function o(d) {
-    return d.split("").map((T) => T.charCodeAt(0) - 32);
+  function o(l) {
+    return l.split("").map((T) => T.charCodeAt(0) - 32);
   }
-  function ie(d) {
-    const T = c[d];
+  function ie(l) {
+    const T = c[l];
     let f = 0;
     const G = [];
     let P = T.length;
-    const Z = [], S = [];
-    let je;
+    const Z = [], I = [];
+    let Ve;
     for (; ; ) {
       for (; f < P; )
         switch (T[f]) {
           case 0:
-            S.push(n[T[f + 1]]), f += 2;
+            I.push(n[T[f + 1]]), f += 2;
             break;
           case 1:
-            S.push(void 0), f++;
+            I.push(void 0), f++;
             break;
           case 2:
-            S.push(null), f++;
+            I.push(null), f++;
             break;
           case 3:
-            S.push(t), f++;
+            I.push(t), f++;
             break;
           case 4:
-            S.push([]), f++;
+            I.push([]), f++;
             break;
           case 5:
-            S.push(h), f++;
+            I.push(h), f++;
             break;
           case 6:
-            S.pop(), f++;
+            I.pop(), f++;
             break;
           case 7:
-            h = S.pop(), f++;
+            h = I.pop(), f++;
             break;
           case 8:
-            S.length -= T[f + 1], f += 2;
+            I.length -= T[f + 1], f += 2;
             break;
           case 9:
-            S.splice(-2, 1), f++;
+            I.splice(-2, 1), f++;
             break;
           case 10:
-            S[S.length - 2].push(S.pop()), f++;
+            I[I.length - 2].push(I.pop()), f++;
             break;
           case 11:
-            S.push(S.splice(S.length - T[f + 1], T[f + 1])), f += 2;
+            I.push(I.splice(I.length - T[f + 1], T[f + 1])), f += 2;
             break;
           case 12:
-            S.push(a.substring(S.pop(), h)), f++;
+            I.push(a.substring(I.pop(), h)), f++;
             break;
           case 13:
-            Z.push(P), G.push(f + 3 + T[f + 1] + T[f + 2]), S[S.length - 1] ? (P = f + 3 + T[f + 1], f += 3) : (P = f + 3 + T[f + 1] + T[f + 2], f += 3 + T[f + 1]);
+            Z.push(P), G.push(f + 3 + T[f + 1] + T[f + 2]), I[I.length - 1] ? (P = f + 3 + T[f + 1], f += 3) : (P = f + 3 + T[f + 1] + T[f + 2], f += 3 + T[f + 1]);
             break;
           case 14:
-            Z.push(P), G.push(f + 3 + T[f + 1] + T[f + 2]), S[S.length - 1] === t ? (P = f + 3 + T[f + 1], f += 3) : (P = f + 3 + T[f + 1] + T[f + 2], f += 3 + T[f + 1]);
+            Z.push(P), G.push(f + 3 + T[f + 1] + T[f + 2]), I[I.length - 1] === t ? (P = f + 3 + T[f + 1], f += 3) : (P = f + 3 + T[f + 1] + T[f + 2], f += 3 + T[f + 1]);
             break;
           case 15:
-            Z.push(P), G.push(f + 3 + T[f + 1] + T[f + 2]), S[S.length - 1] !== t ? (P = f + 3 + T[f + 1], f += 3) : (P = f + 3 + T[f + 1] + T[f + 2], f += 3 + T[f + 1]);
+            Z.push(P), G.push(f + 3 + T[f + 1] + T[f + 2]), I[I.length - 1] !== t ? (P = f + 3 + T[f + 1], f += 3) : (P = f + 3 + T[f + 1] + T[f + 2], f += 3 + T[f + 1]);
             break;
           case 16:
-            S[S.length - 1] !== t ? (Z.push(P), G.push(f), P = f + 2 + T[f + 1], f += 2) : f += 2 + T[f + 1];
+            I[I.length - 1] !== t ? (Z.push(P), G.push(f), P = f + 2 + T[f + 1], f += 2) : f += 2 + T[f + 1];
             break;
           case 17:
             Z.push(P), G.push(f + 3 + T[f + 1] + T[f + 2]), a.length > h ? (P = f + 3 + T[f + 1], f += 3) : (P = f + 3 + T[f + 1] + T[f + 2], f += 3 + T[f + 1]);
@@ -1457,33 +1457,33 @@ function vt(a, e) {
             Z.push(P), G.push(f + 4 + T[f + 2] + T[f + 3]), n[T[f + 1]].test(a.charAt(h)) ? (P = f + 4 + T[f + 2], f += 4) : (P = f + 4 + T[f + 2] + T[f + 3], f += 4 + T[f + 2]);
             break;
           case 21:
-            S.push(a.substr(h, T[f + 1])), h += T[f + 1], f += 2;
+            I.push(a.substr(h, T[f + 1])), h += T[f + 1], f += 2;
             break;
           case 22:
-            S.push(n[T[f + 1]]), h += n[T[f + 1]].length, f += 2;
+            I.push(n[T[f + 1]]), h += n[T[f + 1]].length, f += 2;
             break;
           case 23:
-            S.push(t), I === 0 && C(n[T[f + 1]]), f += 2;
+            I.push(t), S === 0 && C(n[T[f + 1]]), f += 2;
             break;
           case 24:
-            u = S[S.length - 1 - T[f + 1]], f += 2;
+            u = I[I.length - 1 - T[f + 1]], f += 2;
             break;
           case 25:
             u = h, f++;
             break;
           case 26:
-            je = T.slice(f + 4, f + 4 + T[f + 3]).map(function(dt) {
-              return S[S.length - 1 - dt];
-            }), S.splice(S.length - T[f + 2], T[f + 2], n[T[f + 1]].apply(null, je)), f += 4 + T[f + 3];
+            Ve = T.slice(f + 4, f + 4 + T[f + 3]).map(function(lt) {
+              return I[I.length - 1 - lt];
+            }), I.splice(I.length - T[f + 2], T[f + 2], n[T[f + 1]].apply(null, Ve)), f += 4 + T[f + 3];
             break;
           case 27:
-            S.push(ie(T[f + 1])), f += 2;
+            I.push(ie(T[f + 1])), f += 2;
             break;
           case 28:
-            I++, f++;
+            S++, f++;
             break;
           case 29:
-            I--, f++;
+            S--, f++;
             break;
           default:
             throw new Error("Invalid opcode: " + T[f] + ".");
@@ -1493,23 +1493,23 @@ function vt(a, e) {
       else
         break;
     }
-    return S[0];
+    return I[0];
   }
   e.data = {};
-  function _e(d, T) {
-    return [d].concat(T);
+  function _e(l, T) {
+    return [l].concat(T);
   }
   if (D = ie(r), D !== t && h === a.length)
     return D;
   throw D !== t && h < a.length && C(ge()), W(E, g < a.length ? a.charAt(g) : null, g < a.length ? fe(g, g + 1) : fe(g, g));
 }
-const Et = vt;
+const yt = Et;
 var _;
 (function(a) {
   function e(i, r) {
     const n = { startRule: r };
     try {
-      Et(i, n);
+      yt(i, n);
     } catch {
       n.data = -1;
     }
@@ -1527,7 +1527,7 @@ var _;
   }
   a.URIParse = s;
 })(_ = _ || (_ = {}));
-const yt = {
+const bt = {
   100: "Trying",
   180: "Ringing",
   181: "Call Is Being Forwarded",
@@ -1609,12 +1609,12 @@ function de(a, e = 32) {
   return t;
 }
 function De(a) {
-  return yt[a] || "";
+  return bt[a] || "";
 }
 function He() {
   return de(10);
 }
-function J(a) {
+function z(a) {
   const e = {
     "Call-Id": "Call-ID",
     Cseq: "CSeq",
@@ -1631,7 +1631,7 @@ function J(a) {
 function be(a) {
   return encodeURIComponent(a).replace(/%[A-F\d]{2}/g, "U").length;
 }
-class Qe {
+class et {
   constructor() {
     this.headers = {};
   }
@@ -1643,7 +1643,7 @@ class Qe {
    */
   addHeader(e, t) {
     const s = { raw: t };
-    e = J(e), this.headers[e] ? this.headers[e].push(s) : this.headers[e] = [s];
+    e = z(e), this.headers[e] ? this.headers[e].push(s) : this.headers[e] = [s];
   }
   /**
    * Get the value of the given header name at the given position.
@@ -1651,7 +1651,7 @@ class Qe {
    * @returns Returns the specified header, undefined if header doesn't exist.
    */
   getHeader(e) {
-    const t = this.headers[J(e)];
+    const t = this.headers[z(e)];
     if (t) {
       if (t[0])
         return t[0].raw;
@@ -1664,7 +1664,7 @@ class Qe {
    * @returns Array - with all the headers of the specified name.
    */
   getHeaders(e) {
-    const t = this.headers[J(e)], s = [];
+    const t = this.headers[z(e)], s = [];
     if (!t)
       return [];
     for (const i of t)
@@ -1677,7 +1677,7 @@ class Qe {
    * @returns true if header with given name exists, false otherwise
    */
   hasHeader(e) {
-    return !!this.headers[J(e)];
+    return !!this.headers[z(e)];
   }
   /**
    * Parse the given header on the given index.
@@ -1688,7 +1688,7 @@ class Qe {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   parseHeader(e, t = 0) {
-    if (e = J(e), this.headers[e]) {
+    if (e = z(e), this.headers[e]) {
       if (t >= this.headers[e].length)
         return;
     } else return;
@@ -1722,18 +1722,18 @@ class Qe {
    * @param value - header value
    */
   setHeader(e, t) {
-    this.headers[J(e)] = [{ raw: t }];
+    this.headers[z(e)] = [{ raw: t }];
   }
   toString() {
     return this.data;
   }
 }
-class me extends Qe {
+class me extends et {
   constructor() {
     super();
   }
 }
-class he extends Qe {
+class he extends et {
   constructor() {
     super();
   }
@@ -1773,7 +1773,7 @@ class le {
    * @returns Returns the specified header, undefined if header doesn't exist.
    */
   getHeader(e) {
-    const t = this.headers[J(e)];
+    const t = this.headers[z(e)];
     if (t) {
       if (t[0])
         return t[0];
@@ -1790,7 +1790,7 @@ class le {
    * @returns Array with all the headers of the specified name.
    */
   getHeaders(e) {
-    const t = [], s = this.headers[J(e)];
+    const t = [], s = this.headers[z(e)];
     if (s)
       for (const i of s)
         t.push(i);
@@ -1807,7 +1807,7 @@ class le {
    * @returns true if header with given name exists, false otherwise
    */
   hasHeader(e) {
-    if (this.headers[J(e)])
+    if (this.headers[z(e)])
       return !0;
     {
       const t = new RegExp("^\\s*" + e + "\\s*:", "i");
@@ -1823,7 +1823,7 @@ class le {
    * @param value - header value
    */
   setHeader(e, t) {
-    this.headers[J(e)] = t instanceof Array ? t : [t];
+    this.headers[z(e)] = t instanceof Array ? t : [t];
   }
   /**
    * The Via header field indicates the transport used for the transaction
@@ -1873,14 +1873,14 @@ class le {
 `, e;
   }
 }
-function et(a) {
+function tt(a) {
   return a === "application/sdp" ? "session" : "render";
 }
-function Ie(a) {
+function Se(a) {
   const e = typeof a == "string" ? a : a.body, t = typeof a == "string" ? "application/sdp" : a.contentType;
-  return { contentDisposition: et(t), contentType: t, content: e };
+  return { contentDisposition: tt(t), contentType: t, content: e };
 }
-function tt(a) {
+function st(a) {
   return a && typeof a.content == "string" && typeof a.contentType == "string" && a.contentDisposition === void 0 ? !0 : typeof a.contentDisposition == "string";
 }
 function Ee(a) {
@@ -1903,8 +1903,8 @@ function Ee(a) {
         throw new Error("Header content type header does not equal body content type.");
       t = a.body.contentType, s = a.body.body;
     }
-  if (tt(a) && (e = a.contentDisposition, t = a.contentType, s = a.content), !!s) {
-    if (t && !e && (e = et(t)), !e)
+  if (st(a) && (e = a.contentDisposition, t = a.contentType, s = a.content), !!s) {
+    if (t && !e && (e = tt(t)), !e)
       throw new Error("Content disposition undefined.");
     if (!t)
       throw new Error("Content type undefined.");
@@ -1923,19 +1923,19 @@ var v;
 (function(a) {
   a.Initial = "Initial", a.HaveLocalOffer = "HaveLocalOffer", a.HaveRemoteOffer = "HaveRemoteOffer", a.Stable = "Stable", a.Closed = "Closed";
 })(v = v || (v = {}));
-const ee = 500, bt = 4e3, Ge = 5e3, N = {
-  T1: ee,
-  T2: bt,
-  TIMER_B: 64 * ee,
-  TIMER_D: 0 * ee,
-  TIMER_F: 64 * ee,
-  TIMER_H: 64 * ee,
-  TIMER_I: 0 * Ge,
-  TIMER_J: 0 * ee,
-  TIMER_K: 0 * Ge,
-  TIMER_L: 64 * ee,
-  TIMER_M: 64 * ee,
-  TIMER_N: 64 * ee,
+const te = 500, xt = 4e3, Ke = 5e3, N = {
+  T1: te,
+  T2: xt,
+  TIMER_B: 64 * te,
+  TIMER_D: 0 * te,
+  TIMER_F: 64 * te,
+  TIMER_H: 64 * te,
+  TIMER_I: 0 * Ke,
+  TIMER_J: 0 * te,
+  TIMER_K: 0 * Ke,
+  TIMER_L: 64 * te,
+  TIMER_M: 64 * te,
+  TIMER_N: 64 * te,
   PROVISIONAL_RESPONSE_INTERVAL: 6e4
   // See RFC 3261 Section 13.3.1.1
 };
@@ -1962,7 +1962,7 @@ const ae = [
   y.REGISTER,
   y.SUBSCRIBE
 ];
-class st {
+class it {
   /** @internal */
   constructor(e) {
     this.incomingMessageRequest = e;
@@ -1980,7 +1980,7 @@ class st {
     return this.incomingMessageRequest.reject(e), Promise.resolve();
   }
 }
-class Be {
+class je {
   /** @internal */
   constructor(e) {
     this.incomingNotifyRequest = e;
@@ -1998,7 +1998,7 @@ class Be {
     return this.incomingNotifyRequest.reject(e), Promise.resolve();
   }
 }
-class xt {
+class Ct {
   /** @internal */
   constructor(e, t) {
     this.incomingReferRequest = e, this.session = t;
@@ -2260,7 +2260,7 @@ class xe {
     if (this.logger.log("Session.invite"), this.state !== w.Established)
       return Promise.reject(new Error(`Invalid session state ${this.state}`));
     if (this.pendingReinvite)
-      return Promise.reject(new Le("Reinvite in progress. Please wait until complete, then try again."));
+      return Promise.reject(new Be("Reinvite in progress. Please wait until complete, then try again."));
     this.pendingReinvite = !0, e.sessionDescriptionHandlerModifiers && (this.sessionDescriptionHandlerModifiersReInvite = e.sessionDescriptionHandlerModifiers), e.sessionDescriptionHandlerOptions && (this.sessionDescriptionHandlerOptionsReInvite = e.sessionDescriptionHandlerOptions);
     const t = {
       onAccept: (r) => {
@@ -2457,7 +2457,7 @@ class xe {
       sessionDescriptionHandlerModifiers: this.pendingReinviteAck ? this._sessionDescriptionHandlerModifiersReInvite : this._sessionDescriptionHandlerModifiers
     };
     if (this.delegate && this.delegate.onAck) {
-      const i = new pt(e);
+      const i = new mt(e);
       this.delegate.onAck(i);
     }
     switch (this.pendingReinviteAck = !1, t.signalingState) {
@@ -2500,7 +2500,7 @@ class xe {
       return;
     }
     if (this.delegate && this.delegate.onBye) {
-      const t = new mt(e);
+      const t = new wt(e);
       this.delegate.onBye(t);
     } else
       e.accept();
@@ -2516,7 +2516,7 @@ class xe {
       return;
     }
     if (this.delegate && this.delegate.onInfo) {
-      const t = new Tt(e);
+      const t = new vt(e);
       this.delegate.onInfo(t);
     } else
       e.accept();
@@ -2579,7 +2579,7 @@ class xe {
       return;
     }
     if (this.delegate && this.delegate.onMessage) {
-      const t = new st(e);
+      const t = new it(e);
       this.delegate.onMessage(t);
     } else
       e.accept();
@@ -2594,12 +2594,12 @@ class xe {
       return;
     }
     if (this.onNotify) {
-      const t = new Be(e);
+      const t = new je(e);
       this.onNotify(t);
       return;
     }
     if (this.delegate && this.delegate.onNotify) {
-      const t = new Be(e);
+      const t = new je(e);
       this.delegate.onNotify(t);
     } else
       e.accept();
@@ -2629,7 +2629,7 @@ class xe {
       this.logger.warn("Invalid REFER packet. A refer-to header is required. Rejecting."), e.reject();
       return;
     }
-    const t = new xt(e, this);
+    const t = new Ct(e, this);
     this.delegate && this.delegate.onRefer ? this.delegate.onRefer(t) : (this.logger.log("No delegate available to handle REFER, automatically accepting and following."), t.accept().then(() => t.makeInviter(this._referralInviterOptions).invite()).catch((s) => {
       this.logger.error(s.message);
     }));
@@ -2680,7 +2680,7 @@ class xe {
   getOffer(e) {
     const t = this.setupSessionDescriptionHandler(), s = e.sessionDescriptionHandlerOptions, i = e.sessionDescriptionHandlerModifiers;
     try {
-      return t.getDescription(s, i).then((r) => Ie(r)).catch((r) => {
+      return t.getDescription(s, i).then((r) => Se(r)).catch((r) => {
         this.logger.error("Session.getOffer: SDH getDescription rejected...");
         const n = r instanceof Error ? r : new Error("Session.getOffer unknown error.");
         throw this.logger.error(n.message), n;
@@ -2719,7 +2719,7 @@ class xe {
     const s = this.setupSessionDescriptionHandler(), i = t.sessionDescriptionHandlerOptions, r = t.sessionDescriptionHandlerModifiers;
     try {
       if (!s.hasDescription(e.contentType))
-        return Promise.reject(new Ue());
+        return Promise.reject(new Le());
     } catch (n) {
       this.logger.error("Session.setAnswer: SDH hasDescription threw...");
       const c = n instanceof Error ? n : new Error(n);
@@ -2745,14 +2745,14 @@ class xe {
     const s = this.setupSessionDescriptionHandler(), i = t.sessionDescriptionHandlerOptions, r = t.sessionDescriptionHandlerModifiers;
     try {
       if (!s.hasDescription(e.contentType))
-        return Promise.reject(new Ue());
+        return Promise.reject(new Le());
     } catch (n) {
       this.logger.error("Session.setOfferAndGetAnswer: SDH hasDescription threw...");
       const c = n instanceof Error ? n : new Error(n);
       return this.logger.error(c.message), Promise.reject(c);
     }
     try {
-      return s.setDescription(e.content, i, r).then(() => s.getDescription(i, r)).then((n) => Ie(n)).catch((n) => {
+      return s.setDescription(e.content, i, r).then(() => s.getDescription(i, r)).then((n) => Se(n)).catch((n) => {
         this.logger.error("Session.setOfferAndGetAnswer: SDH setDescription or getDescription rejected...");
         const c = n instanceof Error ? n : new Error("Session.setOfferAndGetAnswer unknown error.");
         throw this.logger.error(c.message), c;
@@ -2831,7 +2831,7 @@ class xe {
   }
   referToString(e) {
     let t;
-    if (e instanceof X)
+    if (e instanceof Q)
       t = e.toString();
     else {
       if (!e.dialog)
@@ -2846,7 +2846,7 @@ var Y;
 (function(a) {
   a.Required = "Required", a.Supported = "Supported", a.Unsupported = "Unsupported";
 })(Y = Y || (Y = {}));
-const Ct = {
+const Rt = {
   "100rel": !0,
   199: !0,
   answermode: !0,
@@ -3036,7 +3036,7 @@ class Ce extends xe {
     const t = e.statusCode || 480, s = e.reasonPhrase ? e.reasonPhrase : De(t), i = e.extraHeaders || [];
     if (t < 300 || t > 699)
       throw new TypeError("Invalid statusCode: " + t);
-    const r = e.body ? Ie(e.body) : void 0;
+    const r = e.body ? Se(e.body) : void 0;
     return t < 400 ? this.incomingInviteRequest.redirect([], { statusCode: t, reasonPhrase: s, extraHeaders: i, body: r }) : this.incomingInviteRequest.reject({ statusCode: t, reasonPhrase: s, extraHeaders: i, body: r }), this.stateTransition(w.Terminated), Promise.resolve();
   }
   /**
@@ -3052,7 +3052,7 @@ class Ce extends xe {
       return;
     }
     if (this.delegate && this.delegate.onCancel) {
-      const t = new wt(e);
+      const t = new Tt(e);
       this.delegate.onCancel(t);
     }
     this.isCanceled = !0, this.incomingInviteRequest.reject({ statusCode: 487 }), this.stateTransition(w.Terminated);
@@ -3095,7 +3095,7 @@ class Ce extends xe {
    */
   handleResponseError(e) {
     let t = 480;
-    if (e instanceof Error ? this.logger.error(e.message) : this.logger.error(e), e instanceof Ue ? (this.logger.error("A session description handler occurred while sending response (content type unsupported"), t = 415) : e instanceof ft ? this.logger.error("A session description handler occurred while sending response") : e instanceof qe ? this.logger.error("Session ended before response could be formulated and sent (while waiting for PRACK)") : e instanceof ne && this.logger.error("Session changed state before response could be formulated and sent"), this.state === w.Initial || this.state === w.Establishing)
+    if (e instanceof Error ? this.logger.error(e.message) : this.logger.error(e), e instanceof Le ? (this.logger.error("A session description handler occurred while sending response (content type unsupported"), t = 415) : e instanceof pt ? this.logger.error("A session description handler occurred while sending response") : e instanceof qe ? this.logger.error("Session ended before response could be formulated and sent (while waiting for PRACK)") : e instanceof ne && this.logger.error("Session changed state before response could be formulated and sent"), this.state === w.Initial || this.state === w.Establishing)
       try {
         this.incomingInviteRequest.reject({ statusCode: t }), this.stateTransition(w.Terminated);
       } catch (s) {
@@ -3132,7 +3132,7 @@ class Ce extends xe {
    * @param options - Options bucket.
    */
   sendProgress(e = {}) {
-    const t = e.statusCode || 180, s = e.reasonPhrase, i = (e.extraHeaders || []).slice(), r = e.body ? Ie(e.body) : void 0;
+    const t = e.statusCode || 180, s = e.reasonPhrase, i = (e.extraHeaders || []).slice(), r = e.body ? Se(e.body) : void 0;
     if (t === 183 && !r)
       return this.sendProgressWithSDP(e);
     try {
@@ -3174,19 +3174,19 @@ class Ce extends xe {
     return new Promise((c, h) => {
       this.waitingForPrack = !0, this.generateResponseOfferAnswer(this.incomingInviteRequest, t).then((u) => (n = u, this.incomingInviteRequest.progress({ statusCode: s, reasonPhrase: i, extraHeaders: r, body: n }))).then((u) => {
         this._dialog = u.session;
-        let l, g;
+        let d, g;
         u.session.delegate = {
           onPrack: (m) => {
-            l = m, clearTimeout(I), clearTimeout(O), this.waitingForPrack && (this.waitingForPrack = !1, this.handlePrackOfferAnswer(l).then((H) => {
+            d = m, clearTimeout(S), clearTimeout(O), this.waitingForPrack && (this.waitingForPrack = !1, this.handlePrackOfferAnswer(d).then((H) => {
               try {
-                g = l.accept({ statusCode: 200, body: H }), this.prackArrived(), c({ prackRequest: l, prackResponse: g, progressResponse: u });
+                g = d.accept({ statusCode: 200, body: H }), this.prackArrived(), c({ prackRequest: d, prackResponse: g, progressResponse: u });
               } catch (ge) {
                 h(ge);
               }
             }).catch((H) => h(H)));
           }
         };
-        const I = setTimeout(() => {
+        const S = setTimeout(() => {
           this.waitingForPrack && (this.waitingForPrack = !1, this.logger.warn("No PRACK received, rejecting INVITE."), clearTimeout(O), this.reject({ statusCode: 504 }).then(() => h(new qe())).catch((m) => h(m)));
         }, N.T1 * 64), D = () => {
           try {
@@ -3268,10 +3268,10 @@ class Re extends xe {
       throw new TypeError("Invalid to URI: " + i.params.toUri);
     const u = Object.assign({}, i.params);
     u.fromTag = this.fromTag;
-    const l = (i.extraHeaders || []).slice();
-    r && e.configuration.uri && (l.push("P-Preferred-Identity: " + e.configuration.uri.toString()), l.push("Privacy: id")), l.push("Contact: " + n), l.push("Allow: " + ["ACK", "CANCEL", "INVITE", "MESSAGE", "BYE", "OPTIONS", "INFO", "NOTIFY", "REFER"].toString()), e.configuration.sipExtension100rel === Y.Required && l.push("Require: 100rel"), e.configuration.sipExtensionReplaces === Y.Required && l.push("Require: replaces"), i.extraHeaders = l;
+    const d = (i.extraHeaders || []).slice();
+    r && e.configuration.uri && (d.push("P-Preferred-Identity: " + e.configuration.uri.toString()), d.push("Privacy: id")), d.push("Contact: " + n), d.push("Allow: " + ["ACK", "CANCEL", "INVITE", "MESSAGE", "BYE", "OPTIONS", "INFO", "NOTIFY", "REFER"].toString()), e.configuration.sipExtension100rel === Y.Required && d.push("Require: 100rel"), e.configuration.sipExtensionReplaces === Y.Required && d.push("Require: replaces"), i.extraHeaders = d;
     const g = void 0;
-    this.outgoingRequestMessage = e.userAgentCore.makeOutgoingRequestMessage(y.INVITE, t, c, h, u, l, g), this._contact = n, this._referralInviterOptions = i, this._renderbody = s.renderbody, this._rendertype = s.rendertype, s.sessionDescriptionHandlerModifiers && (this.sessionDescriptionHandlerModifiers = s.sessionDescriptionHandlerModifiers), s.sessionDescriptionHandlerOptions && (this.sessionDescriptionHandlerOptions = s.sessionDescriptionHandlerOptions), s.sessionDescriptionHandlerModifiersReInvite && (this.sessionDescriptionHandlerModifiersReInvite = s.sessionDescriptionHandlerModifiersReInvite), s.sessionDescriptionHandlerOptionsReInvite && (this.sessionDescriptionHandlerOptionsReInvite = s.sessionDescriptionHandlerOptionsReInvite), this._id = this.outgoingRequestMessage.callId + this.fromTag, this.userAgent._sessions[this._id] = this;
+    this.outgoingRequestMessage = e.userAgentCore.makeOutgoingRequestMessage(y.INVITE, t, c, h, u, d, g), this._contact = n, this._referralInviterOptions = i, this._renderbody = s.renderbody, this._rendertype = s.rendertype, s.sessionDescriptionHandlerModifiers && (this.sessionDescriptionHandlerModifiers = s.sessionDescriptionHandlerModifiers), s.sessionDescriptionHandlerOptions && (this.sessionDescriptionHandlerOptions = s.sessionDescriptionHandlerOptions), s.sessionDescriptionHandlerModifiersReInvite && (this.sessionDescriptionHandlerModifiersReInvite = s.sessionDescriptionHandlerModifiersReInvite), s.sessionDescriptionHandlerOptionsReInvite && (this.sessionDescriptionHandlerOptionsReInvite = s.sessionDescriptionHandlerOptionsReInvite), this._id = this.outgoingRequestMessage.callId + this.fromTag, this.userAgent._sessions[this._id] = this;
   }
   /**
    * Destructor.
@@ -3650,8 +3650,8 @@ class Re extends xe {
         if (!h)
           return this.logger.warn("Non-reliable provisional response MUST NOT contain an initial offer, discarding response."), Promise.resolve();
         {
-          const l = this.sessionDescriptionHandlerFactory(this, this.userAgent.configuration.sessionDescriptionHandlerFactoryOptions || {});
-          return !((t = this.delegate) === null || t === void 0) && t.onSessionDescriptionHandler && this.delegate.onSessionDescriptionHandler(l, !0), this.earlyMediaSessionDescriptionHandlers.set(i.id, l), l.setDescription(s.body, this.sessionDescriptionHandlerOptions, this.sessionDescriptionHandlerModifiers).then(() => l.getDescription(this.sessionDescriptionHandlerOptions, this.sessionDescriptionHandlerModifiers)).then((g) => {
+          const d = this.sessionDescriptionHandlerFactory(this, this.userAgent.configuration.sessionDescriptionHandlerFactoryOptions || {});
+          return !((t = this.delegate) === null || t === void 0) && t.onSessionDescriptionHandler && this.delegate.onSessionDescriptionHandler(d, !0), this.earlyMediaSessionDescriptionHandlers.set(i.id, d), d.setDescription(s.body, this.sessionDescriptionHandlerOptions, this.sessionDescriptionHandlerModifiers).then(() => d.getDescription(this.sessionDescriptionHandlerOptions, this.sessionDescriptionHandlerModifiers)).then((g) => {
             const E = {
               contentDisposition: "session",
               contentType: g.contentType,
@@ -3665,14 +3665,14 @@ class Re extends xe {
       case v.Stable:
         if (h && e.prack({ extraHeaders: u }), this.earlyMedia && !this.earlyMediaDialog) {
           this.earlyMediaDialog = i;
-          const l = i.answer;
-          if (!l)
+          const d = i.answer;
+          if (!d)
             throw new Error("Answer is undefined.");
           const g = {
             sessionDescriptionHandlerModifiers: this.sessionDescriptionHandlerModifiers,
             sessionDescriptionHandlerOptions: this.sessionDescriptionHandlerOptions
           };
-          return this.setAnswer(l, g).catch((E) => {
+          return this.setAnswer(d, g).catch((E) => {
             throw this.stateTransition(w.Terminated), E;
           });
         }
@@ -3723,7 +3723,7 @@ var $;
 (function(a) {
   a.Initial = "Initial", a.Registered = "Registered", a.Unregistered = "Unregistered", a.Terminated = "Terminated";
 })($ = $ || ($ = {}));
-class z {
+class X {
   /**
    * Constructs a new instance of the `Registerer` class.
    * @param userAgent - User agent. See {@link UserAgent} for details.
@@ -3732,40 +3732,40 @@ class z {
   constructor(e, t = {}) {
     this.disposed = !1, this._contacts = [], this._retryAfter = void 0, this._state = $.Initial, this._waiting = !1, this._stateEventEmitter = new ye(), this._waitingEventEmitter = new ye(), this.userAgent = e;
     const s = e.configuration.uri.clone();
-    if (s.user = void 0, this.options = Object.assign(Object.assign(Object.assign({}, z.defaultOptions()), { registrar: s }), z.stripUndefinedProperties(t)), this.options.extraContactHeaderParams = (this.options.extraContactHeaderParams || []).slice(), this.options.extraHeaders = (this.options.extraHeaders || []).slice(), !this.options.registrar)
+    if (s.user = void 0, this.options = Object.assign(Object.assign(Object.assign({}, X.defaultOptions()), { registrar: s }), X.stripUndefinedProperties(t)), this.options.extraContactHeaderParams = (this.options.extraContactHeaderParams || []).slice(), this.options.extraHeaders = (this.options.extraHeaders || []).slice(), !this.options.registrar)
       throw new Error("Registrar undefined.");
     if (this.options.registrar = this.options.registrar.clone(), this.options.regId && !this.options.instanceId ? this.options.instanceId = this.userAgent.instanceId : !this.options.regId && this.options.instanceId && (this.options.regId = 1), this.options.instanceId && _.parse(this.options.instanceId, "uuid") === -1)
       throw new Error("Invalid instanceId.");
     if (this.options.regId && this.options.regId < 0)
       throw new Error("Invalid regId.");
     const i = this.options.registrar, r = this.options.params && this.options.params.fromUri || e.userAgentCore.configuration.aor, n = this.options.params && this.options.params.toUri || e.configuration.uri, c = this.options.params || {}, h = (t.extraHeaders || []).slice();
-    if (this.request = e.userAgentCore.makeOutgoingRequestMessage(y.REGISTER, i, r, n, c, h, void 0), this.expires = this.options.expires || z.defaultExpires, this.expires < 0)
+    if (this.request = e.userAgentCore.makeOutgoingRequestMessage(y.REGISTER, i, r, n, c, h, void 0), this.expires = this.options.expires || X.defaultExpires, this.expires < 0)
       throw new Error("Invalid expires.");
-    if (this.refreshFrequency = this.options.refreshFrequency || z.defaultRefreshFrequency, this.refreshFrequency < 50 || this.refreshFrequency > 99)
+    if (this.refreshFrequency = this.options.refreshFrequency || X.defaultRefreshFrequency, this.refreshFrequency < 50 || this.refreshFrequency > 99)
       throw new Error("Invalid refresh frequency. The value represents a percentage of the expiration time and should be between 50 and 99.");
     this.logger = e.getLogger("sip.Registerer"), this.options.logConfiguration && (this.logger.log("Configuration:"), Object.keys(this.options).forEach((u) => {
-      const l = this.options[u];
+      const d = this.options[u];
       switch (u) {
         case "registrar":
-          this.logger.log("· " + u + ": " + l);
+          this.logger.log("· " + u + ": " + d);
           break;
         default:
-          this.logger.log("· " + u + ": " + JSON.stringify(l));
+          this.logger.log("· " + u + ": " + JSON.stringify(d));
       }
     })), this.id = this.request.callId + this.request.from.parameters.tag, this.userAgent._registerers[this.id] = this;
   }
   /** Default registerer options. */
   static defaultOptions() {
     return {
-      expires: z.defaultExpires,
+      expires: X.defaultExpires,
       extraContactHeaderParams: [],
       extraHeaders: [],
       logConfiguration: !0,
       instanceId: "",
       params: {},
       regId: 0,
-      registrar: new X("sip", "anonymous", "anonymous.invalid"),
-      refreshFrequency: z.defaultRefreshFrequency
+      registrar: new Q("sip", "anonymous", "anonymous.invalid"),
+      refreshFrequency: X.defaultRefreshFrequency
     };
   }
   /**
@@ -3855,7 +3855,7 @@ class z {
       throw this.stateError(), new Error("Registerer disposed. Unable to register.");
     if (this.waiting) {
       this.waitingWarning();
-      const i = new Le("REGISTER request already in progress, waiting for final response");
+      const i = new Be("REGISTER request already in progress, waiting for final response");
       return Promise.reject(i);
     }
     e.requestOptions && (this.options = Object.assign(Object.assign({}, this.options), e.requestOptions));
@@ -3874,7 +3874,7 @@ class z {
         for (; n--; ) {
           if (c = i.message.parseHeader("contact", n), !c)
             throw new Error("Contact undefined");
-          if (this.userAgent.contact.pubGruu && Ve(c.uri, this.userAgent.contact.pubGruu)) {
+          if (this.userAgent.contact.pubGruu && Ge(c.uri, this.userAgent.contact.pubGruu)) {
             r = Number(c.getParam("expires"));
             break;
           }
@@ -3883,7 +3883,7 @@ class z {
               r = Number(c.getParam("expires"));
               break;
             }
-          } else if (Ve(c.uri, this.userAgent.contact.uri)) {
+          } else if (Ge(c.uri, this.userAgent.contact.uri)) {
             r = Number(c.getParam("expires"));
             break;
           }
@@ -3948,7 +3948,7 @@ class z {
       throw this.stateError(), new Error("Registerer disposed. Unable to register.");
     if (this.waiting) {
       this.waitingWarning();
-      const i = new Le("REGISTER request already in progress, waiting for final response");
+      const i = new Be("REGISTER request already in progress, waiting for final response");
       return Promise.reject(i);
     }
     this._state !== $.Registered && !e.all && this.logger.warn("Not currently registered, but sending an unregister anyway.");
@@ -4062,8 +4062,8 @@ class z {
     t += " The Registerer transitions to 'Terminated' when Registerer.dispose() is called.", t += " Perhaps you called UserAgent.stop() which dipsoses of all Registerers?", this.logger.error(t);
   }
 }
-z.defaultExpires = 600;
-z.defaultRefreshFrequency = 99;
+X.defaultExpires = 600;
+X.defaultRefreshFrequency = 99;
 var A;
 (function(a) {
   a.Initial = "Initial", a.NotifyWait = "NotifyWait", a.Pending = "Pending", a.Active = "Active", a.Terminated = "Terminated";
@@ -4186,7 +4186,7 @@ k.hashStr("hello") !== "5d41402abc4b2a76b9719d911017c592" && console.error("Md5 
 function re(a) {
   return k.hashStr(a);
 }
-class Rt {
+class It {
   /**
    * Constructor.
    * @param loggerFactory - LoggerFactory.
@@ -4253,7 +4253,7 @@ var F;
 (function(a) {
   a[a.error = 0] = "error", a[a.warn = 1] = "warn", a[a.log = 2] = "log", a[a.debug = 3] = "debug";
 })(F = F || (F = {}));
-class Ke {
+class We {
   constructor(e, t, s) {
     this.logger = e, this.category = t, this.label = s;
   }
@@ -4298,11 +4298,11 @@ class St {
   }
   getLogger(e, t) {
     if (t && this.level === 3)
-      return new Ke(this, e, t);
+      return new We(this, e, t);
     if (this.loggers[e])
       return this.loggers[e];
     {
-      const s = new Ke(this, e);
+      const s = new We(this, e);
       return this.loggers[e] = s, s;
     }
   }
@@ -4332,7 +4332,7 @@ class St {
     }
   }
 }
-var Se;
+var Ie;
 (function(a) {
   function e(i, r) {
     let n = r, c = 0, h = 0;
@@ -4348,23 +4348,23 @@ var Se;
   }
   a.getHeader = e;
   function t(i, r, n, c) {
-    const h = r.indexOf(":", n), u = r.substring(n, h).trim(), l = r.substring(h + 1, c).trim();
+    const h = r.indexOf(":", n), u = r.substring(n, h).trim(), d = r.substring(h + 1, c).trim();
     let g;
     switch (u.toLowerCase()) {
       case "via":
       case "v":
-        i.addHeader("via", l), i.getHeaders("via").length === 1 ? (g = i.parseHeader("Via"), g && (i.via = g, i.viaBranch = g.branch)) : g = 0;
+        i.addHeader("via", d), i.getHeaders("via").length === 1 ? (g = i.parseHeader("Via"), g && (i.via = g, i.viaBranch = g.branch)) : g = 0;
         break;
       case "from":
       case "f":
-        i.setHeader("from", l), g = i.parseHeader("from"), g && (i.from = g, i.fromTag = g.getParam("tag"));
+        i.setHeader("from", d), g = i.parseHeader("from"), g && (i.from = g, i.fromTag = g.getParam("tag"));
         break;
       case "to":
       case "t":
-        i.setHeader("to", l), g = i.parseHeader("to"), g && (i.to = g, i.toTag = g.getParam("tag"));
+        i.setHeader("to", d), g = i.parseHeader("to"), g && (i.to = g, i.toTag = g.getParam("tag"));
         break;
       case "record-route":
-        if (g = _.parse(l, "Record_Route"), g === -1) {
+        if (g = _.parse(d, "Record_Route"), g === -1) {
           g = void 0;
           break;
         }
@@ -4373,16 +4373,16 @@ var Se;
           break;
         }
         g.forEach((E) => {
-          i.addHeader("record-route", l.substring(E.position, E.offset)), i.headers["Record-Route"][i.getHeaders("record-route").length - 1].parsed = E.parsed;
+          i.addHeader("record-route", d.substring(E.position, E.offset)), i.headers["Record-Route"][i.getHeaders("record-route").length - 1].parsed = E.parsed;
         });
         break;
       case "call-id":
       case "i":
-        i.setHeader("call-id", l), g = i.parseHeader("call-id"), g && (i.callId = l);
+        i.setHeader("call-id", d), g = i.parseHeader("call-id"), g && (i.callId = d);
         break;
       case "contact":
       case "m":
-        if (g = _.parse(l, "Contact"), g === -1) {
+        if (g = _.parse(d, "Contact"), g === -1) {
           g = void 0;
           break;
         }
@@ -4391,35 +4391,35 @@ var Se;
           break;
         }
         g.forEach((E) => {
-          i.addHeader("contact", l.substring(E.position, E.offset)), i.headers.Contact[i.getHeaders("contact").length - 1].parsed = E.parsed;
+          i.addHeader("contact", d.substring(E.position, E.offset)), i.headers.Contact[i.getHeaders("contact").length - 1].parsed = E.parsed;
         });
         break;
       case "content-length":
       case "l":
-        i.setHeader("content-length", l), g = i.parseHeader("content-length");
+        i.setHeader("content-length", d), g = i.parseHeader("content-length");
         break;
       case "content-type":
       case "c":
-        i.setHeader("content-type", l), g = i.parseHeader("content-type");
+        i.setHeader("content-type", d), g = i.parseHeader("content-type");
         break;
       case "cseq":
-        i.setHeader("cseq", l), g = i.parseHeader("cseq"), g && (i.cseq = g.value), i instanceof he && (i.method = g.method);
+        i.setHeader("cseq", d), g = i.parseHeader("cseq"), g && (i.cseq = g.value), i instanceof he && (i.method = g.method);
         break;
       case "max-forwards":
-        i.setHeader("max-forwards", l), g = i.parseHeader("max-forwards");
+        i.setHeader("max-forwards", d), g = i.parseHeader("max-forwards");
         break;
       case "www-authenticate":
-        i.setHeader("www-authenticate", l), g = i.parseHeader("www-authenticate");
+        i.setHeader("www-authenticate", d), g = i.parseHeader("www-authenticate");
         break;
       case "proxy-authenticate":
-        i.setHeader("proxy-authenticate", l), g = i.parseHeader("proxy-authenticate");
+        i.setHeader("proxy-authenticate", d), g = i.parseHeader("proxy-authenticate");
         break;
       case "refer-to":
       case "r":
-        i.setHeader("refer-to", l), g = i.parseHeader("refer-to"), g && (i.referTo = g);
+        i.setHeader("refer-to", d), g = i.parseHeader("refer-to"), g && (i.referTo = g);
         break;
       default:
-        i.addHeader(u.toLowerCase(), l), g = 0;
+        i.addHeader(u.toLowerCase(), d), g = 0;
     }
     return g === void 0 ? {
       error: "error parsing header '" + u + "'"
@@ -4434,12 +4434,12 @@ var Se;
       return;
     }
     const h = i.substring(0, c), u = _.parse(h, "Request_Response");
-    let l;
+    let d;
     if (u === -1) {
       r.warn('error parsing first line of SIP message: "' + h + '"');
       return;
-    } else u.status_code ? (l = new he(), l.statusCode = u.status_code, l.reasonPhrase = u.reason_phrase) : (l = new me(), l.method = u.method, l.ruri = u.uri);
-    l.data = i, n = c + 2;
+    } else u.status_code ? (d = new he(), d.statusCode = u.status_code, d.reasonPhrase = u.reason_phrase) : (d = new me(), d.method = u.method, d.ruri = u.uri);
+    d.data = i, n = c + 2;
     let g;
     for (; ; ) {
       if (c = e(i, n), c === -2) {
@@ -4449,18 +4449,18 @@ var Se;
         r.error("malformed message");
         return;
       }
-      const E = t(l, i, n, c);
+      const E = t(d, i, n, c);
       if (E && E !== !0) {
         r.error(E.error);
         return;
       }
       n = c + 2;
     }
-    return l.hasHeader("content-length") ? l.body = i.substr(g, Number(l.getHeader("content-length"))) : l.body = i.substring(g), l;
+    return d.hasHeader("content-length") ? d.body = i.substr(g, Number(d.getHeader("content-length"))) : d.body = i.substring(g), d;
   }
   a.parseMessage = s;
-})(Se = Se || (Se = {}));
-function it(a, e) {
+})(Ie = Ie || (Ie = {}));
+function rt(a, e) {
   if (e.statusCode < 100 || e.statusCode > 699)
     throw new TypeError("Invalid statusCode: " + e.statusCode);
   const s = e.reasonPhrase ? e.reasonPhrase : De(e.statusCode);
@@ -4470,24 +4470,24 @@ function it(a, e) {
   const r = "From: " + a.getHeader("From") + `\r
 `, n = "Call-ID: " + a.callId + `\r
 `, c = "CSeq: " + a.cseq + " " + a.method + `\r
-`, h = a.getHeaders("via").reduce((I, D) => I + "Via: " + D + `\r
+`, h = a.getHeaders("via").reduce((S, D) => S + "Via: " + D + `\r
 `, "");
   let u = "To: " + a.getHeader("to");
   if (e.statusCode > 100 && !a.parseHeader("to").hasParam("tag")) {
-    let I = e.toTag;
-    I || (I = He()), u += ";tag=" + I;
+    let S = e.toTag;
+    S || (S = He()), u += ";tag=" + S;
   }
   u += `\r
 `;
-  let l = "";
-  e.supported && (l = "Supported: " + e.supported.join(", ") + `\r
+  let d = "";
+  e.supported && (d = "Supported: " + e.supported.join(", ") + `\r
 `);
   let g = "";
   e.userAgent && (g = "User-Agent: " + e.userAgent + `\r
 `);
   let E = "";
-  return e.extraHeaders && (E = e.extraHeaders.reduce((I, D) => I + D.trim() + `\r
-`, "")), i += h, i += r, i += u, i += c, i += n, i += l, i += g, i += E, e.body ? (i += "Content-Type: " + e.body.contentType + `\r
+  return e.extraHeaders && (E = e.extraHeaders.reduce((S, D) => S + D.trim() + `\r
+`, "")), i += h, i += r, i += u, i += c, i += n, i += d, i += g, i += E, e.body ? (i += "Content-Type: " + e.body.contentType + `\r
 `, i += "Content-Length: " + be(e.body.content) + `\r
 \r
 `, i += e.body.content) : i += `Content-Length: 0\r
@@ -4499,7 +4499,7 @@ class Ne extends ue {
     super(e || "Unspecified transport error.");
   }
 }
-class rt {
+class nt {
   constructor(e, t, s, i, r) {
     this._transport = e, this._user = t, this._id = s, this._state = i, this.listeners = new Array(), this.logger = t.loggerFactory.getLogger(r, s), this.logger.debug(`Constructing ${this.typeToString()} with id ${this.id}.`);
   }
@@ -4583,7 +4583,7 @@ class rt {
     return "UnknownType";
   }
 }
-class nt extends rt {
+class at extends nt {
   constructor(e, t, s, i, r) {
     super(t, s, e.viaBranch, i, r), this._request = e, this.user = s;
   }
@@ -4596,7 +4596,7 @@ var p;
 (function(a) {
   a.Accepted = "Accepted", a.Calling = "Calling", a.Completed = "Completed", a.Confirmed = "Confirmed", a.Proceeding = "Proceeding", a.Terminated = "Terminated", a.Trying = "Trying";
 })(p = p || (p = {}));
-class L extends nt {
+class L extends at {
   /**
    * Constructor.
    * Upon construction, a "100 Trying" reply will be immediately sent.
@@ -4826,7 +4826,7 @@ class L extends nt {
     this.logger.debug(`Timer L expired for INVITE server transaction ${this.id}.`), this.state === p.Accepted && this.stateTransition(p.Terminated);
   }
 }
-class Pe extends rt {
+class Pe extends nt {
   constructor(e, t, s, i, r) {
     super(t, s, Pe.makeId(e), i, r), this._request = e, this.user = s, e.setViaHeader(this.id, t.protocol);
   }
@@ -5011,10 +5011,10 @@ class we {
       throw new Error("Contact undefined.");
     if (!(r instanceof U))
       throw new Error("Contact not instance of NameAddrHeader.");
-    const n = r.uri, c = e.cseq, h = void 0, u = e.callId, l = e.fromTag, g = t.toTag;
+    const n = r.uri, c = e.cseq, h = void 0, u = e.callId, d = e.fromTag, g = t.toTag;
     if (!u)
       throw new Error("Call id undefined.");
-    if (!l)
+    if (!d)
       throw new Error("From tag undefined.");
     if (!g)
       throw new Error("To tag undefined.");
@@ -5022,20 +5022,20 @@ class we {
       throw new Error("From undefined.");
     if (!e.to)
       throw new Error("To undefined.");
-    const E = e.from.uri, I = e.to.uri;
+    const E = e.from.uri, S = e.to.uri;
     if (!t.statusCode)
       throw new Error("Incoming response status code undefined.");
     const D = t.statusCode < 200;
     return {
-      id: u + l + g,
+      id: u + d + g,
       early: D,
       callId: u,
-      localTag: l,
+      localTag: d,
       remoteTag: g,
       localSequenceNumber: c,
       remoteSequenceNumber: h,
       localURI: E,
-      remoteURI: I,
+      remoteURI: S,
       remoteTarget: n,
       routeSet: i,
       secure: !1
@@ -5054,17 +5054,17 @@ class we {
       throw new Error("Contact undefined.");
     if (!(n instanceof U))
       throw new Error("Contact not instance of NameAddrHeader.");
-    const c = n.uri, h = e.cseq, u = void 0, l = e.callId, g = t, E = e.fromTag, I = e.from.uri, D = e.to.uri;
+    const c = n.uri, h = e.cseq, u = void 0, d = e.callId, g = t, E = e.fromTag, S = e.from.uri, D = e.to.uri;
     return {
-      id: l + g + E,
+      id: d + g + E,
       early: s,
-      callId: l,
+      callId: d,
       localTag: g,
       remoteTag: E,
       localSequenceNumber: u,
       remoteSequenceNumber: h,
       localURI: D,
-      remoteURI: I,
+      remoteURI: S,
       remoteTarget: c,
       routeSet: r,
       secure: !1
@@ -5211,13 +5211,13 @@ class we {
     const s = this.remoteURI, i = this.remoteTag, r = this.localURI, n = this.localTag, c = this.callId;
     let h;
     t && t.cseq ? h = t.cseq : this.dialogState.localSequenceNumber ? h = this.dialogState.localSequenceNumber += 1 : h = this.dialogState.localSequenceNumber = 1;
-    const u = this.remoteTarget, l = this.routeSet, g = t && t.extraHeaders, E = t && t.body;
+    const u = this.remoteTarget, d = this.routeSet, g = t && t.extraHeaders, E = t && t.body;
     return this.userAgentCore.makeOutgoingRequestMessage(e, u, r, s, {
       callId: c,
       cseq: h,
       fromTag: n,
       toTag: i,
-      routeSet: l
+      routeSet: d
     }, g, E);
   }
   /**
@@ -5399,8 +5399,8 @@ class oe extends Pe {
 `, u += `Max-Forwards: 70\r
 `, u += `Content-Length: 0\r
 \r
-`, this.send(u).catch((l) => {
-      this.logTransportError(l, "Failed to send ACK to non-2xx response.");
+`, this.send(u).catch((d) => {
+      this.logTransportError(d, "Failed to send ACK to non-2xx response.");
     });
   }
   /**
@@ -5631,13 +5631,13 @@ class M {
     this.core.userAgentClients.set(s, this);
   }
 }
-class It extends M {
+class $t extends M {
   constructor(e, t, s) {
     const i = e.createOutgoingRequestMessage(y.BYE, s);
     super(V, e.userAgentCore, i, t), e.dispose();
   }
 }
-class j extends nt {
+class j extends at {
   /**
    * Constructor.
    * After construction the transaction will be in the "trying": state and the transaction
@@ -5776,7 +5776,7 @@ class j extends nt {
     this.logger.debug(`Timer J expired for NON-INVITE server transaction ${this.id}.`), this.state === p.Completed && this.stateTransition(p.Terminated);
   }
 }
-class Q {
+class ee {
   constructor(e, t, s, i) {
     this.transactionConstructor = e, this.core = t, this.message = s, this.delegate = i, this.logger = this.loggerFactory.getLogger("sip.user-agent-server"), this.toTag = s.toTag ? s.toTag : He(), this.init();
   }
@@ -5902,7 +5902,7 @@ class Q {
    */
   reply(e) {
     !e.toTag && e.statusCode !== 100 && (e.toTag = this.toTag), e.userAgent = e.userAgent || this.core.configuration.userAgentHeaderFieldValue, e.supported = e.supported || this.core.configuration.supportedOptionTagsResponse;
-    const t = it(this.message, e);
+    const t = rt(this.message, e);
     return this.transaction.receiveResponse(e.statusCode, t.message), t;
   }
   init() {
@@ -5920,59 +5920,59 @@ class Q {
     this.core.userAgentServers.set(t.id, this);
   }
 }
-class $t extends Q {
+class At extends ee {
   constructor(e, t, s) {
     super(j, e.userAgentCore, t, s);
   }
 }
-class At extends M {
+class Dt extends M {
   constructor(e, t, s) {
     const i = e.createOutgoingRequestMessage(y.INFO, s);
     super(V, e.userAgentCore, i, t);
   }
 }
-class Dt extends Q {
+class Ht extends ee {
   constructor(e, t, s) {
     super(j, e.userAgentCore, t, s);
   }
 }
-class at extends M {
+class ot extends M {
   constructor(e, t, s) {
     super(V, e, t, s);
   }
 }
-class ot extends Q {
+class ct extends ee {
   constructor(e, t, s) {
     super(j, e, t, s);
   }
 }
-class Ht extends M {
+class Pt extends M {
   constructor(e, t, s) {
     const i = e.createOutgoingRequestMessage(y.NOTIFY, s);
     super(V, e.userAgentCore, i, t);
   }
 }
-function Pt(a) {
+function kt(a) {
   return a.userAgentCore !== void 0;
 }
-class $e extends Q {
+class $e extends ee {
   /**
    * NOTIFY UAS constructor.
    * @param dialogOrCore - Dialog for in dialog NOTIFY, UserAgentCore for out of dialog NOTIFY (deprecated).
    * @param message - Incoming NOTIFY request message.
    */
   constructor(e, t, s) {
-    const i = Pt(e) ? e.userAgentCore : e;
+    const i = kt(e) ? e.userAgentCore : e;
     super(j, i, t, s);
   }
 }
-class kt extends M {
+class _t extends M {
   constructor(e, t, s) {
     const i = e.createOutgoingRequestMessage(y.PRACK, s);
     super(V, e.userAgentCore, i, t), e.signalingStateTransition(i);
   }
 }
-class _t extends Q {
+class qt extends ee {
   constructor(e, t, s) {
     super(j, e.userAgentCore, t, s), e.signalingStateTransition(t), this.dialog = e;
   }
@@ -5984,7 +5984,7 @@ class _t extends Q {
     return e.body && this.dialog.signalingStateTransition(e.body), super.accept(e);
   }
 }
-class qt extends M {
+class Ft extends M {
   constructor(e, t, s) {
     const i = e.createOutgoingRequestMessage(y.INVITE, s);
     super(oe, e.userAgentCore, i, t), this.delegate = t, e.signalingStateTransition(i), e.reinviteUserAgentClient = this, this.dialog = e;
@@ -6027,7 +6027,7 @@ class qt extends M {
     }
   }
 }
-class Ft extends Q {
+class Nt extends ee {
   constructor(e, t, s) {
     super(L, e.userAgentCore, t, s), e.reinviteUserAgentServer = this, this.dialog = e;
   }
@@ -6069,23 +6069,23 @@ class Ft extends Q {
     return this.dialog.signalingStateRollback(), this.dialog.reinviteUserAgentServer = void 0, super.reject(e);
   }
 }
-class Nt extends M {
+class Ot extends M {
   constructor(e, t, s) {
     const i = e.createOutgoingRequestMessage(y.REFER, s);
     super(V, e.userAgentCore, i, t);
   }
 }
-function Ot(a) {
+function Mt(a) {
   return a.userAgentCore !== void 0;
 }
-class ct extends Q {
+class ht extends ee {
   /**
    * REFER UAS constructor.
    * @param dialogOrCore - Dialog for in dialog REFER, UserAgentCore for out of dialog REFER.
    * @param message - Incoming REFER request message.
    */
   constructor(e, t, s) {
-    const i = Ot(e) ? e.userAgentCore : e;
+    const i = Mt(e) ? e.userAgentCore : e;
     super(j, i, t, s);
   }
 }
@@ -6198,7 +6198,7 @@ class Ae extends we {
       if (this.ackWait && this.initialTransaction.state !== p.Terminated)
         throw new Error("UAS MUST NOT send a BYE on a confirmed dialog until it has received an ACK for its 2xx response or until the server transaction times out.");
     }
-    return new It(this, e, t);
+    return new $t(this, e, t);
   }
   /**
    * An INFO request can be associated with an Info Package (see
@@ -6213,7 +6213,7 @@ class Ae extends we {
   info(e, t) {
     if (this.logger.log(`INVITE dialog ${this.id} sending INFO request`), this.early)
       throw new Error("Dialog not confirmed.");
-    return new At(this, e, t);
+    return new Dt(this, e, t);
   }
   /**
    * Modifying an Existing Session
@@ -6243,7 +6243,7 @@ class Ae extends we {
       throw new Error("There is an ongoing re-INVITE client transaction.");
     if (this.reinviteUserAgentServer)
       throw new Error("There is an ongoing re-INVITE server transaction.");
-    return new qt(this, e, t);
+    return new Ft(this, e, t);
   }
   /**
    * A UAC MAY associate a MESSAGE request with an existing dialog.  If a
@@ -6256,7 +6256,7 @@ class Ae extends we {
     if (this.logger.log(`INVITE dialog ${this.id} sending MESSAGE request`), this.early)
       throw new Error("Dialog not confirmed.");
     const s = this.createOutgoingRequestMessage(y.MESSAGE, t);
-    return new at(this.core, s, e);
+    return new ot(this.core, s, e);
   }
   /**
    * The NOTIFY mechanism defined in [2] MUST be used to inform the agent
@@ -6267,7 +6267,7 @@ class Ae extends we {
   notify(e, t) {
     if (this.logger.log(`INVITE dialog ${this.id} sending NOTIFY request`), this.early)
       throw new Error("Dialog not confirmed.");
-    return new Ht(this, e, t);
+    return new Pt(this, e, t);
   }
   /**
    * Assuming the response is to be transmitted reliably, the UAC MUST
@@ -6280,7 +6280,7 @@ class Ae extends we {
    * @param options - Options bucket.
    */
   prack(e, t) {
-    return this.logger.log(`INVITE dialog ${this.id} sending PRACK request`), new kt(this, e, t);
+    return this.logger.log(`INVITE dialog ${this.id} sending PRACK request`), new _t(this, e, t);
   }
   /**
    * REFER is a SIP request and is constructed as defined in [1].  A REFER
@@ -6291,7 +6291,7 @@ class Ae extends we {
   refer(e, t) {
     if (this.logger.log(`INVITE dialog ${this.id} sending REFER request`), this.early)
       throw new Error("Dialog not confirmed.");
-    return new Nt(this, e, t);
+    return new Ot(this, e, t);
   }
   /**
    * Requests sent within a dialog, as any other requests, are atomic.  If
@@ -6369,13 +6369,13 @@ class Ae extends we {
     switch (e.method) {
       case y.BYE:
         {
-          const t = new $t(this, e);
+          const t = new At(this, e);
           this.delegate && this.delegate.onBye ? this.delegate.onBye(t) : t.accept(), this.dispose();
         }
         break;
       case y.INFO:
         {
-          const t = new Dt(this, e);
+          const t = new Ht(this, e);
           this.delegate && this.delegate.onInfo ? this.delegate.onInfo(t) : t.reject({
             statusCode: 469,
             extraHeaders: ["Recv-Info:"]
@@ -6384,13 +6384,13 @@ class Ae extends we {
         break;
       case y.INVITE:
         {
-          const t = new Ft(this, e);
+          const t = new Nt(this, e);
           this.signalingStateTransition(e), this.delegate && this.delegate.onInvite ? this.delegate.onInvite(t) : t.reject({ statusCode: 488 });
         }
         break;
       case y.MESSAGE:
         {
-          const t = new ot(this.core, e);
+          const t = new ct(this.core, e);
           this.delegate && this.delegate.onMessage ? this.delegate.onMessage(t) : t.accept();
         }
         break;
@@ -6402,13 +6402,13 @@ class Ae extends we {
         break;
       case y.PRACK:
         {
-          const t = new _t(this, e);
+          const t = new qt(this, e);
           this.delegate && this.delegate.onPrack ? this.delegate.onPrack(t) : t.accept();
         }
         break;
       case y.REFER:
         {
-          const t = new ct(this, e);
+          const t = new ht(this, e);
           this.delegate && this.delegate.onRefer ? this.delegate.onRefer(t) : t.reject();
         }
         break;
@@ -6497,7 +6497,7 @@ class Ae extends we {
           default:
             throw new Error("Unexpected signaling state.");
         }
-      if (tt(e))
+      if (st(e))
         switch (this._signalingState) {
           case v.Initial:
           case v.Stable:
@@ -6553,7 +6553,7 @@ class Ae extends we {
     }
   }
 }
-class Mt extends M {
+class Ut extends M {
   constructor(e, t, s) {
     super(oe, e, t, s), this.confirmedDialogAcks = /* @__PURE__ */ new Map(), this.confirmedDialogs = /* @__PURE__ */ new Map(), this.earlyDialogs = /* @__PURE__ */ new Map(), this.delegate = s;
   }
@@ -6674,7 +6674,7 @@ class Mt extends M {
     }
   }
 }
-class Oe extends Q {
+class Oe extends ee {
   constructor(e, t, s) {
     super(L, e, t, s), this.core = e;
   }
@@ -6777,22 +6777,22 @@ class Oe extends Q {
     return super.reject(e);
   }
 }
-class Ut extends M {
-  constructor(e, t, s) {
-    super(V, e, t, s);
-  }
-}
 class Lt extends M {
   constructor(e, t, s) {
     super(V, e, t, s);
   }
 }
-class Bt extends Q {
+class Bt extends M {
+  constructor(e, t, s) {
+    super(V, e, t, s);
+  }
+}
+class jt extends ee {
   constructor(e, t, s) {
     super(j, e, t, s), this.core = e;
   }
 }
-class jt extends M {
+class Vt extends M {
   constructor(e, t, s) {
     const i = e.createOutgoingRequestMessage(y.SUBSCRIBE, s);
     super(V, e.userAgentCore, i, t), this.dialog = e;
@@ -6816,7 +6816,7 @@ class jt extends M {
     e.statusCode && e.statusCode >= 400 && e.statusCode < 700 && [404, 405, 410, 416, 480, 481, 482, 483, 484, 485, 489, 501, 604].includes(e.statusCode) && this.dialog.terminate(), super.receiveResponse(e);
   }
 }
-class We extends we {
+class Ye extends we {
   constructor(e, t, s, i, r, n) {
     super(i, r), this.delegate = n, this._autoRefresh = !1, this._subscriptionEvent = e, this._subscriptionExpires = t, this._subscriptionExpiresInitial = t, this._subscriptionExpiresLastSet = Math.floor(Date.now() / 1e3), this._subscriptionRefresh = void 0, this._subscriptionRefreshLastSet = void 0, this._subscriptionState = s, this.logger = i.loggerFactory.getLogger("sip.subscribe-dialog"), this.logger.log(`SUBSCRIBE dialog ${this.id} constructed`);
   }
@@ -6834,10 +6834,10 @@ class We extends we {
       throw new Error("Contact undefined.");
     if (!(r instanceof U))
       throw new Error("Contact not instance of NameAddrHeader.");
-    const n = r.uri, c = e.cseq, h = void 0, u = e.callId, l = e.fromTag, g = t.fromTag;
+    const n = r.uri, c = e.cseq, h = void 0, u = e.callId, d = e.fromTag, g = t.fromTag;
     if (!u)
       throw new Error("Call id undefined.");
-    if (!l)
+    if (!d)
       throw new Error("From tag undefined.");
     if (!g)
       throw new Error("To tag undefined.");
@@ -6845,17 +6845,17 @@ class We extends we {
       throw new Error("From undefined.");
     if (!e.to)
       throw new Error("To undefined.");
-    const E = e.from.uri, I = e.to.uri;
+    const E = e.from.uri, S = e.to.uri;
     return {
-      id: u + l + g,
+      id: u + d + g,
       early: !1,
       callId: u,
-      localTag: l,
+      localTag: d,
       remoteTag: g,
       localSequenceNumber: c,
       remoteSequenceNumber: h,
       localURI: E,
-      remoteURI: I,
+      remoteURI: S,
       remoteTarget: n,
       routeSet: i,
       secure: !1
@@ -6936,7 +6936,7 @@ class We extends we {
     if (this.subscriptionState !== A.Pending && this.subscriptionState !== A.Active)
       throw new Error(`Invalid state ${this.subscriptionState}. May only re-subscribe while in state "pending" or "active".`);
     this.logger.log(`SUBSCRIBE dialog ${this.id} sending SUBSCRIBE request`);
-    const i = new jt(this, e, t);
+    const i = new Vt(this, e, t);
     return this.N && (clearTimeout(this.N), this.N = void 0), !((s = t.extraHeaders) === null || s === void 0) && s.includes("Expires: 0") || (this.N = setTimeout(() => this.timerN(), N.TIMER_N)), i;
   }
   /**
@@ -7059,7 +7059,7 @@ class We extends we {
     this.logger.warn("Timer N expired for SUBSCRIBE dialog. Timed out waiting for NOTIFY."), this.subscriptionState !== A.Terminated && (this.stateTransition(A.Terminated), this.onTerminated());
   }
 }
-class Vt extends M {
+class Gt extends M {
   constructor(e, t, s) {
     const i = t.getHeader("Event");
     if (!i)
@@ -7129,8 +7129,8 @@ class Vt extends M {
         throw new Error(`Unrecognized state ${i}.`);
     }
     if (this.subscriptionState !== A.Terminated) {
-      const r = We.initialDialogStateForSubscription(this.message, e.message);
-      this.dialog = new We(this.subscriptionEvent, this.subscriptionExpires, this.subscriptionState, this.core, r);
+      const r = Ye.initialDialogStateForSubscription(this.message, e.message);
+      this.dialog = new Ye(this.subscriptionEvent, this.subscriptionExpires, this.subscriptionState, this.core, r);
     }
     if (this.delegate && this.delegate.onNotify) {
       const r = e, n = this.dialog;
@@ -7176,13 +7176,13 @@ class Vt extends M {
     this.logger.warn("Timer N expired for SUBSCRIBE user agent client. Timed out waiting for NOTIFY."), this.waitNotifyStop(), this.delegate && this.delegate.onNotifyTimeout && this.delegate.onNotifyTimeout();
   }
 }
-class Gt extends Q {
+class Kt extends ee {
   constructor(e, t, s) {
     super(j, e, t, s), this.core = e;
   }
 }
-const Ye = ["application/sdp", "application/dtmf-relay"];
-class Kt {
+const Ze = ["application/sdp", "application/dtmf-relay"];
+class Wt {
   /**
    * Constructor.
    * @param configuration - Configuration.
@@ -7216,7 +7216,7 @@ class Kt {
    * @param delegate - Request delegate.
    */
   invite(e, t) {
-    return new Mt(this, e, t);
+    return new Ut(this, e, t);
   }
   /**
    * Send MESSAGE.
@@ -7224,7 +7224,7 @@ class Kt {
    * @param delegate - Request delegate.
    */
   message(e, t) {
-    return new at(this, e, t);
+    return new ot(this, e, t);
   }
   /**
    * Send PUBLISH.
@@ -7232,7 +7232,7 @@ class Kt {
    * @param delegate - Request delegate.
    */
   publish(e, t) {
-    return new Ut(this, e, t);
+    return new Lt(this, e, t);
   }
   /**
    * Send REGISTER.
@@ -7240,7 +7240,7 @@ class Kt {
    * @param delegate - Request delegate.
    */
   register(e, t) {
-    return new Lt(this, e, t);
+    return new Bt(this, e, t);
   }
   /**
    * Send SUBSCRIBE.
@@ -7248,7 +7248,7 @@ class Kt {
    * @param delegate - Request delegate.
    */
   subscribe(e, t) {
-    return new Vt(this, e, t);
+    return new Gt(this, e, t);
   }
   /**
    * Send a request.
@@ -7269,15 +7269,15 @@ class Kt {
    * @param body - Message body.
    */
   makeOutgoingRequestMessage(e, t, s, i, r, n, c) {
-    const h = this.configuration.sipjsId, u = this.configuration.displayName, l = this.configuration.viaForceRport, g = this.configuration.hackViaTcp, E = this.configuration.supportedOptionTags.slice();
+    const h = this.configuration.sipjsId, u = this.configuration.displayName, d = this.configuration.viaForceRport, g = this.configuration.hackViaTcp, E = this.configuration.supportedOptionTags.slice();
     e === y.REGISTER && E.push("path", "gruu"), e === y.INVITE && (this.configuration.contact.pubGruu || this.configuration.contact.tempGruu) && E.push("gruu");
-    const I = this.configuration.routeSet, D = this.configuration.userAgentHeaderFieldValue, R = this.configuration.viaHost, m = Object.assign(Object.assign({}, {
+    const S = this.configuration.routeSet, D = this.configuration.userAgentHeaderFieldValue, R = this.configuration.viaHost, m = Object.assign(Object.assign({}, {
       callIdPrefix: h,
-      forceRport: l,
+      forceRport: d,
       fromDisplayName: u,
       hackViaTcp: g,
       optionTags: E,
-      routeSet: I,
+      routeSet: S,
       userAgentString: D,
       viaHost: R
     }), r);
@@ -7316,7 +7316,7 @@ class Kt {
   replyStateless(e, t) {
     const s = this.configuration.userAgentHeaderFieldValue, i = this.configuration.supportedOptionTagsResponse;
     t = Object.assign(Object.assign({}, t), { userAgent: s, supported: i });
-    const r = it(e, t);
+    const r = rt(e, t);
     return this.transport.send(r.message).catch((n) => {
       n instanceof Error && this.logger.error(n.message), this.logger.error(`Transport error occurred sending stateless reply to ${e.method} request.`);
     }), r;
@@ -7421,7 +7421,7 @@ class Kt {
     const t = e.callId + e.toTag + e.fromTag, s = this.dialogs.get(t);
     if (s) {
       if (e.method === y.OPTIONS) {
-        const i = "Allow: " + ae.toString(), r = "Accept: " + Ye.toString();
+        const i = "Allow: " + ae.toString(), r = "Accept: " + Ze.toString();
         this.replyStateless(e, {
           statusCode: 200,
           extraHeaders: [i, r]
@@ -7459,7 +7459,7 @@ class Kt {
         break;
       case y.MESSAGE:
         {
-          const t = new ot(this, e);
+          const t = new ct(this, e);
           this.delegate.onMessage ? this.delegate.onMessage(t) : t.accept();
         }
         break;
@@ -7471,7 +7471,7 @@ class Kt {
         break;
       case y.OPTIONS:
         {
-          const t = "Allow: " + ae.toString(), s = "Accept: " + Ye.toString();
+          const t = "Allow: " + ae.toString(), s = "Accept: " + Ze.toString();
           this.replyStateless(e, {
             statusCode: 200,
             extraHeaders: [t, s]
@@ -7480,19 +7480,19 @@ class Kt {
         break;
       case y.REFER:
         {
-          const t = new ct(this, e);
+          const t = new ht(this, e);
           this.delegate.onRefer ? this.delegate.onRefer(t) : t.reject({ statusCode: 405 });
         }
         break;
       case y.REGISTER:
         {
-          const t = new Bt(this, e);
+          const t = new jt(this, e);
           this.delegate.onRegister ? this.delegate.onRegister(t) : t.reject({ statusCode: 405 });
         }
         break;
       case y.SUBSCRIBE:
         {
-          const t = new Gt(this, e);
+          const t = new Kt(this, e);
           this.delegate.onSubscribe ? this.delegate.onSubscribe(t) : t.reject({ statusCode: 480 });
         }
         break;
@@ -7518,10 +7518,10 @@ class Kt {
     s ? s.transaction.receiveResponse(e) : this.logger.warn(`Discarding unmatched ${e.statusCode} response to ${e.method} ${t}.`);
   }
 }
-function Wt() {
+function Yt() {
   return (a) => !a.audio && !a.video ? Promise.resolve(new MediaStream()) : navigator.mediaDevices === void 0 ? Promise.reject(new Error("Media devices not available in insecure contexts.")) : navigator.mediaDevices.getUserMedia.call(navigator.mediaDevices, a);
 }
-function Yt() {
+function Zt() {
   return {
     bundlePolicy: "balanced",
     certificates: void 0,
@@ -7855,10 +7855,10 @@ class se {
       const u = h.kind;
       if (u !== "audio" && u !== "video")
         throw new Error(`Unknown new track kind ${u}.`);
-      const l = t.getSenders().find((g) => g.track && g.track.kind === u);
-      l ? i.push(new Promise((g) => {
+      const d = t.getSenders().find((g) => g.track && g.track.kind === u);
+      d ? i.push(new Promise((g) => {
         this.logger.debug(`SessionDescriptionHandler.setLocalMediaStream - replacing sender ${u} track`), g();
-      }).then(() => l.replaceTrack(h).then(() => {
+      }).then(() => d.replaceTrack(h).then(() => {
         const g = s.getTracks().find((E) => E.kind === u);
         g && (g.stop(), s.removeTrack(g), se.dispatchRemoveTrackEvent(s, g)), s.addTrack(h), se.dispatchAddTrackEvent(s, h);
       }).catch((g) => {
@@ -8079,12 +8079,12 @@ class se {
     };
   }
 }
-function ht(a) {
+function dt(a) {
   return (e, t) => {
-    a === void 0 && (a = Wt());
+    a === void 0 && (a = Yt());
     const i = {
       iceGatheringTimeout: (t == null ? void 0 : t.iceGatheringTimeout) !== void 0 ? t == null ? void 0 : t.iceGatheringTimeout : 5e3,
-      peerConnectionConfiguration: Object.assign(Object.assign({}, Yt()), t == null ? void 0 : t.peerConnectionConfiguration)
+      peerConnectionConfiguration: Object.assign(Object.assign({}, Zt()), t == null ? void 0 : t.peerConnectionConfiguration)
     }, r = e.userAgent.getLogger("sip.SessionDescriptionHandler");
     return new se(r, a, i);
   };
@@ -8497,7 +8497,7 @@ class ce {
    * @param options - Options bucket. See {@link UserAgentOptions} for details.
    */
   constructor(e = {}) {
-    if (this._publishers = {}, this._registerers = {}, this._sessions = {}, this._subscriptions = {}, this._state = q.Stopped, this._stateEventEmitter = new ye(), this.delegate = e.delegate, this.options = Object.assign(Object.assign(Object.assign(Object.assign(Object.assign({}, ce.defaultOptions()), { sipjsId: de(5) }), { uri: new X("sip", "anonymous." + de(6), "anonymous.invalid") }), { viaHost: de(12) + ".invalid" }), ce.stripUndefinedProperties(e)), this.options.hackIpInContact)
+    if (this._publishers = {}, this._registerers = {}, this._sessions = {}, this._subscriptions = {}, this._state = q.Stopped, this._stateEventEmitter = new ye(), this.delegate = e.delegate, this.options = Object.assign(Object.assign(Object.assign(Object.assign(Object.assign({}, ce.defaultOptions()), { sipjsId: de(5) }), { uri: new Q("sip", "anonymous." + de(6), "anonymous.invalid") }), { viaHost: de(12) + ".invalid" }), ce.stripUndefinedProperties(e)), this.options.hackIpInContact)
       if (typeof this.options.hackIpInContact == "boolean" && this.options.hackIpInContact) {
         const i = Math.floor(Math.random() * 254 + 1);
         this.options.viaHost = "192.0.2." + i;
@@ -8586,7 +8586,7 @@ class ce {
       reconnectionAttempts: 0,
       reconnectionDelay: 4,
       sendInitialProvisionalResponse: !0,
-      sessionDescriptionHandlerFactory: ht(),
+      sessionDescriptionHandlerFactory: dt(),
       sessionDescriptionHandlerFactoryOptions: {},
       sipExtension100rel: Y.Unsupported,
       sipExtensionReplaces: Y.Unsupported,
@@ -8594,8 +8594,8 @@ class ce {
       sipjsId: "",
       transportConstructor: ke,
       transportOptions: {},
-      uri: new X("sip", "anonymous", "anonymous.invalid"),
-      userAgentString: "SIP.js/" + gt,
+      uri: new Q("sip", "anonymous", "anonymous.invalid"),
+      userAgentString: "SIP.js/" + ft,
       viaHost: ""
     };
   }
@@ -8798,7 +8798,7 @@ class ce {
     return {
       pubGruu: void 0,
       tempGruu: void 0,
-      uri: new X("sip", e, this.options.viaHost, void 0, t),
+      uri: new Q("sip", e, this.options.viaHost, void 0, t),
       toString: (i = {}) => {
         const r = i.anonymous || !1, n = i.outbound || !1, c = i.register || !1;
         let h = "<";
@@ -8811,7 +8811,7 @@ class ce {
    */
   initCore() {
     let e = [];
-    e.push("outbound"), this.options.sipExtension100rel === Y.Supported && e.push("100rel"), this.options.sipExtensionReplaces === Y.Supported && e.push("replaces"), this.options.sipExtensionExtraSupported && e.push(...this.options.sipExtensionExtraSupported), this.options.hackAllowUnregisteredOptionTags || (e = e.filter((r) => Ct[r])), e = Array.from(new Set(e));
+    e.push("outbound"), this.options.sipExtension100rel === Y.Supported && e.push("100rel"), this.options.sipExtensionReplaces === Y.Supported && e.push("replaces"), this.options.sipExtensionExtraSupported && e.push(...this.options.sipExtensionExtraSupported), this.options.hackAllowUnregisteredOptionTags || (e = e.filter((r) => Rt[r])), e = Array.from(new Set(e));
     const t = e.slice();
     (this.contact.pubGruu || this.contact.tempGruu) && t.push("gruu");
     const s = {
@@ -8829,7 +8829,7 @@ class ce {
       viaHost: this.options.viaHost,
       authenticationFactory: () => {
         const r = this.options.authorizationUsername ? this.options.authorizationUsername : this.options.uri.user, n = this.options.authorizationPassword ? this.options.authorizationPassword : void 0, c = this.options.authorizationHa1 ? this.options.authorizationHa1 : void 0;
-        return new Rt(this.getLoggerFactory(), c, r, n);
+        return new It(this.getLoggerFactory(), c, r, n);
       },
       transportAccessor: () => this.transport
     }, i = {
@@ -8847,8 +8847,8 @@ class ce {
         }, r.trying(), this.options.sipExtensionReplaces !== Y.Unsupported) {
           const u = r.message.parseHeader("replaces");
           if (u) {
-            const l = u.call_id;
-            if (typeof l != "string")
+            const d = u.call_id;
+            if (typeof d != "string")
               throw new Error("Type of call id is not string");
             const g = u.replaces_to_tag;
             if (typeof g != "string")
@@ -8856,7 +8856,7 @@ class ce {
             const E = u.replaces_from_tag;
             if (typeof E != "string")
               throw new Error("type of from tag is not string");
-            const I = l + g + E, D = this.userAgentCore.dialogs.get(I);
+            const S = d + g + E, D = this.userAgentCore.dialogs.get(S);
             if (!D) {
               c.reject({ statusCode: 481 });
               return;
@@ -8865,7 +8865,7 @@ class ce {
               c.reject({ statusCode: 486 });
               return;
             }
-            const R = this._sessions[l + E] || this._sessions[l + g] || void 0;
+            const R = this._sessions[d + E] || this._sessions[d + g] || void 0;
             if (!R)
               throw new Error("Session does not exist.");
             c._replacee = R;
@@ -8888,14 +8888,14 @@ class ce {
       },
       onMessage: (r) => {
         if (this.delegate && this.delegate.onMessage) {
-          const n = new st(r);
+          const n = new it(r);
           this.delegate.onMessage(n);
         } else
           r.accept();
       },
       onNotify: (r) => {
         if (this.delegate && this.delegate.onNotify) {
-          const n = new Be(r);
+          const n = new je(r);
           this.delegate.onNotify(n);
         } else
           this.options.allowLegacyNotifications ? r.accept() : r.reject({ statusCode: 481 });
@@ -8910,7 +8910,7 @@ class ce {
         this.logger.warn("Received an out of dialog SUBSCRIBE request"), this.delegate && this.delegate.onSubscribeRequest ? this.delegate.onSubscribeRequest(r) : r.reject({ statusCode: 405 });
       }
     };
-    return new Kt(s, i);
+    return new Wt(s, i);
   }
   initTransportCallbacks() {
     this.transport.onConnect = () => this.onTransportConnect(), this.transport.onDisconnect = (e) => this.onTransportDisconnect(e), this.transport.onMessage = (e) => this.onTransportMessage(e);
@@ -8922,7 +8922,7 @@ class ce {
     this.state !== q.Stopped && (this.delegate && this.delegate.onDisconnect && this.delegate.onDisconnect(e), e && this.options.reconnectionAttempts > 0 && this.attemptReconnection());
   }
   onTransportMessage(e) {
-    const t = Se.parseMessage(e, this.getLogger("sip.Parser"));
+    const t = Ie.parseMessage(e, this.getLogger("sip.Parser"));
     if (!t) {
       this.logger.warn("Failed to parse incoming message. Dropping.");
       return;
@@ -9003,7 +9003,7 @@ class ce {
     this.logger.log(`Transitioned from ${this._state} to ${e}`), this._state = e, this._stateEventEmitter.emit(this._state);
   }
 }
-class Zt {
+class Jt {
   constructor() {
     b(this, "listeners", /* @__PURE__ */ new Map());
   }
@@ -9028,7 +9028,7 @@ class Zt {
     this.listeners.clear();
   }
 }
-function Jt(a, e) {
+function zt(a, e) {
   var m, H, ge, Te, fe;
   const t = [];
   a.forEach((C) => t.push(C));
@@ -9041,7 +9041,7 @@ function Jt(a, e) {
   }, h = (C) => {
     const W = C.map((o) => a.get(o.codecId)).find((o) => o == null ? void 0 : o.mimeType);
     return W ? `${W.mimeType}${s(W.clockRate) !== null ? ` (${W.clockRate} Hz)` : ""}` : null;
-  }, l = (m = [...n, ...r].map((C) => a.get(C.transportId)).find((C) => C == null ? void 0 : C.selectedCandidatePairId) || t.find((C) => C.type === "transport" && C.selectedCandidatePairId)) == null ? void 0 : m.selectedCandidatePairId, g = (l ? a.get(l) : void 0) || t.find((C) => C.type === "candidate-pair" && C.state === "succeeded" && C.nominated), E = t.find((C) => C.type === "remote-inbound-rtp" && i(C) && s(C.roundTripTime) !== null), I = s(g == null ? void 0 : g.currentRoundTripTime) ?? s(E == null ? void 0 : E.roundTripTime), D = r.map((C) => s(C.jitter)).filter((C) => C !== null), R = c(r, "packetsReceived"), O = c(r, "packetsLost");
+  }, d = (m = [...n, ...r].map((C) => a.get(C.transportId)).find((C) => C == null ? void 0 : C.selectedCandidatePairId) || t.find((C) => C.type === "transport" && C.selectedCandidatePairId)) == null ? void 0 : m.selectedCandidatePairId, g = (d ? a.get(d) : void 0) || t.find((C) => C.type === "candidate-pair" && C.state === "succeeded" && C.nominated), E = t.find((C) => C.type === "remote-inbound-rtp" && i(C) && s(C.roundTripTime) !== null), S = s(g == null ? void 0 : g.currentRoundTripTime) ?? s(E == null ? void 0 : E.roundTripTime), D = r.map((C) => s(C.jitter)).filter((C) => C !== null), R = c(r, "packetsReceived"), O = c(r, "packetsLost");
   return {
     callId: e,
     sampledAt: (/* @__PURE__ */ new Date()).toISOString(),
@@ -9050,7 +9050,7 @@ function Jt(a, e) {
     packetsLost: O,
     packetLossPercent: R !== null && O !== null && R + O > 0 ? O * 100 / (R + O) : null,
     jitterMs: D.length ? Math.max(...D) * 1e3 : null,
-    roundTripTimeMs: I === null ? null : I * 1e3,
+    roundTripTimeMs: S === null ? null : S * 1e3,
     sendCodec: h(n),
     receiveCodec: h(r),
     candidateType: g ? ((H = a.get(g.localCandidateId)) == null ? void 0 : H.candidateType) ?? null : null,
@@ -9059,16 +9059,16 @@ function Jt(a, e) {
     relayProtocol: g ? ((fe = a.get(g.localCandidateId)) == null ? void 0 : fe.relayProtocol) ?? null : null
   };
 }
-const Ze = () => ({ callId: null, connection: "idle", microphone: "idle", playback: "idle" });
+const Je = () => ({ callId: null, connection: "idle", microphone: "idle", playback: "idle" });
 class B extends Error {
   constructor() {
     super("Thao tác âm thanh đã được hủy");
     b(this, "code", "MEDIA_CANCELLED");
   }
 }
-class zt {
+class Xt {
   constructor(e) {
-    b(this, "status", Ze());
+    b(this, "status", Je());
     b(this, "epoch", 0);
     b(this, "local", null);
     b(this, "remote", null);
@@ -9228,8 +9228,8 @@ class zt {
     const i = this.pc, r = this.epoch;
     if (!i || !this.status.callId) throw new Error("Chưa có cuộc gọi để khôi phục micro");
     const n = await this.open(e, r), c = n.getAudioTracks()[0], h = i.getSenders().find((u) => {
-      var l;
-      return ((l = u.track) == null ? void 0 : l.kind) === "audio";
+      var d;
+      return ((d = u.track) == null ? void 0 : d.kind) === "audio";
     });
     try {
       if (!this.current(r) || this.pc !== i) throw new B();
@@ -9237,7 +9237,7 @@ class zt {
       if (c.enabled = t, await h.replaceTrack(c), !this.current(r) || this.pc !== i) throw new B();
       const u = this.local;
       if (this.local = n, s) {
-        for (const l of s.getAudioTracks()) s.removeTrack(l);
+        for (const d of s.getAudioTracks()) s.removeTrack(d);
         s.addTrack(c);
       }
       this.release(u), this.watchMicrophone(n, r), this.update({ microphone: "ready" });
@@ -9251,7 +9251,7 @@ class zt {
     if (!e || !t || typeof e.getStats != "function") return Promise.resolve(null);
     const i = Promise.resolve().then(() => e.getStats()).then((r) => {
       if (!this.current(s) || this.pc !== e) return null;
-      const n = Jt(r, t);
+      const n = zt(r, t);
       return this.events.emit("mediaStats", n), n;
     }).catch(() => null).finally(() => {
       this.statsRequest === i && (this.statsRequest = null);
@@ -9265,10 +9265,10 @@ class zt {
     this.local && (this.release(this.local), this.local = null, this.update({ microphone: "idle" }));
   }
   stop() {
-    this.epoch++, this.timer !== null && clearTimeout(this.timer), this.timer = null, this.removers.splice(0).forEach((e) => e()), this.release(this.local), this.local = null, this.capture = null, this.statsRequest = null, this.replacement = null, this.pc = null, this.remote = null, this.audio && (this.audio.pause(), this.audio.srcObject = null, this.audio.remove(), this.audio = null), this.status = Ze(), this.events.emit("mediaState", this.getStatus());
+    this.epoch++, this.timer !== null && clearTimeout(this.timer), this.timer = null, this.removers.splice(0).forEach((e) => e()), this.release(this.local), this.local = null, this.capture = null, this.statsRequest = null, this.replacement = null, this.pc = null, this.remote = null, this.audio && (this.audio.pause(), this.audio.srcObject = null, this.audio.remove(), this.audio = null), this.status = Je(), this.events.emit("mediaState", this.getStatus());
   }
 }
-function Je(a, e = "auto") {
+function ze(a, e = "auto") {
   if (e === "auto") return a;
   const t = (a ?? []).flatMap((s) => {
     const i = (typeof s.urls == "string" ? [s.urls] : s.urls).filter((r) => e === "tls" ? /^turns:[^?#]+(?:\?transport=tcp)?$/i.test(r) : new RegExp(`^turn:[^?#]+${e === "udp" ? "(?:\\?transport=udp)?" : "\\?transport=tcp"}$`, "i").test(r));
@@ -9277,7 +9277,7 @@ function Je(a, e = "auto") {
   if (!t.length) throw Object.assign(new Error(`Chưa có URL TURN/${e.toUpperCase()} phù hợp. Kiểm tra TURN_URLS trên máy chủ.`), { code: "NETWORK_CONFIG_ERROR" });
   return t;
 }
-function ze(a, e, t) {
+function Xe(a, e, t) {
   const s = (h) => {
     throw Object.assign(new Error(h), { code: "NETWORK_CONFIG_ERROR" });
   }, i = (h) => /^(localhost|.*\.localhost|127(?:\.\d+){3}|\[::1\]|0\.0\.0\.0)$/i.test(h.replace(/\.$/, ""));
@@ -9293,27 +9293,30 @@ function ze(a, e, t) {
   let c = !1;
   for (const h of e ?? [])
     for (const u of typeof h.urls == "string" ? [h.urls] : h.urls) {
-      const l = /^(stun|stuns|turn|turns):([^/?#]+)(?:\?transport=(udp|tcp))?$/i.exec(u);
-      l || s("URL STUN/TURN không hợp lệ. Kiểm tra TURN_URLS."), l[1].toLowerCase() === "turns" && l[3] === "udp" && s("TURN qua TLS cần transport=tcp.");
+      const d = /^(stun|stuns|turn|turns):([^/?#]+)(?:\?transport=(udp|tcp))?$/i.exec(u);
+      d || s("URL STUN/TURN không hợp lệ. Kiểm tra TURN_URLS."), d[1].toLowerCase() === "turns" && d[3] === "udp" && s("TURN qua TLS cần transport=tcp.");
       let g;
       try {
-        g = new URL(`https://${l[2]}`);
+        g = new URL(`https://${d[2]}`);
       } catch {
         return s("Hostname/cổng STUN/TURN không hợp lệ.");
       }
-      (g.username || g.password) && s("Thông tin đăng nhập TURN phải nằm trong username/credential."), n && !i(n.hostname) && i(g.hostname) && s("Máy chủ đang trả STUN/TURN localhost cho thiết bị ở xa. Kiểm tra TURN_URLS."), /^turns?$/i.test(l[1]) && ((!h.username || !h.credential) && s("Thiếu tài khoản TURN. Kiểm tra TURN_USER và TURN_PASSWORD."), c = !0);
+      (g.username || g.password) && s("Thông tin đăng nhập TURN phải nằm trong username/credential."), n && !i(n.hostname) && i(g.hostname) && s("Máy chủ đang trả STUN/TURN localhost cho thiết bị ở xa. Kiểm tra TURN_URLS."), /^turns?$/i.test(d[1]) && ((!h.username || !h.credential) && s("Thiếu tài khoản TURN. Kiểm tra TURN_USER và TURN_PASSWORD."), c = !0);
     }
   t && !c && s("Chế độ ép relay cần ít nhất một máy chủ TURN có tài khoản hợp lệ.");
 }
-const Xt = 0.8, Qt = 3e4;
-class ts {
+const Qt = 0.8, es = 3e4, ts = 6e4, Me = 6e4;
+class is {
   constructor(e) {
     b(this, "config", null);
     b(this, "sip", null);
     b(this, "tokenIceServers");
     b(this, "tokenTimer", null);
-    b(this, "emitter", new Zt());
-    b(this, "media", new zt(this.emitter));
+    // Thời điểm lấy và hết hạn của voice-token hiện tại (ms); 0 = chưa có.
+    b(this, "tokenIssuedAt", 0);
+    b(this, "tokenExpiresAt", 0);
+    b(this, "emitter", new Jt());
+    b(this, "media", new Xt(this.emitter));
     b(this, "ua", null);
     b(this, "registerer", null);
     b(this, "session", null);
@@ -9371,29 +9374,51 @@ class ts {
     if (this.destroyed) throw new Error("VoiceSDK đã bị hủy");
     if (this.ua || this.connectPromise || this.connectionWanted)
       throw new Error("Hãy ngắt kết nối trước khi đổi cấu hình máy nhánh");
-    this.config = { autoReconnect: !0, ...e }, this.tokenIceServers = void 0, this.sip = e.tokenProvider ? null : { server: e.server, extension: e.extension, password: e.password, ...e.domain ? { domain: e.domain } : {} };
+    this.config = { autoReconnect: !0, ...e }, this.tokenIceServers = void 0, this.tokenIssuedAt = 0, this.tokenExpiresAt = 0, this.sip = e.tokenProvider ? null : { server: e.server, extension: e.extension, password: e.password, ...e.domain ? { domain: e.domain } : {} };
   }
-  /** Lấy voice-token mới, cập nhật mật khẩu cho các lần đăng ký sau và hẹn lần làm mới kế tiếp. */
-  async refreshToken() {
-    var i, r, n, c;
-    const e = this.lifecycle, t = (i = this.config) == null ? void 0 : i.tokenProvider;
-    if (!t) throw new Error("VoiceSDK không dùng voice-token");
-    let s;
+  /**
+   * Lấy voice-token mới, cập nhật mật khẩu cho các lần đăng ký sau và hẹn lần làm mới kế tiếp.
+   * quiet: không phát sự kiện error khi lỗi (người gọi tự quyết định lỗi có nghiêm trọng không).
+   */
+  async refreshToken(e = !1) {
+    var n, c, h, u;
+    const t = this.lifecycle, s = (n = this.config) == null ? void 0 : n.tokenProvider;
+    if (!s) throw new Error("VoiceSDK không dùng voice-token");
+    let i;
     try {
-      s = await t();
-    } catch (h) {
-      throw e !== this.lifecycle || this.destroyed ? new te() : (this.emitter.emit("error", {
+      i = await s();
+    } catch (d) {
+      throw t !== this.lifecycle || this.destroyed ? new J() : (e || this.emitter.emit("error", {
         code: "TOKEN_ERROR",
-        message: `Không lấy được voice-token: ${h instanceof Error ? h.message : String(h)}`,
-        cause: h
-      }), h);
+        message: `Không lấy được voice-token: ${d instanceof Error ? d.message : String(d)}`,
+        cause: d
+      }), d);
     }
-    if (e !== this.lifecycle || this.destroyed) throw new te();
-    return ze(s.server, Je(((r = this.config) == null ? void 0 : r.iceServers) ?? s.ice_servers, (n = this.config) == null ? void 0 : n.turnTransport), ((c = this.config) == null ? void 0 : c.iceTransportPolicy) === "relay"), this.sip = { server: s.server, extension: s.extension, password: s.password, ...s.domain ? { domain: s.domain } : {} }, this.tokenIceServers = s.ice_servers, this.ua && (this.ua.configuration.authorizationPassword = s.password), this.scheduleTokenRefresh(new Date(s.expires_at).getTime() - Date.now()), this.sip;
+    if (t !== this.lifecycle || this.destroyed) throw new J();
+    Xe(i.server, ze(((c = this.config) == null ? void 0 : c.iceServers) ?? i.ice_servers, (h = this.config) == null ? void 0 : h.turnTransport), ((u = this.config) == null ? void 0 : u.iceTransportPolicy) === "relay"), this.sip = { server: i.server, extension: i.extension, password: i.password, ...i.domain ? { domain: i.domain } : {} }, this.tokenIceServers = i.ice_servers, this.ua && (this.ua.configuration.authorizationPassword = i.password);
+    const r = new Date(i.expires_at).getTime();
+    return this.tokenIssuedAt = Date.now(), this.tokenExpiresAt = Number.isFinite(r) ? r : 0, this.scheduleTokenRefresh(this.tokenExpiresAt - Date.now()), this.sip;
+  }
+  /**
+   * Chuẩn bị token cho một cuộc gọi đi. Mật khẩu có thể đã đổi dù socket SIP còn sống (tab khác làm mới,
+   * backend khởi động lại, máy nhánh bị thu hồi), nên vẫn hỏi lại provider; backend trả lại token cũ nếu
+   * còn hạn. Token vừa lấy thì dùng lại luôn; lỗi provider chỉ làm hỏng cuộc gọi khi token đang có sắp hết hạn.
+   */
+  async prepareCallToken() {
+    var s;
+    if (!((s = this.config) != null && s.tokenProvider)) return;
+    const e = Date.now(), t = this.tokenExpiresAt - e;
+    if (!(e - this.tokenIssuedAt < ts && t > Me))
+      try {
+        await this.refreshToken(t > Me);
+      } catch (i) {
+        if (i instanceof J || t <= Me) throw i;
+        this.diagnostic("token.refresh_failed_reused");
+      }
   }
   scheduleTokenRefresh(e) {
     this.tokenTimer && clearTimeout(this.tokenTimer);
-    const t = e > 0 ? Math.max(1e3, e * Xt) : Qt;
+    const t = e > 0 ? Math.max(1e3, e * Qt) : es;
     this.tokenTimer = setTimeout(async () => {
       if (this.tokenTimer = null, this.destroyed || !this.connectionWanted) return;
       const s = this.lifecycle;
@@ -9407,8 +9432,8 @@ class ts {
   }
   getPeerConfig() {
     var s, i, r, n;
-    const e = {}, t = Je(((s = this.config) == null ? void 0 : s.iceServers) ?? this.tokenIceServers, (i = this.config) == null ? void 0 : i.turnTransport);
-    return this.sip && ze(this.sip.server, t, ((r = this.config) == null ? void 0 : r.iceTransportPolicy) === "relay"), t !== void 0 ? e.iceServers = t : this.sip && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(this.sip.server).hostname) && (e.iceServers = []), (n = this.config) != null && n.iceTransportPolicy && (e.iceTransportPolicy = this.config.iceTransportPolicy), e;
+    const e = {}, t = ze(((s = this.config) == null ? void 0 : s.iceServers) ?? this.tokenIceServers, (i = this.config) == null ? void 0 : i.turnTransport);
+    return this.sip && Xe(this.sip.server, t, ((r = this.config) == null ? void 0 : r.iceTransportPolicy) === "relay"), t !== void 0 ? e.iceServers = t : this.sip && ["localhost", "127.0.0.1", "[::1]"].includes(new URL(this.sip.server).hostname) && (e.iceServers = []), (n = this.config) != null && n.iceTransportPolicy && (e.iceTransportPolicy = this.config.iceTransportPolicy), e;
   }
   getSDHOptions(e) {
     var i;
@@ -9432,7 +9457,7 @@ class ts {
     const e = this.releaseAgent(), t = ++this.lifecycle;
     this.connectionWanted = !0, this.setConnectionState("connecting");
     const s = new Promise((n, c) => {
-      this.cancelConnect = () => c(new te());
+      this.cancelConnect = () => c(new J());
     }), i = this.startRegistration(t, e), r = Promise.race([i, s]).catch((n) => {
       throw this.isCurrent(t) && this.handleConnectionFailure(n), n;
     }).finally(() => {
@@ -9446,7 +9471,7 @@ class ts {
     this.assertCurrent(e);
     const { displayName: c } = this.config, h = n || new URL(s).hostname, u = ce.makeURI(`sip:${i}@${h}`);
     if (!u) throw new Error(`SIP URI không hợp lệ: sip:${i}@${h}`);
-    const l = this.createUserAgent({
+    const d = this.createUserAgent({
       uri: u,
       displayName: c || `Ext ${i}`,
       authorizationUsername: i,
@@ -9457,12 +9482,12 @@ class ts {
       },
       sessionDescriptionHandlerFactory: (g, E) => {
         var O;
-        const D = ht((m) => this.media.acquire(m, g.id))(g, E), R = D.peerConnection;
+        const D = dt((m) => this.media.acquire(m, g.id))(g, E), R = D.peerConnection;
         return R && this.media.bind(R, g.id, ((O = this.callInfo) == null ? void 0 : O.direction) === "outbound" && this.callInfo.remoteNumber === "600"), D;
       },
       delegate: {
         onInvite: (g) => {
-          if (!this.isCurrent(e) || this.ua !== l) {
+          if (!this.isCurrent(e) || this.ua !== d) {
             g.reject({ statusCode: 480 }).catch(() => {
             });
             return;
@@ -9472,15 +9497,15 @@ class ts {
       },
       logLevel: "warn"
     });
-    if (this.ua = l, this.attachTransportLifecycle(), await l.start(), !this.isCurrent(e))
-      throw await l.stop(), new te();
-    this.ensureRegisterer(l, e), await this.registerWithRecovery(e);
+    if (this.ua = d, this.attachTransportLifecycle(), await d.start(), !this.isCurrent(e))
+      throw await d.stop(), new J();
+    this.ensureRegisterer(d, e), await this.registerWithRecovery(e);
   }
   createUserAgent(e) {
     return new ce(e);
   }
   createRegisterer(e) {
-    return new z(e, { expires: 120, refreshFrequency: 75 });
+    return new X(e, { expires: 120, refreshFrequency: 75 });
   }
   ensureRegisterer(e, t) {
     if (this.registerer && this.registerer.state !== $.Terminated) return;
@@ -9495,7 +9520,7 @@ class ts {
     try {
       await this.sendRegister();
     } catch (s) {
-      if (this.assertCurrent(e), !((t = this.config) != null && t.tokenProvider) || !(s instanceof Me)) throw s;
+      if (this.assertCurrent(e), !((t = this.config) != null && t.tokenProvider) || !(s instanceof Ue)) throw s;
       await this.refreshToken(), this.assertCurrent(e), await Promise.resolve(), await this.sendRegister();
     }
     if (this.assertCurrent(e), this.connectionState !== "registered") throw new Error("Máy nhánh chưa được tổng đài xác nhận");
@@ -9507,28 +9532,28 @@ class ts {
       return Promise.reject(new Error("Chưa kết nối tới tổng đài"));
     const r = new Promise((n, c) => {
       let h = !1;
-      const u = setTimeout(() => l(new Error("Tổng đài không phản hồi đăng ký trong 30 giây")), 3e4), l = (g) => {
+      const u = setTimeout(() => d(new Error("Tổng đài không phản hồi đăng ký trong 30 giây")), 3e4), d = (g) => {
         h || (h = !0, clearTimeout(u), this.cancelRegister = null, g ? c(g) : n());
       };
-      this.cancelRegister = () => l(new te());
+      this.cancelRegister = () => d(new J());
       try {
         t.register({
           requestDelegate: {
             onAccept: () => {
               if (!this.isCurrent(s) || this.ua !== e || !e.isConnected() || typeof navigator < "u" && navigator.onLine === !1) {
-                l(new te());
+                d(new J());
                 return;
               }
-              this.markRegistered(), l();
+              this.markRegistered(), d();
             },
             onReject: (g) => {
-              const E = g.message.statusCode || 401, I = g.message.reasonPhrase || "Authentication failed";
-              l(E === 401 || E === 403 ? new Me(E) : new Error(`Đăng ký thất bại (${E}): ${I}`));
+              const E = g.message.statusCode || 401, S = g.message.reasonPhrase || "Authentication failed";
+              d(E === 401 || E === 403 ? new Ue(E) : new Error(`Đăng ký thất bại (${E}): ${S}`));
             }
           }
-        }).catch(l);
+        }).catch(d);
       } catch (g) {
-        l(g);
+        d(g);
       }
     }).finally(() => {
       this.registerPromise === r && (this.registerPromise = null);
@@ -9537,10 +9562,10 @@ class ts {
   }
   unregister() {
     var e, t;
-    return this.connectionWanted = !1, this.lifecycle++, (e = this.cancelConnect) == null || e.call(this), this.cancelConnect = null, this.connectPromise = null, this.reconnectPromise = null, (t = this.cancelRegister) == null || t.call(this), this.registerPromise = null, this.clearConnectionTimers(), this.removeNetworkListeners(), this.reconnectAttempt = 0, this.endLocalSession(), this.sip = this.config && !this.config.tokenProvider ? this.sip : null, this.tokenIceServers = void 0, this.setConnectionState("idle"), this.emitter.emit("unregistered", { extension: this.config && !this.config.tokenProvider ? this.config.extension : "" }), this.releaseAgent();
+    return this.connectionWanted = !1, this.lifecycle++, (e = this.cancelConnect) == null || e.call(this), this.cancelConnect = null, this.connectPromise = null, this.reconnectPromise = null, (t = this.cancelRegister) == null || t.call(this), this.registerPromise = null, this.clearConnectionTimers(), this.removeNetworkListeners(), this.reconnectAttempt = 0, this.endLocalSession(), this.sip = this.config && !this.config.tokenProvider ? this.sip : null, this.tokenIceServers = void 0, this.tokenIssuedAt = 0, this.tokenExpiresAt = 0, this.setConnectionState("idle"), this.emitter.emit("unregistered", { extension: this.config && !this.config.tokenProvider ? this.config.extension : "" }), this.releaseAgent();
   }
   async call(e) {
-    var r, n, c;
+    var r, n;
     if (this.connectionState !== "registered" || !((r = this.ua) != null && r.isConnected()) || !this.sip)
       throw new Error("Máy nhánh chưa sẵn sàng, hãy chờ đăng ký thành công");
     if (this.session) throw new Error("Đang có cuộc gọi hoạt động");
@@ -9555,23 +9580,25 @@ class ts {
       held: !1
     }, this.media.begin(t.id), this.bindSession(t), this.diagnostic("call.created");
     try {
-      if ((c = this.config) != null && c.tokenProvider && await this.refreshToken(), this.session !== t) throw new B();
-      if (await this.media.acquire(this.getSDHOptions(e).constraints ?? { audio: !0 }, t.id), this.session !== t) throw new B();
+      const c = this.prepareCallToken();
+      if (c.catch(() => {
+      }), await this.media.acquire(this.getSDHOptions(e).constraints ?? { audio: !0 }, t.id), this.session !== t) throw new B();
+      if (await c, this.session !== t) throw new B();
       await t.invite({ requestDelegate: { onReject: (h) => {
         var g;
         if (this.callSequence !== s || this.lifecycle !== i || this.locallyEndedCall === s) return;
         const u = h.message.statusCode || 0;
         this.diagnostic("call.rejected", { id: t.id, sipCallId: (g = t.request) == null ? void 0 : g.callId }, void 0, u);
-        const l = u === 486 || u === 600 ? "Máy đích đang bận." : u === 408 || u === 480 ? "Máy đích không nghe hoặc chưa sẵn sàng." : u === 403 ? "Cuộc gọi bị từ chối quyền truy cập." : u === 404 ? "Không tìm thấy số đích." : `Không kết nối được cuộc gọi (SIP ${u}).`;
-        this.emitter.emit("error", { code: "CALL_REJECTED", message: l });
+        const d = u === 486 || u === 600 ? "Máy đích đang bận." : u === 408 || u === 480 ? "Máy đích không nghe hoặc chưa sẵn sàng." : u === 403 ? "Cuộc gọi bị từ chối quyền truy cập." : u === 404 ? "Không tìm thấy số đích." : `Không kết nối được cuộc gọi (SIP ${u}).`;
+        this.emitter.emit("error", { code: "CALL_REJECTED", message: d });
       } } });
-    } catch (h) {
+    } catch (c) {
       if (this.session === t) {
-        const u = { ...this.callInfo, state: "ended" };
-        this.cleanupSession(), this.emitter.emit("callEnded", u);
+        const h = { ...this.callInfo, state: "ended" };
+        this.cleanupSession(), this.emitter.emit("callEnded", h);
       }
       throw await t.dispose().catch(() => {
-      }), h;
+      }), c;
     }
   }
   createInviter(e) {
@@ -9689,8 +9716,8 @@ Duration=160`
     if (!r) throw new Error(`Số đích chuyển máy không hợp lệ: ${e}`);
     this.transferPending = !0;
     let n = !1;
-    const c = (h, u, l) => {
-      this.emitter.emit("transferState", { callId: s, target: e, state: h, message: u, ...l ? { statusCode: l } : {} });
+    const c = (h, u, d) => {
+      this.emitter.emit("transferState", { callId: s, target: e, state: h, message: u, ...d ? { statusCode: d } : {} });
     };
     c("requesting", `Đang yêu cầu chuyển tới ${e}…`);
     try {
@@ -9705,12 +9732,12 @@ Duration=160`
             }
           },
           onNotify: (u) => {
-            var I;
+            var S;
             if (u.accept().catch(() => {
             }), n || this.session !== t) return;
-            const l = u.request.body || "", g = u.request.getHeader("content-type") || "";
+            const d = u.request.body || "", g = u.request.getHeader("content-type") || "";
             if (!/^message\/sipfrag(?:\s*;|$)/i.test(g)) return;
-            const E = Number((I = /^SIP\/2\.0\s+(\d{3})\b/i.exec(l.trim())) == null ? void 0 : I[1]);
+            const E = Number((S = /^SIP\/2\.0\s+(\d{3})\b/i.exec(d.trim())) == null ? void 0 : S[1]);
             if (E >= 200 && E < 300)
               n = !0, c("succeeded", `Đã chuyển cuộc gọi tới ${e}.`, E), h();
             else if (E >= 300 && E <= 699) {
@@ -9838,13 +9865,13 @@ Duration=160`
     var s, i;
     const t = this.ua;
     if (t.state === q.Started ? await t.reconnect() : await t.start(), !this.isCurrent(e))
-      throw await t.stop(), new te();
+      throw await t.stop(), new J();
     this.assertCurrent(e), this.ensureRegisterer(t, e), (s = this.config) != null && s.tokenProvider && await this.refreshToken(), this.assertCurrent(e), await this.registerWithRecovery(e), this.assertCurrent(e), this.reconnectAttempt = 0, this.emitter.emit("reconnected", { extension: ((i = this.sip) == null ? void 0 : i.extension) ?? "" });
   }
   handleConnectionFailure(e, t = !0) {
     var r;
-    if (e instanceof te && !this.connectionWanted) return;
-    const s = (e == null ? void 0 : e.code) === "NETWORK_CONFIG_ERROR", i = e instanceof Me || s;
+    if (e instanceof J && !this.connectionWanted) return;
+    const s = (e == null ? void 0 : e.code) === "NETWORK_CONFIG_ERROR", i = e instanceof Ue || s;
     i && (this.connectionWanted = !1, this.clearConnectionTimers()), this.setConnectionState(i || !((r = this.config) != null && r.autoReconnect) || !this.ua ? "error" : "disconnected"), this.emitter.emit("error", {
       code: s ? "NETWORK_CONFIG_ERROR" : i ? "AUTH_FAILED" : "REGISTER_ERROR",
       message: e instanceof Error ? e.message : String(e)
@@ -9865,7 +9892,7 @@ Duration=160`
     return e === this.lifecycle && this.connectionWanted && !this.destroyed;
   }
   assertCurrent(e) {
-    if (!this.isCurrent(e)) throw new te();
+    if (!this.isCurrent(e)) throw new J();
   }
   clearConnectionTimers() {
     this.tokenTimer !== null && clearTimeout(this.tokenTimer), this.reconnectTimer !== null && clearTimeout(this.reconnectTimer), this.tokenTimer = null, this.reconnectTimer = null;
@@ -9935,17 +9962,17 @@ Duration=160`
     this.destroyed = !0, await this.unregister(), this.emitter.clear();
   }
 }
-class Me extends Error {
+class Ue extends Error {
   constructor(e) {
     super(`Register rejected: ${e}`), this.code = e;
   }
 }
-class te extends Error {
+class J extends Error {
   constructor() {
     super("Thao tác kết nối đã được hủy");
   }
 }
 export {
-  Zt as T,
-  ts as V
+  Jt as T,
+  is as V
 };

@@ -1,6 +1,6 @@
 {
   "name": "@kallo/voice-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Kallo VoiceSDK: webphone SIP/WebRTC, widget <voice-widget> và driver softphone cho CRM",
   "license": "UNLICENSED",
   "type": "module",

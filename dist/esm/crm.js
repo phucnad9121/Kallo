@@ -1,4 +1,4 @@
-import { V as g } from "./voice-sdk-CsZ5QH-7.js";
+import { V as g } from "./voice-sdk-Ys6-6aaj.js";
 function p(n) {
   if (!n.sipServer || !n.sipPassword) throw new Error("softphone_credentials_incomplete");
   return {
