@@ -428,18 +428,18 @@ const iconModules: NavModule[] = [
     id: 'admin',
     label: 'Quản trị',
     short: 'Quản trị',
-    to: '/app/settings?tab=roles',
+    to: '/app/settings?tab=integrations',
     icon: 'fa-solid fa-user-gear',
     groups: [
       { title: 'Người dùng', items: [st('roles', 'Phân quyền', 'fa-solid fa-user-shield', true)] },
       {
         title: 'Hệ thống',
         items: [
-          st('recording', 'Ghi âm & Lưu trữ', 'fa-solid fa-hard-drive', true),
-          st('security', 'Bảo mật', 'fa-solid fa-shield-halved', true),
+          st('recording', 'Ghi âm & Lưu trữ', 'fa-solid fa-hard-drive'),
+          st('security', 'Bảo mật', 'fa-solid fa-shield-halved'),
         ],
       },
-      { title: 'Tích hợp', items: [st('integrations', 'CRM / Webhook / SDK', 'fa-solid fa-plug', true)] },
+      { title: 'Tích hợp', items: [st('integrations', 'CRM / Webhook / SDK', 'fa-solid fa-plug')] },
     ],
   },
 ];
