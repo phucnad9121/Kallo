@@ -1,0 +1,31 @@
+{
+  "name": "@kallo/voice-sdk",
+  "version": "0.1.0",
+  "description": "Kallo VoiceSDK: webphone SIP/WebRTC, widget <voice-widget> và driver softphone cho CRM",
+  "license": "UNLICENSED",
+  "type": "module",
+  "main": "./dist/esm/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./types/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/esm/index.js"
+    },
+    "./crm": {
+      "types": "./types/crm.d.ts",
+      "import": "./dist/esm/crm.js"
+    },
+    "./iife": "./dist/voice-sdk.iife.js",
+    "./package.json": "./package.json"
+  },
+  "sideEffects": [
+    "./dist/esm/index.js",
+    "./dist/voice-sdk.iife.js"
+  ],
+  "files": [
+    "dist",
+    "types",
+    "README.md"
+  ]
+}
