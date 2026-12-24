@@ -180,7 +180,7 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 - [x] **P2-2:** Chống dò mật khẩu SIP (Fail2ban / giới hạn đăng nhập PJSIP, tường lửa cổng) bảo vệ máy chủ khi mở ra internet.
 - [x] **P2-3:** Sao lưu & khôi phục tự động (Backup/Restore) PostgreSQL + volume ghi âm, kèm chính sách tự động xóa file ghi âm quá hạn (Retention Policy).
 - [x] **P2-4:** Log tập trung, giám sát sức khỏe dịch vụ và cảnh báo tức thì khi Asterisk hoặc AMI Adapter ngắt kết nối; quy trình triển khai lặp lại (`deploy` production). → `internal/monitor` báo webhook/Telegram khi dependency down/phục hồi (thử `docker compose stop asterisk` nhận cảnh báo sau ~6s), log JSON xoay vòng 10 MB×5 cho mọi service (`make logs SVC=`, `make alerts`), `make deploy` (sao lưu, build, `/ready`).
-- [ ] **P2-5:** Quyền riêng tư dữ liệu cuộc gọi: phát thông báo ghi âm đầu cuộc gọi, bật/tắt gửi audio sang AI bên ngoài theo tenant và che thông tin nhạy cảm (PII).
+- [x] **P2-5:** Quyền riêng tư dữ liệu cuộc gọi: phát thông báo ghi âm đầu cuộc gọi, bật/tắt gửi audio sang AI bên ngoài theo tenant và che thông tin nhạy cảm (PII). → `PUT /api/v1/pbx/privacy` (`recording_notice`, `ai_enabled`, `redact_pii`), `[sub-record]` phát `rec-notice.wav` theo AstDB `pbx/<tenant>/rec_notice`; `go test ./internal/ai ./internal/httpapi` và `verify-e2e.mjs` đạt. *(Còn chờ file thu âm lời thông báo tiếng Việt.)*
 
 ## Phase 3 — Multi-tenant thật, Token SDK & Chiến dịch gọi ra
 - [x] **P3-1:** Multi-tenant thật ở tầng Asterisk: tách riêng context dialplan, hàng đợi, lời chào IVR và máy nhánh theo từng doanh nghiệp (không chỉ dừng ở cột `tenant_id` trong DB). → endpoint `<số>@<tenant>.<suffix>`, `node scripts/verify-tenancy.mjs` đạt (hai tenant cùng số 101 không lẫn cuộc gọi/token/CDR).

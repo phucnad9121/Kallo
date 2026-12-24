@@ -38,6 +38,11 @@ func NewPipelineHandler(stt *GroqSTTClient, llm *LLMClient) Handler {
 			transcript = res.Text
 		}
 
+		if task.RedactPII {
+			transcript = RedactPII(transcript)
+			segments = redactSegments(segments)
+		}
+
 		analysis, err := llm.AnalyzeTranscript(ctx, transcript)
 		if err != nil {
 			return Insight{}, err

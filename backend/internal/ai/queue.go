@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
@@ -13,7 +14,11 @@ type AnalyzeTask struct {
 	CallID        string
 	TenantID      string
 	RecordingPath string
+	RedactPII     bool // che PII trong transcript trước khi gửi LLM và lưu
 }
+
+// ErrAIDisabled: tenant đã tắt gửi dữ liệu cuộc gọi sang AI bên ngoài.
+var ErrAIDisabled = errors.New("ai analysis disabled for tenant")
 
 // Handler xử lý một AnalyzeTask (gọi STT + LLM) và trả về Insight kết quả.
 type Handler func(ctx context.Context, task AnalyzeTask) (Insight, error)
@@ -32,6 +37,7 @@ type Worker struct {
 	store    InsightStore
 	handler  Handler
 	notifier DoneNotifier
+	policy   PolicySource
 
 	mu    sync.Mutex
 	queue []AnalyzeTask
@@ -49,9 +55,19 @@ func NewWorker(store InsightStore, handler Handler) *Worker {
 
 func (w *Worker) SetNotifier(n DoneNotifier) { w.notifier = n }
 
+// SetPolicy gắn nguồn chính sách quyền riêng tư theo tenant; nil = DefaultPolicy.
+func (w *Worker) SetPolicy(p PolicySource) { w.policy = p }
+
+func (w *Worker) policyFor(tenantID string) Policy {
+	if w.policy == nil {
+		return DefaultPolicy()
+	}
+	return w.policy.AIPolicy(tenantID)
+}
+
 // EnqueueFromCallEnded kiểm tra điều kiện (có file ghi âm và đủ thời lượng tối thiểu) rồi đưa vào hàng đợi.
 func (w *Worker) EnqueueFromCallEnded(tenantID string, ev contracts.CallEnded) (bool, error) {
-	if ev.RecordingPath == "" || ev.Duration < w.MinDurationSec {
+	if ev.RecordingPath == "" || ev.Duration < w.MinDurationSec || !w.policyFor(tenantID).AIEnabled {
 		return false, nil
 	}
 	return true, w.Enqueue(AnalyzeTask{
@@ -63,6 +79,11 @@ func (w *Worker) EnqueueFromCallEnded(tenantID string, ev contracts.CallEnded) (
 
 // Enqueue đưa trực tiếp một task phân tích vào hàng đợi ở trạng thái pending.
 func (w *Worker) Enqueue(task AnalyzeTask) error {
+	pol := w.policyFor(task.TenantID)
+	if !pol.AIEnabled {
+		return ErrAIDisabled
+	}
+	task.RedactPII = pol.RedactPII
 	if err := w.store.Save(Insight{
 		CallID:   task.CallID,
 		TenantID: task.TenantID,
