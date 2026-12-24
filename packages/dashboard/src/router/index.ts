@@ -40,6 +40,7 @@ const router = createRouter({
 
 router.beforeEach((to) => {
   const auth = useAuthStore();
+  auth.checkExpiry(); // token hết hạn trong lúc tab đang mở: xoá phiên trước khi xét quyền
   if (!to.meta.public && !auth.isAuthenticated) {
     return { name: 'login' };
   }
