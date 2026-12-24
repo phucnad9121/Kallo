@@ -42,6 +42,11 @@ type Config struct {
 	TURNURLs          []string      // ví dụ turn:kallo.vn:3478?transport=udp, trả kèm voice-token
 	TURNUser          string
 	TURNPassword      string
+	AlertEnv          string        // tên môi trường hiện trong cảnh báo (staging, production)
+	AlertWebhookURL   string        // webhook nhận cảnh báo sức khỏe (Slack/Discord/Google Chat)
+	AlertTelegramBot  string        // token bot Telegram nhận cảnh báo
+	AlertTelegramChat string        // chat_id Telegram nhận cảnh báo
+	HealthInterval    time.Duration // chu kỳ giám sát sức khỏe nền
 }
 
 func Load() Config {
@@ -76,6 +81,11 @@ func Load() Config {
 		TURNURLs:          splitList(os.Getenv("TURN_URLS")),
 		TURNUser:          os.Getenv("TURN_USER"),
 		TURNPassword:      os.Getenv("TURN_PASSWORD"),
+		AlertEnv:          envOr("ALERT_ENV", "dev"),
+		AlertWebhookURL:   os.Getenv("ALERT_WEBHOOK_URL"),
+		AlertTelegramBot:  os.Getenv("ALERT_TELEGRAM_BOT_TOKEN"),
+		AlertTelegramChat: os.Getenv("ALERT_TELEGRAM_CHAT_ID"),
+		HealthInterval:    secondsOr("HEALTH_INTERVAL", 10*time.Second),
 	}
 }
 
@@ -176,6 +186,14 @@ func envOr(key, fallback string) string {
 
 func durationOr(key string, def time.Duration) time.Duration {
 	if d, err := time.ParseDuration(os.Getenv(key)); err == nil && d >= time.Minute {
+		return d
+	}
+	return def
+}
+
+// secondsOr đọc khoảng thời gian (ví dụ "10s"), tối thiểu 2 giây để tránh dồn probe.
+func secondsOr(key string, def time.Duration) time.Duration {
+	if d, err := time.ParseDuration(os.Getenv(key)); err == nil && d >= 2*time.Second {
 		return d
 	}
 	return def

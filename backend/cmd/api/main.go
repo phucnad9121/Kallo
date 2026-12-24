@@ -27,6 +27,7 @@ import (
 	"github.com/phucnad9121/kallo/backend/internal/db"
 	"github.com/phucnad9121/kallo/backend/internal/domain"
 	"github.com/phucnad9121/kallo/backend/internal/httpapi"
+	"github.com/phucnad9121/kallo/backend/internal/monitor"
 	"github.com/phucnad9121/kallo/backend/internal/provisioning"
 	"github.com/phucnad9121/kallo/backend/internal/realtime"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
@@ -237,6 +238,12 @@ func main() {
 		}
 	}
 
+	// Giám sát nền: báo ngay khi Asterisk/AMI/Postgres/Redis mất kết nối và khi hồi phục.
+	go (&monitor.Monitor{
+		Checks: checks, Interval: cfg.HealthInterval, FailThreshold: 2,
+		Notifiers: alertNotifiers(cfg), Logger: logger,
+	}).Run(ctx)
+
 	apiSrv := httpapi.NewServer(logger, opts...)
 	// Trunk/DID/định tuyến đã lưu: nạp lại và đẩy khóa did/didroute vào AstDB.
 	if n, err := apiSrv.LoadTelecom(ctx); err != nil {
@@ -318,4 +325,16 @@ func (f aiDoneFanout) PublishAIDone(tenantID string, d contracts.CallAIDone) err
 	}
 	f.dispatcher.Publish(tenantID, webhook.EventCallAIDone, payload)
 	return err
+}
+
+// alertNotifiers dựng các kênh cảnh báo đã cấu hình; không cấu hình thì chỉ ghi log.
+func alertNotifiers(cfg config.Config) []monitor.Notifier {
+	var out []monitor.Notifier
+	if cfg.AlertWebhookURL != "" {
+		out = append(out, monitor.WebhookNotifier{URL: cfg.AlertWebhookURL, Env: cfg.AlertEnv})
+	}
+	if cfg.AlertTelegramBot != "" && cfg.AlertTelegramChat != "" {
+		out = append(out, monitor.TelegramNotifier{Token: cfg.AlertTelegramBot, ChatID: cfg.AlertTelegramChat, Env: cfg.AlertEnv})
+	}
+	return out
 }

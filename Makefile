@@ -8,7 +8,7 @@ else
 BASH_BIN := bash
 endif
 
-.PHONY: secrets firewall up down restart logs ps cli smoke smoke-restart ext-gen creds reload backup restore verify docs-lint gen
+.PHONY: secrets firewall up down restart logs ps cli smoke smoke-restart ext-gen creds reload backup restore verify docs-lint gen deploy
 
 secrets:        ## Sinh bí mật ngẫu nhiên cho .env (chỉ thay giá trị trống/mẫu)
 	$(BASH_BIN) scripts/gen-secrets.sh
@@ -43,6 +43,9 @@ creds:          ## In mật khẩu các máy nhánh để đăng nhập softphon
 reload:         ## Khởi động lại Asterisk để nạp cấu hình, đợi tới khi healthy
 	docker compose restart asterisk
 	docker compose up -d --wait --wait-timeout 90 asterisk
+
+deploy:         ## Triển khai trên VPS: kéo code, sao lưu, build lại, đợi /ready (BRANCH=main)
+	@$(BASH_BIN) scripts/deploy.sh
 
 backup:         ## Sao lưu ngay PostgreSQL + file ghi âm vào thư mục backups/
 	docker compose run --rm backup sh /opt/backup/backup.sh

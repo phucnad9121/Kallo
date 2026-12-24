@@ -92,6 +92,7 @@ curl http://127.0.0.1:8081/ready
 | `PUBLIC_BASE_URL`, `RECORDING_URL_TTL` | Địa chỉ gốc và thời hạn link ghi âm ký tạm thời | `http://localhost:8081`, `1h` |
 | `GROQ_API_KEY`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Cấu hình pipeline AI | `llama-3.3-70b-versatile` |
 | `KALLO_DOMAIN`, `ACME_EMAIL` | TLS qua Caddy cho `--profile prod` | `localhost` |
+| `ALERT_WEBHOOK_URL`, `ALERT_TELEGRAM_BOT_TOKEN`, `ALERT_TELEGRAM_CHAT_ID`, `ALERT_ENV` | Cảnh báo khi Asterisk/AMI/Postgres/Redis mất kết nối (chu kỳ `HEALTH_INTERVAL`); triển khai lại bằng `make deploy` | trống = chỉ ghi log |
 | `BACKUP_HOUR`, `BACKUP_KEEP`, `RECORDING_RETENTION_DAYS` | Lịch sao lưu và thời gian giữ ghi âm | `2`, `7`, `0` (giữ mãi) |
 
 Các cổng dịch vụ nội bộ chỉ mở trên `127.0.0.1` khi dev.
