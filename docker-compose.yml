@@ -2,9 +2,17 @@
 # Mật khẩu đọc từ file .env, KHÔNG ghi trực tiếp ở đây.
 name: kallo
 
+# Log tập trung qua driver json-file, xoay vòng để không đầy đĩa VPS (xem bằng "make logs").
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m" # mỗi file log tối đa 10 MB
+    max-file: "5"   # giữ 5 file mỗi service
+
 services:
   # ---------------------------------------------------------------- Tổng đài
   asterisk:
+    logging: *default-logging
     image: andrius/asterisk:22.10.1_debian-trixie
     container_name: kallo-asterisk
     hostname: kallo-asterisk
@@ -87,6 +95,7 @@ services:
 
   # ------------------------------------------------------------- STUN / TURN
   coturn:
+    logging: *default-logging
     image: coturn/coturn:4.19.2-r0
     container_name: kallo-coturn
     restart: unless-stopped
@@ -117,6 +126,7 @@ services:
 
   # ------------------------------------------------------------ Cơ sở dữ liệu
   postgres:
+    logging: *default-logging
     # &pg_image: đặt tên cho giá trị này để service backup dùng lại đúng image (*pg_image).
     image: &pg_image postgres:19-alpine
     container_name: kallo-postgres
@@ -146,6 +156,7 @@ services:
 
   # ---------------------------------------------------------- Cache / hàng đợi
   redis:
+    logging: *default-logging
     image: redis:8-alpine
     container_name: kallo-redis
     restart: unless-stopped
@@ -169,6 +180,7 @@ services:
 
   # ------------------------------------------------------------ Backend (Go)
   backend:
+    logging: *default-logging
     build:
       context: ./backend
     container_name: kallo-backend
@@ -208,6 +220,12 @@ services:
       TURN_URLS: ${TURN_URLS:-}
       TURN_USER: ${TURN_USER}
       TURN_PASSWORD: ${TURN_PASSWORD}
+      # Giám sát nền: cảnh báo khi Asterisk/AMI/Postgres/Redis mất kết nối (để trống = chỉ ghi log).
+      ALERT_ENV: ${ALERT_ENV:-dev}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      ALERT_TELEGRAM_BOT_TOKEN: ${ALERT_TELEGRAM_BOT_TOKEN:-}
+      ALERT_TELEGRAM_CHAT_ID: ${ALERT_TELEGRAM_CHAT_ID:-}
+      HEALTH_INTERVAL: ${HEALTH_INTERVAL:-10s}
       AMI_USER: kallo
       AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
       RECORDINGS_DIR: /var/spool/asterisk/recordings
@@ -237,6 +255,7 @@ services:
 
   # -------------------------------------------------------- Giao diện Web (Vue)
   web:
+    logging: *default-logging
     build:
       context: ./packages
       dockerfile: dashboard/Dockerfile
@@ -263,6 +282,7 @@ services:
   # Mỗi ngày lúc BACKUP_HOUR: xóa ghi âm quá hạn, dump PostgreSQL + nén ghi âm vào ./backups,
   # giữ BACKUP_KEEP bản mới nhất. Chạy ngay: make backup. Khôi phục: make restore NAME=...
   backup:
+    logging: *default-logging
     # Luôn cùng image với service postgres: pg_dump khác phiên bản sinh ra bản sao lưu
     # mà server không khôi phục được (ví dụ tham số transaction_timeout chỉ có từ bản 17).
     image: *pg_image
@@ -294,6 +314,7 @@ services:
   # Chỉ bật khi triển khai có tên miền:  docker compose --profile prod up -d
   # Mở cổng 80/443 ra internet; các dịch vụ khác vẫn chỉ ở 127.0.0.1 hoặc trong mạng Docker.
   proxy:
+    logging: *default-logging
     image: caddy:2.11-alpine
     container_name: kallo-proxy
     profiles: ["prod"]
