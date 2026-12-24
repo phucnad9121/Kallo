@@ -50,6 +50,9 @@ type CallLog struct {
 	Caller        string    `json:"caller"`
 	Callee        string    `json:"callee"`
 	AgentID       string    `json:"agent_id,omitempty"`
+	// SipCallID là SIP Call-ID chân trình duyệt của máy nhánh xử lý cuộc gọi; hệ thống ngoài (CRM)
+	// dùng nó để ghép ghi chú lưu từ softphone (CallInfo.sipCallId) với CDR này.
+	SipCallID     string    `json:"sip_call_id,omitempty"`
 	QueueID       string    `json:"queue_id,omitempty"`
 	Disposition   string    `json:"disposition"`
 	Duration      int       `json:"duration"`
