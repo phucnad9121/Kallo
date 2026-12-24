@@ -127,6 +127,68 @@ test('voice-token: lấy token, cập nhật thông tin SIP và hẹn làm mới
   assert.ok(ms > 47 * 60_000 && ms <= 48 * 60_000, `làm mới sau ~48 phút, nhận ${ms}ms`);
 });
 
+test('voice-token trước cuộc gọi: dùng lại token vừa lấy, token cũ thì hỏi lại provider', async () => {
+  const { VoiceSDK } = await loadSDK();
+  let calls = 0;
+  const sdk = new VoiceSDK({
+    tokenProvider: async () => {
+      calls++;
+      return { server: 'ws://pbx/ws', extension: '101', password: `tok${calls}`, expires_at: new Date(Date.now() + 3600_000).toISOString() };
+    },
+  });
+  await sdk.refreshToken();
+  await sdk.prepareCallToken();
+  assert.equal(calls, 1, 'token vừa lấy dưới 60 giây: không gọi provider');
+  sdk.tokenIssuedAt = Date.now() - 120_000;
+  await sdk.prepareCallToken();
+  assert.equal(calls, 2, 'token đã lấy lâu: hỏi lại vì mật khẩu có thể đã đổi');
+  assert.equal(sdk.sip.password, 'tok2');
+});
+
+test('voice-token trước cuộc gọi: provider lỗi nhưng token còn hạn thì vẫn gọi, không báo lỗi lên UI', async () => {
+  const { VoiceSDK } = await loadSDK();
+  let fail = false;
+  const sdk = new VoiceSDK({
+    tokenProvider: async () => {
+      if (fail) throw new Error('HTTP 502');
+      return { server: 'ws://pbx/ws', extension: '101', password: 'tok', expires_at: new Date(Date.now() + 3600_000).toISOString() };
+    },
+  });
+  await sdk.refreshToken();
+  const errors = [], diagnostics = [];
+  sdk.on('error', (e) => errors.push(e));
+  sdk.on('diagnostic', (d) => diagnostics.push(d.event));
+  fail = true;
+  sdk.tokenIssuedAt = Date.now() - 120_000;
+  await sdk.prepareCallToken();
+  assert.equal(errors.length, 0);
+  assert.ok(diagnostics.includes('token.refresh_failed_reused'));
+  assert.equal(sdk.sip.password, 'tok');
+});
+
+test('voice-token trước cuộc gọi: token sắp hết hạn mà provider lỗi thì cuộc gọi hỏng và báo TOKEN_ERROR', async () => {
+  const { VoiceSDK } = await loadSDK();
+  let fail = false;
+  const sdk = new VoiceSDK({
+    tokenProvider: async () => {
+      if (fail) throw new Error('HTTP 502');
+      return { server: 'ws://pbx/ws', extension: '101', password: 'tok', expires_at: new Date(Date.now() + 30_000).toISOString() };
+    },
+  });
+  await sdk.refreshToken();
+  const errors = [];
+  sdk.on('error', (e) => errors.push(e.code));
+  fail = true;
+  await assert.rejects(() => sdk.prepareCallToken(), /HTTP 502/);
+  assert.deepEqual(errors, ['TOKEN_ERROR']);
+});
+
+test('mật khẩu cố định: chuẩn bị cuộc gọi không đụng tới provider', async () => {
+  const { VoiceSDK } = await loadSDK();
+  const sdk = new VoiceSDK({ server: 'ws://pbx/ws', extension: '101', password: 'x' });
+  await sdk.prepareCallToken();
+});
+
 test('thu thoại giữ chống vọng và không ép độ trễ của thiết bị', async () => {
   const { VoiceSDK } = await loadSDK();
   const { constraints } = new VoiceSDK().getSDHOptions();

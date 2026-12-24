@@ -39,12 +39,19 @@ interface SipCredentials {
 const TOKEN_REFRESH_RATIO = 0.8;
 // Token không có thời hạn hợp lệ/đồng hồ lệch: tránh vòng lặp xin token liên tục.
 const TOKEN_REFRESH_MIN_MS = 30_000;
+// Trước mỗi cuộc gọi: token vừa lấy trong khoảng này thì dùng lại, không hỏi provider.
+const TOKEN_REUSE_MS = 60_000;
+// Token còn ít hơn chừng này thì bắt buộc phải lấy được token mới mới gọi.
+const TOKEN_MIN_VALID_MS = 60_000;
 
 export class VoiceSDK {
   protected config: VoiceSDKConfig | null = null;
   protected sip: SipCredentials | null = null;
   protected tokenIceServers: IceServerConfig[] | undefined;
   protected tokenTimer: ReturnType<typeof setTimeout> | null = null;
+  // Thời điểm lấy và hết hạn của voice-token hiện tại (ms); 0 = chưa có.
+  protected tokenIssuedAt = 0;
+  protected tokenExpiresAt = 0;
   protected emitter = new TypedEventEmitter();
   protected media = new VoiceMedia(this.emitter);
   protected ua: UserAgent | null = null;
@@ -115,13 +122,18 @@ export class VoiceSDK {
     }
     this.config = { autoReconnect: true, ...config };
     this.tokenIceServers = undefined;
+    this.tokenIssuedAt = 0;
+    this.tokenExpiresAt = 0;
     this.sip = config.tokenProvider
       ? null
       : { server: config.server, extension: config.extension, password: config.password, ...(config.domain ? { domain: config.domain } : {}) };
   }
 
-  /** Lấy voice-token mới, cập nhật mật khẩu cho các lần đăng ký sau và hẹn lần làm mới kế tiếp. */
-  protected async refreshToken(): Promise<SipCredentials> {
+  /**
+   * Lấy voice-token mới, cập nhật mật khẩu cho các lần đăng ký sau và hẹn lần làm mới kế tiếp.
+   * quiet: không phát sự kiện error khi lỗi (người gọi tự quyết định lỗi có nghiêm trọng không).
+   */
+  protected async refreshToken(quiet = false): Promise<SipCredentials> {
     const lifecycle = this.lifecycle;
     const provider = this.config?.tokenProvider;
     if (!provider) throw new Error('VoiceSDK không dùng voice-token');
@@ -130,7 +142,7 @@ export class VoiceSDK {
       tok = await provider();
     } catch (err) {
       if (lifecycle !== this.lifecycle || this.destroyed) throw new ConnectionCancelled();
-      this.emitter.emit('error', {
+      if (!quiet) this.emitter.emit('error', {
         code: 'TOKEN_ERROR',
         message: `Không lấy được voice-token: ${err instanceof Error ? err.message : String(err)}`,
         cause: err,
@@ -143,8 +155,30 @@ export class VoiceSDK {
     this.tokenIceServers = tok.ice_servers;
     // SIP.js đọc mật khẩu từ configuration mỗi khi bị thách thức (401), nên đổi tại chỗ là đủ.
     if (this.ua) this.ua.configuration.authorizationPassword = tok.password;
-    this.scheduleTokenRefresh(new Date(tok.expires_at).getTime() - Date.now());
+    const expiresAt = new Date(tok.expires_at).getTime();
+    this.tokenIssuedAt = Date.now();
+    this.tokenExpiresAt = Number.isFinite(expiresAt) ? expiresAt : 0;
+    this.scheduleTokenRefresh(this.tokenExpiresAt - Date.now());
     return this.sip;
+  }
+
+  /**
+   * Chuẩn bị token cho một cuộc gọi đi. Mật khẩu có thể đã đổi dù socket SIP còn sống (tab khác làm mới,
+   * backend khởi động lại, máy nhánh bị thu hồi), nên vẫn hỏi lại provider; backend trả lại token cũ nếu
+   * còn hạn. Token vừa lấy thì dùng lại luôn; lỗi provider chỉ làm hỏng cuộc gọi khi token đang có sắp hết hạn.
+   */
+  protected async prepareCallToken(): Promise<void> {
+    if (!this.config?.tokenProvider) return;
+    const now = Date.now();
+    const remaining = this.tokenExpiresAt - now;
+    if (now - this.tokenIssuedAt < TOKEN_REUSE_MS && remaining > TOKEN_MIN_VALID_MS) return;
+    try {
+      await this.refreshToken(remaining > TOKEN_MIN_VALID_MS);
+    } catch (err) {
+      if (err instanceof ConnectionCancelled || remaining <= TOKEN_MIN_VALID_MS) throw err;
+      // Token hiện tại còn hạn: vẫn gọi, chỉ ghi chẩn đoán để soi khi INVITE bị từ chối 401/403.
+      this.diagnostic('token.refresh_failed_reused');
+    }
   }
 
   protected scheduleTokenRefresh(remainingMs: number): void {
@@ -389,6 +423,8 @@ export class VoiceSDK {
     this.endLocalSession();
     this.sip = this.config && !this.config.tokenProvider ? this.sip : null;
     this.tokenIceServers = undefined;
+    this.tokenIssuedAt = 0;
+    this.tokenExpiresAt = 0;
     this.setConnectionState('idle');
     this.emitter.emit('unregistered', { extension: this.config && !this.config.tokenProvider ? this.config.extension : '' });
     return this.releaseAgent();
@@ -415,10 +451,12 @@ export class VoiceSDK {
     this.bindSession(inviter);
     this.diagnostic('call.created');
     try {
-      // Backend restart có thể đã thu hồi token, dù socket SIP vẫn còn kết nối.
-      if (this.config?.tokenProvider) await this.refreshToken();
-      if (this.session !== inviter) throw new MediaCancelled();
+      // Lấy token song song với xin micro để không thêm một vòng mạng trước INVITE.
+      const tokenReady = this.prepareCallToken();
+      tokenReady.catch(() => undefined);
       await this.media.acquire(this.getSDHOptions(targetNumber).constraints ?? { audio: true }, inviter.id);
+      if (this.session !== inviter) throw new MediaCancelled();
+      await tokenReady;
       if (this.session !== inviter) throw new MediaCancelled();
       await inviter.invite({ requestDelegate: { onReject: (response) => {
         if (this.callSequence !== sequence || this.lifecycle !== lifecycle || this.locallyEndedCall === sequence) return;
