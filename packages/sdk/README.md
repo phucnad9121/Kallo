@@ -11,6 +11,18 @@ npm run build       # xuất dist/voice-sdk.iife.js
 npm test
 ```
 
+## Cài bằng npm (từ GitHub)
+npm không cài được thư mục con của repo, nên bản build được phát hành lên nhánh `sdk-dist` kèm tag `sdk-v<version>`:
+```bash
+npm install "github:phucnad9121/Kallo#sdk-v0.1.0"
+```
+Package không có dependency (sip.js, Vue đã đóng gói sẵn), gồm 3 điểm vào:
+- `@kallo/voice-sdk`: `VoiceSDK`, kiểu TypeScript, tự đăng ký `<voice-widget>`.
+- `@kallo/voice-sdk/crm`: driver softphone cho engine `window.CrmSoftphone` của CRM, không kéo Vue: `registerCrmDriver('kallo')`.
+- `@kallo/voice-sdk/iife`: file IIFE như mục 1.
+
+Phát hành phiên bản mới: tăng `version` trong `package.json`, rồi `sh scripts/release-sdk.sh` (chỉ tạo commit/tag ở máy) hoặc thêm `--push` để đẩy lên GitHub.
+
 ## 1. Nhúng nhanh bằng 1 thẻ `<script>`
 Trang nhúng phải khai báo `<meta charset="utf-8">`: bundle có ký tự ngoài ASCII, đọc sai bảng mã thì SIP.js không phân tích được địa chỉ SIP.
 ```html
