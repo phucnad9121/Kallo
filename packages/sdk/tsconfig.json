@@ -9,5 +9,5 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": []
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "../../contracts/sdk.d.ts"]
+  "include": ["src/**/*.ts", "src/**/*.vue", "types/**/*.d.ts", "../../contracts/sdk.d.ts"]
 }
