@@ -41,6 +41,7 @@ type CallEnded struct {
 	LinkedId string `json:"linked_id"`
 	Queue string `json:"queue,omitempty"`
 	RecordingPath string `json:"recording_path,omitempty"`
+	SipCallId string `json:"sip_call_id,omitempty"`
 }
 
 type CallRinging struct {

@@ -30,6 +30,7 @@ func (i *Ingestor) SaveFromCallEnded(tenantID string, ev contracts.CallEnded) (b
 		Caller:        ev.Caller,
 		Callee:        ev.Callee,
 		AgentID:       ev.AgentExt,
+		SipCallID:     ev.SipCallId,
 		QueueID:       ev.Queue,
 		Disposition:   ev.Disposition,
 		Duration:      ev.Duration,

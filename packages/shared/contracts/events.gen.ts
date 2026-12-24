@@ -42,6 +42,7 @@ export interface CallEnded {
   linked_id: string;
   queue?: string;
   recording_path?: string;
+  sip_call_id?: string;
 }
 
 export interface CallRinging {

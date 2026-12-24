@@ -782,6 +782,9 @@ components:
           type: string
         agent_id:
           type: string
+        sip_call_id:
+          type: string
+          description: SIP Call-ID chân trình duyệt của máy nhánh xử lý cuộc gọi (khớp CallInfo.sipCallId của SDK); rỗng với cuộc gọi cũ.
         queue_id:
           type: string
         disposition:

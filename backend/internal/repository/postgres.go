@@ -298,11 +298,11 @@ func (p *PostgresStore) RemoveQueueMember(tenantID, queueID, ext string) error {
 // UpsertCallLog chống ghi trùng ở tầng DB bằng ON CONFLICT (linked_id) DO NOTHING.
 func (p *PostgresStore) UpsertCallLog(c domain.CallLog) (bool, error) {
 	res, err := p.db.Exec(
-		`INSERT INTO call_logs (id, tenant_id, linked_id, direction, caller, callee, agent_id, queue_id, disposition, duration, billsec, recording_path, ended_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+		`INSERT INTO call_logs (id, tenant_id, linked_id, direction, caller, callee, agent_id, queue_id, disposition, duration, billsec, recording_path, ended_at, sip_call_id)
+		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
 		 ON CONFLICT (linked_id) DO NOTHING`,
 		c.ID, c.TenantID, c.LinkedID, c.Direction, c.Caller, c.Callee,
-		c.AgentID, c.QueueID, c.Disposition, c.Duration, c.Billsec, c.RecordingPath, c.EndedAt,
+		c.AgentID, c.QueueID, c.Disposition, c.Duration, c.Billsec, c.RecordingPath, c.EndedAt, c.SipCallID,
 	)
 	if err != nil {
 		return false, err
@@ -361,7 +361,7 @@ func (p *PostgresStore) ListCallLogs(f domain.CallFilter) ([]domain.CallLog, int
 	offset := (page - 1) * size
 	query := fmt.Sprintf(
 		`SELECT id, tenant_id, linked_id, direction, caller, callee, COALESCE(agent_id,''), COALESCE(queue_id,''),
-		        disposition, duration, billsec, COALESCE(recording_path,''), ended_at
+		        disposition, duration, billsec, COALESCE(recording_path,''), ended_at, COALESCE(sip_call_id,'')
 		 FROM call_logs WHERE %s ORDER BY ended_at DESC LIMIT $%d OFFSET $%d`,
 		cond, idx, idx+1,
 	)
@@ -377,7 +377,7 @@ func (p *PostgresStore) ListCallLogs(f domain.CallFilter) ([]domain.CallLog, int
 	for rows.Next() {
 		var c domain.CallLog
 		if rows.Scan(&c.ID, &c.TenantID, &c.LinkedID, &c.Direction, &c.Caller, &c.Callee,
-			&c.AgentID, &c.QueueID, &c.Disposition, &c.Duration, &c.Billsec, &c.RecordingPath, &c.EndedAt) == nil {
+			&c.AgentID, &c.QueueID, &c.Disposition, &c.Duration, &c.Billsec, &c.RecordingPath, &c.EndedAt, &c.SipCallID) == nil {
 			items = append(items, c)
 		}
 	}
@@ -400,11 +400,11 @@ func (p *PostgresStore) GetCallLog(id string) (domain.CallLog, error) {
 	var c domain.CallLog
 	err := p.db.QueryRow(
 		`SELECT id, tenant_id, linked_id, direction, caller, callee, COALESCE(agent_id,''), COALESCE(queue_id,''),
-		        disposition, duration, billsec, COALESCE(recording_path,''), ended_at
+		        disposition, duration, billsec, COALESCE(recording_path,''), ended_at, COALESCE(sip_call_id,'')
 		 FROM call_logs WHERE id = $1`,
 		id,
 	).Scan(&c.ID, &c.TenantID, &c.LinkedID, &c.Direction, &c.Caller, &c.Callee,
-		&c.AgentID, &c.QueueID, &c.Disposition, &c.Duration, &c.Billsec, &c.RecordingPath, &c.EndedAt)
+		&c.AgentID, &c.QueueID, &c.Disposition, &c.Duration, &c.Billsec, &c.RecordingPath, &c.EndedAt, &c.SipCallID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.CallLog{}, ErrNotFound
 	}
