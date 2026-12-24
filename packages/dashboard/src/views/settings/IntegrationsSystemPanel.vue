@@ -141,7 +141,7 @@ const cfg = reactive({
 
 const savedMsg = ref('');
 const copied = ref(false);
-const sdkSnippet = `<script src="https://cdn.kallo.vn/voice-sdk.iife.js"><\/script>
+const sdkSnippet = `<script src="${location.origin}/sdk/voice-sdk.iife.js"><\/script>
 
 <voice-widget
   token="YOUR_SHORT_LIVED_VOICE_TOKEN"
