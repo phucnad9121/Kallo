@@ -196,7 +196,7 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 ## Phase 5 — Đường dây thật (SIP Trunk), Kiểm thử tải & Tối ưu chi phí AI
 - [ ] **P5-1:** Đấu nối SIP Trunk thật (Viettel / VNPT / FPT) cho đầu số 1900 / 024 / 028 gọi vào & gọi ra số điện thoại thật theo kiến trúc cắm-rút trong `pjsip.conf`.
 - [ ] **P5-2:** Rà soát tuân thủ quy định pháp lý hiện hành về VoIP, đầu số và thông báo ghi âm cuộc gọi.
-- [ ] **P5-3:** Kiểm thử tải (Load Test bằng `sipp` / kịch bản đồng thời) xác định ngưỡng cuộc gọi đồng thời thực tế của 1 node Asterisk + Backend.
+- [ ] **P5-3:** Kiểm thử tải (Load Test bằng `sipp` / kịch bản đồng thời) xác định ngưỡng cuộc gọi đồng thời thực tế của 1 node Asterisk + Backend. *(Đã có `make load-test`; máy dev: trần 51 cuộc do dải RTP 10000–10100, nới dải thì 800 cuộc ghi âm vẫn đạt ~1,9 lõi; còn chờ đo WebRTC/SRTP + CDR trên VPS, xem `docs/ARCHITECTURE.md`.)*
 - [ ] **P5-4:** Đo độ chính xác STT tiếng Việt trên ghi âm điện thoại PSTN thật (8 kHz) và tính toán chi phí AI thực tế trên mỗi phút / cuộc gọi.
 
 ---
