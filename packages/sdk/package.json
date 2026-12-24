@@ -1,6 +1,6 @@
 {
   "name": "@kallo/voice-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "main": "dist/voice-sdk.iife.js",
