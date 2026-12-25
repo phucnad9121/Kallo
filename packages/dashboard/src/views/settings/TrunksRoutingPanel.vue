@@ -22,8 +22,8 @@
             <BaseInput v-model="trunkForm.codecs" label="Codec" />
           </div>
           <div v-if="trunkForm.auth_mode === 'register'" class="grid grid-cols-2 gap-2">
-            <BaseInput v-model="trunkForm.username" label="Tài khoản" required />
-            <BaseInput v-model="trunkForm.password" label="Mật khẩu" type="password" required />
+            <BaseInput v-model="trunkForm.username" label="Tài khoản" autocomplete="off" required />
+            <BaseInput v-model="trunkForm.password" label="Mật khẩu" type="password" autocomplete="new-password" required />
           </div>
           <BaseButton type="submit" icon="fa-solid fa-plus" class="w-full">Lưu Trunk</BaseButton>
         </form>
