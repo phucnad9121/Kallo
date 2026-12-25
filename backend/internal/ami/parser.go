@@ -81,9 +81,12 @@ func FormatAction(fields map[string]string) string {
 		}
 		b.WriteString(k)
 		b.WriteString(": ")
-		b.WriteString(fields[k])
+		b.WriteString(oneLine.Replace(fields[k]))
 		b.WriteString("\r\n")
 	}
 	b.WriteString("\r\n")
 	return b.String()
 }
+
+// oneLine bỏ ký tự xuống dòng trong giá trị để dữ liệu người dùng không chèn được lệnh AMI khác.
+var oneLine = strings.NewReplacer("\r", " ", "\n", " ")

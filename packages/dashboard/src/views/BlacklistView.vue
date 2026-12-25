@@ -71,6 +71,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { apiFetch } from '../api/client';
+import { useToast } from '../composables/useToast';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -87,6 +88,12 @@ const items = ref<BlacklistEntry[]>([]);
 const number = ref('');
 const reason = ref('');
 const saving = ref(false);
+const { show } = useToast();
+
+function fail(e: unknown, action: string) {
+  const invalid = String(e).includes('must have 2-15 digits');
+  show(invalid ? 'Số điện thoại không hợp lệ (2-15 chữ số)' : `Chưa ${action} được, hãy thử lại`, 'fa-solid fa-triangle-exclamation');
+}
 
 async function load() {
   items.value = (await apiFetch<BlacklistEntry[]>('/blacklist').catch(() => [])) || [];
@@ -102,13 +109,19 @@ async function onAdd() {
     number.value = '';
     reason.value = '';
     await load();
+  } catch (e) {
+    fail(e, 'chặn');
   } finally {
     saving.value = false;
   }
 }
 
 async function onRemove(num: string) {
-  await apiFetch(`/blacklist/${encodeURIComponent(num)}`, { method: 'DELETE' });
+  try {
+    await apiFetch(`/blacklist/${encodeURIComponent(num)}`, { method: 'DELETE' });
+  } catch (e) {
+    fail(e, 'gỡ chặn');
+  }
   await load();
 }
 

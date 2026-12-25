@@ -54,6 +54,7 @@ func main() {
 		insStore ai.InsightStore             = ai.NewMemoryInsightStore()
 		tenants  repository.TenantStore      = repository.NewMemoryTenantStore()
 		pbxCfg   repository.PBXConfigStore   = repository.NewMemoryPBXConfigStore()
+		blockDB  repository.BlacklistStore   // nil khi không có Postgres: chỉ giữ trong bộ nhớ
 		sqlDB    *sql.DB
 	)
 	if cfg.DatabaseURL != "" {
@@ -78,6 +79,7 @@ func main() {
 		integ = pg
 		tenants = pg
 		pbxCfg = pg
+		blockDB = pg
 		logger.Info("postgres connected and migrated")
 	}
 
@@ -112,6 +114,7 @@ func main() {
 		}
 	}
 	go dispatcher.Run(ctx)
+	var onAMIUp atomic.Value  // func(context.Context), gán sau khi dựng API: đẩy lại dữ liệu AstDB khi AMI nối lại
 	var callView atomic.Value // func(domain.CallLog) httpapi.CallView, gán sau khi dựng API
 	aiWorker.SetNotifier(aiDoneFanout{bridge: bridge, dispatcher: dispatcher, insights: insStore, store: store})
 
@@ -137,6 +140,9 @@ func main() {
 					_, _ = c.SendAction(probe, map[string]string{"Action": "PJSIPShowEndpoints"})
 				}
 				reconcile()
+				if sync, ok := onAMIUp.Load().(func(context.Context)); ok {
+					sync(cctx)
+				}
 				runPeriodic(cctx, 15*time.Second, func(context.Context) { reconcile() })
 			},
 		})
@@ -215,6 +221,7 @@ func main() {
 		}),
 		// queues.conf phụ đặt cạnh file máy nhánh (cùng volume pjsip_generated).
 		httpapi.WithPBXConfigStore(pbxCfg),
+		httpapi.WithBlacklistStore(blockDB),
 		httpapi.WithGreetingsDir(cfg.GreetingsDir),
 		httpapi.WithTenants(tenants, &provisioning.QueueProvisioner{
 			OutPath:  filepath.Join(filepath.Dir(cfg.PJSIPGeneratedOut), "queues.conf"),
@@ -252,6 +259,22 @@ func main() {
 		logger.Info("pbx config loaded", "dids_synced", n)
 	}
 	callView.Store(apiSrv.CallView)
+	if n, err := apiSrv.LoadBlacklist(); err != nil {
+		// Chạy tiếp với danh sách rỗng sẽ cho số bị chặn gọi vào mà không ai biết: dừng để khởi động lại.
+		logger.Error("load blacklist failed", "error", err)
+		os.Exit(1)
+	} else {
+		logger.Info("blacklist loaded", "count", n)
+	}
+	syncBlacklist := func(ctx context.Context) {
+		sctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		if err := apiSrv.SyncBlacklist(sctx); err != nil {
+			logger.Warn("sync blacklist to astdb failed", "error", err)
+		}
+	}
+	onAMIUp.Store(syncBlacklist)
+	go syncBlacklist(ctx)
 	if amiCtrl != nil {
 		// AstDB mất khi container Asterisk được tạo lại: đẩy lại thời gian đổ chuông.
 		logger.Info("ring timeouts synced to astdb", "count", apiSrv.SyncRingTimeouts(ctx))

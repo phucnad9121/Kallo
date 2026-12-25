@@ -184,7 +184,8 @@ func (c *Controller) DBDel(ctx context.Context, family, key string) error {
 	if err != nil {
 		return err
 	}
-	if resp["Response"] == "Error" {
+	// Khóa không tồn tại cũng trả Error "Database entry not found": coi như đã xóa.
+	if resp["Response"] == "Error" && !strings.Contains(resp["Message"], "not found") {
 		return fmt.Errorf("dbdel failed: %s", resp["Message"])
 	}
 	return nil
