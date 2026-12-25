@@ -144,7 +144,9 @@ func (t *CallTracker) Handle(msg Message) []DomainEvent {
 				cs.answered = true
 				cs.disposition = "ANSWERED"
 				cs.answeredAt = t.now()
-				if cs.agentExt == "" {
+				// Chỉ lấy nhân viên từ kênh đích thật; DialEnd suy ra từ snapshot (gọi vào ứng dụng như 600,
+				// không có Dial) không có DestChannel và không được gán số ứng dụng làm nhân viên.
+				if cs.agentExt == "" && msg["DestChannel"] != "" {
 					cs.agentExt = extractExt(msg["DestChannel"], cs.callee)
 				}
 				out = append(out, DomainEvent{
