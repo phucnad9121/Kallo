@@ -1,274 +1,130 @@
 <template>
   <div class="space-y-6">
-    <PageHeader
-      title="Chiến dịch gọi ra (Outbound Campaigns)"
-      subtitle="Quản lý chiến dịch Auto Call, Preview Dialer và quay số tự động chia cho nhân viên"
-      icon="fa-solid fa-bullhorn"
-    >
-      <template #actions>
-        <BaseButton size="sm" icon="fa-solid fa-plus" @click="showCreate = !showCreate">
-          {{ showCreate ? 'Đóng biểu mẫu' : 'Tạo chiến dịch mới' }}
-        </BaseButton>
+    <PageHeader title="Chiến dịch gọi ra" icon="fa-solid fa-bullhorn" subtitle="Hệ thống gọi nhân viên đang rảnh trước, nhân viên nhấc máy rồi mới gọi khách.">
+      <template v-if="canManage" #actions>
+        <BaseButton size="sm" icon="fa-solid fa-plus" @click="openForm(null)">Tạo chiến dịch</BaseButton>
       </template>
     </PageHeader>
 
-    <!-- Bento KPI Strip -->
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <MetricTile hero label="Tổng chiến dịch" :value="campaigns.length" icon="fa-solid fa-bullhorn" />
-      <MetricTile label="Đang hoạt động" :value="runningCount" icon="fa-solid fa-play" />
-      <MetricTile label="Tổng khách hàng" :value="totalContacts" icon="fa-solid fa-address-book" />
-      <MetricTile label="Đã kết nối" :value="totalDialed" :hint="`${connectRate}% hoàn thành`" icon="fa-solid fa-phone-volume" />
-    </div>
+    <template v-if="canManage">
+      <CampaignForm v-if="formOpen" :key="editing?.id || 'new'" :campaign="editing" :extensions="extensions" @close="formOpen = false" @saved="onSaved" />
+      <CampaignContacts v-if="selected" :key="selected.id" :campaign="selected" @close="selectedId = ''" @changed="load" />
 
-    <!-- Create Campaign Form -->
-    <BaseCard v-if="showCreate" title="Tạo chiến dịch gọi ra mới" icon="fa-solid fa-sliders">
-      <form @submit.prevent="createCampaign" class="space-y-4">
-        <div class="grid gap-4 sm:grid-cols-3">
-          <BaseInput v-model="form.name" label="Tên chiến dịch" placeholder="CSKH gia hạn gói Q2" icon="fa-solid fa-tag" required />
-          <BaseSelect v-model="form.mode" label="Chế độ quay số" icon="fa-solid fa-robot">
-            <option value="preview">Preview Dialer (Nhân viên duyệt &amp; gọi)</option>
-            <option value="autocall">Auto Call (Phát lời chào / thông báo tự động)</option>
-            <option value="predictive">Predictive Dialer (Quay số tự động chia Agent)</option>
-          </BaseSelect>
-          <BaseInput v-model="form.queue" label="Nhóm phụ trách" placeholder="sales" icon="fa-solid fa-users-line" />
-        </div>
-
-        <div class="space-y-1.5">
-          <label class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 pl-0.5">
-            Danh sách số điện thoại (mỗi dòng 1 số)
-          </label>
-          <textarea
-            v-model="form.numbersRaw"
-            rows="3"
-            placeholder="101&#10;102&#10;0909123456"
-            class="w-full rounded-2xl bg-[#FAFAF9] border border-stone-200/90 px-4 py-2.5 text-sm font-mono text-[#0A0A0A] focus:outline-none focus:bg-white focus:border-[#16A34A]"
-          ></textarea>
-        </div>
-
-        <div class="flex justify-end gap-2">
-          <BaseButton variant="secondary" @click="showCreate = false">Hủy</BaseButton>
-          <BaseButton type="submit" icon="fa-solid fa-check">Tạo chiến dịch</BaseButton>
-        </div>
-      </form>
-    </BaseCard>
-
-    <!-- Campaign Cards -->
-    <div v-if="campaigns.length" class="grid gap-5 lg:grid-cols-2">
-      <BaseCard
-        v-for="camp in campaigns"
-        :key="camp.id"
-        :title="camp.name"
-        :subtitle="`${modeLabel(camp.mode)} · Nhóm ${camp.queue || 'sales'}`"
-        icon="fa-solid fa-bullhorn"
-      >
-        <template #actions>
-          <BaseBadge :tone="camp.status === 'running' ? 'success' : camp.status === 'done' ? 'info' : 'warning'">
-            {{ statusLabel(camp.status) }}
-          </BaseBadge>
-        </template>
-
-        <div class="space-y-4">
-          <!-- Progress Bar -->
-          <div class="space-y-1.5">
-            <div class="flex items-center justify-between text-xs">
-              <span class="text-stone-500">Tiến độ gọi ra</span>
-              <span class="font-mono font-bold text-[#0A0A0A]">
-                {{ camp.dialed }} / {{ camp.numbers.length }} ({{ progressPct(camp) }}%)
-              </span>
+      <div v-if="campaigns.length" class="grid gap-5 lg:grid-cols-2">
+        <BaseCard v-for="c in campaigns" :key="c.id" :title="c.name" :subtitle="`${c.start_time}-${c.end_time}, ${days(c)}. Máy ${c.agents.join(', ')}`" icon="fa-solid fa-bullhorn">
+          <template #actions><BaseBadge :tone="badge(c).tone">{{ badge(c).label }}</BaseBadge></template>
+          <div class="space-y-4">
+            <div>
+              <div class="flex justify-between text-sm mb-1.5"><span class="text-stone-500">Tiến độ</span><span class="font-semibold text-[#0A0A0A]">{{ done(c) }} / {{ c.stats.total }} khách</span></div>
+              <div class="h-2 bg-stone-100 rounded-full overflow-hidden" role="progressbar" :aria-valuenow="percent(done(c), c.stats.total)" aria-valuemin="0" aria-valuemax="100" :aria-label="`Tiến độ ${c.name}`">
+                <div class="h-full bg-[#0A0A0A] rounded-full transition-all" :style="{ width: `${percent(done(c), c.stats.total)}%` }"></div>
+              </div>
             </div>
-            <div class="h-2.5 bg-stone-100 rounded-full overflow-hidden">
-              <div
-                class="h-full bg-[#16A34A] rounded-full transition-all"
-                :style="{ width: `${progressPct(camp)}%` }"
-              ></div>
+            <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+              <div v-for="[label, value] in figures(c)" :key="label"><dt class="text-xs text-stone-500">{{ label }}</dt><dd class="font-semibold text-[#0A0A0A]">{{ value }}</dd></div>
+            </dl>
+            <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-stone-100">
+              <BaseButton v-if="c.status === 'running'" size="sm" variant="secondary" icon="fa-solid fa-pause" @click="setStatus(c, 'paused')">Tạm dừng</BaseButton>
+              <BaseButton v-else size="sm" icon="fa-solid fa-play" :disabled="!open(c)" @click="setStatus(c, 'running')">Chạy</BaseButton>
+              <BaseButton size="sm" variant="secondary" icon="fa-solid fa-address-book" @click="selectedId = c.id">Khách hàng</BaseButton>
+              <BaseButton size="sm" variant="ghost" icon="fa-solid fa-pen" @click="openForm(c)">Sửa</BaseButton>
+              <BaseButton v-if="c.status !== 'running'" size="sm" variant="danger" icon="fa-solid fa-trash" class="ml-auto" @click="remove(c)">{{ confirming === c.id ? 'Bấm lần nữa để xóa hẳn' : 'Xóa' }}</BaseButton>
             </div>
           </div>
-
-          <!-- Next Numbers Preview -->
-          <div class="flex flex-wrap gap-1.5">
-            <span
-              v-for="(num, idx) in camp.numbers.slice(0, 6)"
-              :key="idx"
-              class="px-2.5 py-1 rounded-full text-[11px] font-mono border"
-              :class="idx < camp.dialed ? 'bg-emerald-50 border-emerald-200 text-emerald-700 line-through' : 'bg-[#FAFAF9] border-stone-200 text-stone-700'"
-            >
-              {{ num }}
-            </span>
-            <span v-if="camp.numbers.length > 6" class="text-[11px] text-stone-400 self-center">
-              +{{ camp.numbers.length - 6 }} số khác
-            </span>
-          </div>
-
-          <!-- Actions -->
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-stone-100">
-            <div class="flex items-center gap-2">
-              <BaseButton
-                size="sm"
-                icon="fa-solid fa-phone"
-                :disabled="camp.dialed >= camp.numbers.length"
-                @click="dialNext(camp)"
-              >
-                Gọi số kế tiếp
-              </BaseButton>
-              <BaseButton
-                variant="secondary"
-                size="sm"
-                :icon="camp.status === 'running' ? 'fa-solid fa-pause' : 'fa-solid fa-play'"
-                @click="toggleStatus(camp)"
-              >
-                {{ camp.status === 'running' ? 'Tạm dừng' : 'Chạy' }}
-              </BaseButton>
-            </div>
-            <BaseButton variant="danger" size="sm" icon="fa-solid fa-trash" @click="removeCampaign(camp.id)">
-              Xóa
-            </BaseButton>
-          </div>
-        </div>
+        </BaseCard>
+      </div>
+      <BaseCard v-else-if="loaded && !formOpen">
+        <EmptyState icon="fa-solid fa-bullhorn" title="Chưa có chiến dịch nào" description="Tạo chiến dịch, thêm danh sách khách rồi bấm Chạy." />
       </BaseCard>
-    </div>
+    </template>
 
-    <BaseCard v-else>
-      <EmptyState
-        icon="fa-solid fa-bullhorn"
-        title="Chưa có chiến dịch gọi ra nào"
-        description="Bấm Tạo chiến dịch mới để nhập danh sách số khách hàng và bắt đầu quay số tự động."
-      />
-    </BaseCard>
-
-    <div
-      v-if="notice"
-      class="text-xs text-[#0A0A0A] bg-[#ECFDF5] border border-stone-200 px-4 py-3 rounded-2xl flex items-center gap-2"
-    >
-      <i class="fa-solid fa-circle-info"></i>
-      <span>{{ notice }}</span>
-    </div>
+    <MyContactsPanel v-if="!canManage || mine.length" :items="mine" @changed="load" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { api, apiFetch } from '../api/client';
+import { useAuthStore } from '../stores/auth';
 import { useSoftphoneStore } from '../stores/softphone';
+import { useToast } from '../composables/useToast';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
-import BaseInput from '../components/ui/BaseInput.vue';
-import BaseSelect from '../components/ui/BaseSelect.vue';
-import MetricTile from '../components/ui/MetricTile.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
+import CampaignForm from './campaigns/CampaignForm.vue';
+import CampaignContacts from './campaigns/CampaignContacts.vue';
+import MyContactsPanel from './campaigns/MyContactsPanel.vue';
+import { WEEKDAYS, errMsg, type Campaign, type CampaignContact } from './campaigns/campaigns';
 
-interface Campaign {
-  id: string;
-  name: string;
-  mode: 'preview' | 'autocall' | 'predictive';
-  queue: string;
-  status: 'running' | 'paused' | 'done';
-  numbers: string[];
-  dialed: number;
+const auth = useAuthStore();
+const softphone = useSoftphoneStore();
+const { show } = useToast();
+const canManage = computed(() => auth.role === 'admin' || auth.role === 'supervisor');
+const campaigns = ref<Campaign[]>([]);
+const mine = ref<CampaignContact[]>([]);
+const extensions = ref<{ number: string; display_name?: string }[]>([]);
+const loaded = ref(false), formOpen = ref(false);
+const editing = ref<Campaign | null>(null);
+const selectedId = ref(''), confirming = ref('');
+const selected = computed(() => campaigns.value.find((c) => c.id === selectedId.value));
+
+const open = (c: Campaign) => c.stats.pending + c.stats.callback + c.stats.in_progress;
+const done = (c: Campaign) => c.stats.total - open(c);
+const percent = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+const days = (c: Campaign) => WEEKDAYS.filter(([d]) => c.weekdays.includes(d)).map(([, l]) => l).join(' ');
+function badge(c: Campaign): { label: string; tone: 'success' | 'warning' | 'neutral' } {
+  if (c.status === 'completed') return { label: 'Hoàn thành', tone: 'neutral' };
+  if (c.status === 'paused') return { label: 'Tạm dừng', tone: 'warning' };
+  return c.in_hours ? { label: 'Đang chạy', tone: 'success' } : { label: 'Chờ tới giờ gọi', tone: 'warning' };
 }
-
-const DEFAULT_CAMPAIGNS: Campaign[] = [
-  {
-    id: 'cmp-1',
-    name: 'Chăm sóc khách hàng VIP tháng 12',
-    mode: 'preview',
-    queue: 'sales',
-    status: 'running',
-    numbers: ['101', '102', '104'],
-    dialed: 1,
-  },
-  {
-    id: 'cmp-2',
-    name: 'Nhắc lịch tái khám tự động',
-    mode: 'autocall',
-    queue: 'support',
-    status: 'paused',
-    numbers: ['102', '1900'],
-    dialed: 0,
-  },
-];
-
-const sp = useSoftphoneStore();
-const stored = localStorage.getItem('kallo_campaigns');
-const campaigns = ref<Campaign[]>(stored ? JSON.parse(stored) : DEFAULT_CAMPAIGNS);
-const showCreate = ref(false);
-const notice = ref('');
-const form = reactive({
-  name: '',
-  mode: 'preview' as 'preview' | 'autocall' | 'predictive',
-  queue: 'sales',
-  numbersRaw: '',
-});
-
-function persist() {
-  localStorage.setItem('kallo_campaigns', JSON.stringify(campaigns.value));
+function figures(c: Campaign): [string, string | number][] {
+  const s = c.stats;
+  return [
+    ['Tỉ lệ kết nối', s.dialed ? `${percent(s.connected, s.dialed)}%` : 'Chưa gọi'], ['Khách nghe máy', s.connected], ['Lượt gọi', s.dials], ['Đang gọi', s.in_progress],
+    ['Chờ gọi', s.pending], ['Hẹn gọi lại', s.callback], ['Không liên lạc được', s.unreachable], ['Không gọi', s.blocked],
+  ];
 }
-
-const runningCount = computed(() => campaigns.value.filter((c) => c.status === 'running').length);
-const totalContacts = computed(() => campaigns.value.reduce((s, c) => s + c.numbers.length, 0));
-const totalDialed = computed(() => campaigns.value.reduce((s, c) => s + c.dialed, 0));
-const connectRate = computed(() =>
-  totalContacts.value ? Math.round((totalDialed.value / totalContacts.value) * 100) : 0
-);
-
-function progressPct(c: Campaign) {
-  return c.numbers.length ? Math.round((c.dialed / c.numbers.length) * 100) : 0;
+function openForm(c: Campaign | null) { editing.value = c; formOpen.value = true; }
+async function onSaved(c: Campaign) {
+  const created = !editing.value;
+  formOpen.value = false;
+  await load();
+  if (created) selectedId.value = c.id; // tạo xong thì mở luôn phần thêm khách
 }
-
-function modeLabel(m: string) {
-  if (m === 'autocall') return 'Auto Call';
-  if (m === 'predictive') return 'Predictive Dialer';
-  return 'Preview Dialer';
+async function load() {
+  // Admin không gán máy nhánh: lấy theo softphone đang đăng nhập.
+  const ext = softphone.extension ? `?extension=${encodeURIComponent(softphone.extension)}` : '';
+  const [list, own] = await Promise.all([
+    canManage.value ? apiFetch<Campaign[]>('/campaigns').catch(() => null) : null,
+    apiFetch<CampaignContact[]>(`/campaign-contacts/mine${ext}`).catch(() => null),
+  ]);
+  if (list) campaigns.value = list;
+  if (own) mine.value = own;
+  loaded.value = true;
 }
-
-function statusLabel(s: string) {
-  if (s === 'running') return 'Đang chạy';
-  if (s === 'done') return 'Hoàn thành';
-  return 'Tạm dừng';
+async function act(fn: () => Promise<unknown>) {
+  try { await fn(); } catch (e) { show(errMsg(e), 'fa-solid fa-triangle-exclamation'); }
+  await load();
 }
-
-function createCampaign() {
-  const nums = form.numbersRaw
-    .split(/[\r\n,;]+/)
-    .map((x) => x.trim())
-    .filter(Boolean);
-  campaigns.value.unshift({
-    id: 'cmp-' + Date.now(),
-    name: form.name.trim(),
-    mode: form.mode,
-    queue: form.queue.trim() || 'sales',
-    status: 'running',
-    numbers: nums.length ? nums : ['102'],
-    dialed: 0,
-  });
-  persist();
-  form.name = '';
-  form.numbersRaw = '';
-  showCreate.value = false;
-}
-
-async function dialNext(c: Campaign) {
-  const target = c.numbers[c.dialed];
-  if (!target) return;
-  if (!sp.isOnline) {
-    notice.value = `Hãy kết nối Softphone ở Bàn làm việc trước khi quay số ${target}.`;
+const setStatus = (c: Campaign, status: string) => act(() => apiFetch(`/campaigns/${c.id}/status`, { method: 'POST', body: JSON.stringify({ status }) }));
+async function remove(c: Campaign) {
+  if (confirming.value !== c.id) {
+    confirming.value = c.id;
+    setTimeout(() => { if (confirming.value === c.id) confirming.value = ''; }, 4000);
     return;
   }
-  notice.value = `Đang quay số ${target} thuộc chiến dịch "${c.name}"...`;
-  await sp.call(target).catch(() => undefined);
-  c.dialed += 1;
-  if (c.dialed >= c.numbers.length) c.status = 'done';
-  persist();
+  confirming.value = '';
+  if (selectedId.value === c.id) selectedId.value = '';
+  await act(() => apiFetch(`/campaigns/${c.id}`, { method: 'DELETE' }));
 }
 
-function toggleStatus(c: Campaign) {
-  if (c.status === 'done') return;
-  c.status = c.status === 'running' ? 'paused' : 'running';
-  persist();
-}
-
-function removeCampaign(id: string) {
-  campaigns.value = campaigns.value.filter((c) => c.id !== id);
-  persist();
-}
+let timer: ReturnType<typeof setInterval> | undefined;
+onMounted(async () => {
+  await load();
+  if (canManage.value) extensions.value = (await api.listExtensions<{ number: string; display_name?: string }[]>().catch(() => [])) || [];
+  timer = setInterval(() => { if (document.visibilityState === 'visible') void load(); }, 5000);
+});
+onUnmounted(() => clearInterval(timer));
 </script>

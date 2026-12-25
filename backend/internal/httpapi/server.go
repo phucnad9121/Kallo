@@ -6,10 +6,12 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/phucnad9121/kallo/backend/internal/ai"
 	"github.com/phucnad9121/kallo/backend/internal/auth"
+	"github.com/phucnad9121/kallo/backend/internal/campaign"
 	"github.com/phucnad9121/kallo/backend/internal/provisioning"
 	"github.com/phucnad9121/kallo/backend/internal/realtime"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
@@ -47,6 +49,8 @@ type Server struct {
 	tenants      repository.TenantStore
 	queueProv    *provisioning.QueueProvisioner
 	greetingsDir string
+	campaigns    campaign.Store
+	breaks       sync.Map // tenant/máy nhánh đang nghỉ: chiến dịch không đổ chuông
 	readiness    map[string]func(context.Context) error
 }
 
@@ -69,6 +73,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		blStore:    newBlacklistStore(),
 		telecom:    newTelecomStore(),
 		integ:      defaultIntegration(),
+		campaigns:  campaign.NewMemoryStore(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -94,6 +99,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerAIRoutes()
 	s.registerBusinessHoursRoutes()
 	s.registerCallbackRoutes()
+	s.registerCampaignRoutes()
 	s.registerBlacklistRoutes()
 	s.registerChanSpyRoutes()
 	s.registerVoiceTokenRoutes()

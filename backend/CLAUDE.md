@@ -5,6 +5,7 @@
 - `internal/ami/`: parser AMI, client tự nối lại có backoff, `CallTracker` theo `Linkedid`, lệnh `Originate`/`Hangup`/`PJSIPReload`/`QueuePause`.
 - `internal/httpapi/`: REST API, JWT/RBAC, CORS, `loginLimiter` (HTTP 429), phát ghi âm hỗ trợ `Range`.
 - `internal/realtime/`: WebSocket Hub phân phòng theo tenant, Redis Presence có TTL.
+- `internal/campaign/`: chiến dịch gọi ra (bộ quay số nhân viên trước, khách sau); kiểm tra bằng `node scripts/verify-campaign.mjs`.
 - `internal/ai/`: hàng đợi job, Groq Whisper STT, LLM JSON rubric, ghép transcript 2 chiều.
 - `internal/contracts/events.gen.go`: **file tự sinh**, không sửa tay — cập nhật `contracts/` rồi chạy `mingw32-make gen`.
 

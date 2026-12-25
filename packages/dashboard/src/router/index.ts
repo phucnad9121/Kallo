@@ -7,6 +7,7 @@ import HomeView from '../views/HomeView.vue';
 import WorkspaceView from '../views/WorkspaceView.vue';
 import CallsView from '../views/CallsView.vue';
 import CallDetailView from '../views/CallDetailView.vue';
+import CampaignsView from '../views/CampaignsView.vue';
 import AnalyticsView from '../views/AnalyticsView.vue';
 import SettingsView from '../views/SettingsView.vue';
 
@@ -23,6 +24,7 @@ const router = createRouter({
         { path: 'workspace', name: 'workspace', component: WorkspaceView },
         { path: 'calls', name: 'calls', component: CallsView },
         { path: 'calls/:id', name: 'call-detail', component: CallDetailView },
+        { path: 'campaigns', name: 'campaigns', component: CampaignsView },
         { path: 'analytics', name: 'analytics', component: AnalyticsView },
         { path: 'settings', name: 'settings', component: SettingsView },
         // Giữ đường dẫn rút gọn chuyển hướng sạch về trang hợp nhất
