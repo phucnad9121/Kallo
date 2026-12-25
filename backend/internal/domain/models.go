@@ -34,6 +34,14 @@ type Extension struct {
 	RingTimeout int `json:"ring_timeout"`
 }
 
+// BlacklistEntry là một số điện thoại bị chặn của tenant.
+type BlacklistEntry struct {
+	TenantID  string    `json:"-"`
+	Number    string    `json:"number"`
+	Reason    string    `json:"reason"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type Queue struct {
 	ID       string   `json:"id"`
 	TenantID string   `json:"tenant_id"`

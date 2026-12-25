@@ -1,6 +1,7 @@
 package ami
 
 import (
+	"strings"
 	"os"
 	"path/filepath"
 	"testing"
@@ -43,5 +44,12 @@ func TestParseStreamFixtures(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestFormatActionStripsNewlines(t *testing.T) {
+	out := FormatAction(map[string]string{"Action": "DBPut", "Val": "spam\r\n\r\nAction: Command"})
+	if strings.Count(out, "\r\n") != 3 {
+		t.Fatalf("value injected extra lines: %q", out)
 	}
 }
