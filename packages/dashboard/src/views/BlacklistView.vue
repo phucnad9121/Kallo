@@ -58,7 +58,7 @@
           </div>
           <EmptyState
             v-else
-            icon="fa-solid fa-shield-check"
+            icon="fa-solid fa-shield-halved"
             title="Chưa có số nào bị chặn"
             description="Nhập số điện thoại ở khung bên trái để chặn cuộc gọi spam ngay tại tổng đài."
           />

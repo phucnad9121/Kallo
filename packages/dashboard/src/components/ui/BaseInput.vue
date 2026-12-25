@@ -18,6 +18,7 @@
         :required="required"
         :maxlength="maxlength"
         :disabled="disabled"
+        :autocomplete="autocomplete"
         @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
         class="w-full py-0.5 bg-transparent text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
       />
@@ -35,6 +36,7 @@ defineProps<{
   required?: boolean;
   maxlength?: number;
   disabled?: boolean;
+  autocomplete?: string; // khai báo prop để xuống đúng thẻ input, không rơi vào khung ngoài
 }>();
 
 defineEmits<{

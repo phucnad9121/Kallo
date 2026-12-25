@@ -9,8 +9,8 @@
         <form class="space-y-3.5" @submit.prevent="create">
           <BaseInput v-model="form.id" label="Mã tenant" placeholder="acme" required />
           <BaseInput v-model="form.name" label="Tên doanh nghiệp" placeholder="Công ty ACME" required />
-          <BaseInput v-model="form.admin_email" label="Email quản trị" type="email" placeholder="admin@acme.vn" required />
-          <BaseInput v-model="form.admin_password" label="Mật khẩu quản trị (tối thiểu 10 ký tự)" type="password" required />
+          <BaseInput v-model="form.admin_email" label="Email quản trị" type="email" placeholder="admin@acme.vn" autocomplete="off" required />
+          <BaseInput v-model="form.admin_password" label="Mật khẩu quản trị (tối thiểu 10 ký tự)" type="password" autocomplete="new-password" required />
           <p class="text-xs text-stone-500">Mã tenant gồm chữ thường, số và dấu gạch ngang; dùng làm domain SIP <span class="font-mono">&lt;mã&gt;.{{ suffix }}</span>, không đổi được sau khi tạo.</p>
           <BaseButton type="submit" icon="fa-solid fa-building-circle-check" class="w-full" :disabled="busy">Tạo doanh nghiệp</BaseButton>
         </form>

@@ -113,8 +113,8 @@ const statusTiles = computed(() => [
 
 const directions: { key: Dir; label: string; color: string }[] = [
   { key: 'outbound', label: 'Gọi ra', color: 'bg-accent' },
-  { key: 'inbound', label: 'Gọi vào', color: 'bg-stone-400' },
-  { key: 'internal', label: 'Nội bộ', color: 'bg-stone-200' },
+  { key: 'inbound', label: 'Gọi vào', color: 'bg-stone-500' },
+  { key: 'internal', label: 'Nội bộ', color: 'bg-stone-300' },
 ];
 
 function dirOf(c: CallLog): Dir {
