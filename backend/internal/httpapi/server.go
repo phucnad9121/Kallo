@@ -6,10 +6,12 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/phucnad9121/kallo/backend/internal/ai"
 	"github.com/phucnad9121/kallo/backend/internal/auth"
+	"github.com/phucnad9121/kallo/backend/internal/campaign"
 	"github.com/phucnad9121/kallo/backend/internal/provisioning"
 	"github.com/phucnad9121/kallo/backend/internal/realtime"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
@@ -35,6 +37,7 @@ type Server struct {
 	corsOrigin   string
 	loginLimit   *loginLimiter
 	bhStore      *businessHoursStore
+	privacy      *privacyStore
 	cbStore      *callbackStore
 	blStore      *blacklistStore
 	telecom      *telecomStore
@@ -46,6 +49,8 @@ type Server struct {
 	tenants      repository.TenantStore
 	queueProv    *provisioning.QueueProvisioner
 	greetingsDir string
+	campaigns    campaign.Store
+	breaks       sync.Map // tenant/máy nhánh đang nghỉ: chiến dịch không đổ chuông
 	readiness    map[string]func(context.Context) error
 }
 
@@ -62,14 +67,19 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		corsOrigin: "*",
 		loginLimit: newLoginLimiter(10, time.Minute),
 		bhStore:    newBusinessHoursStore(),
+		privacy:    newPrivacyStore(),
 		tenants:    repository.NewMemoryTenantStore(),
 		cbStore:    newCallbackStore(),
 		blStore:    newBlacklistStore(),
 		telecom:    newTelecomStore(),
 		integ:      defaultIntegration(),
+		campaigns:  campaign.NewMemoryStore(),
 	}
 	for _, opt := range opts {
 		opt(s)
+	}
+	if s.aiWorker != nil {
+		s.aiWorker.SetPolicy(s.privacy)
 	}
 	s.mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	s.mux.HandleFunc("GET /health", s.handleHealth)
@@ -78,6 +88,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.mux.HandleFunc("POST /api/v1/auth/login", s.handleLogin)
 	s.mux.HandleFunc("GET /ws", s.hub.ServeWS(s.tokens))
 	s.registerExtensionRoutes()
+	s.registerPrivacyRoutes()
 	s.registerQueueRoutes()
 	s.registerTenantRoutes()
 	s.registerGreetingRoutes()
@@ -88,6 +99,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerAIRoutes()
 	s.registerBusinessHoursRoutes()
 	s.registerCallbackRoutes()
+	s.registerCampaignRoutes()
 	s.registerBlacklistRoutes()
 	s.registerChanSpyRoutes()
 	s.registerVoiceTokenRoutes()

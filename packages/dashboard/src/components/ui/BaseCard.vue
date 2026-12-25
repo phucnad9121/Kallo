@@ -1,23 +1,23 @@
 <template>
   <section
-    class="bg-white border border-slate-200/85 rounded-2xl shadow-[var(--kallo-shadow-card)] flex flex-col h-full overflow-hidden"
+    class="bg-white border border-stone-200/85 rounded-2xl shadow-[var(--kallo-shadow-card)] flex flex-col h-full overflow-hidden"
   >
     <header
       v-if="title || $slots.header || $slots.actions"
-      class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 shrink-0"
+      class="px-6 py-4 border-b border-stone-100 flex flex-wrap items-center justify-between gap-3 shrink-0"
     >
       <div class="flex items-center gap-3 min-w-0">
         <span
           v-if="icon"
-          class="w-9 h-9 rounded-xl bg-[#F0FDF4] border border-[#DCFCE7] text-[#16A34A] flex items-center justify-center text-sm shrink-0"
+          class="w-9 h-9 rounded-xl bg-stone-100 border border-stone-200 text-stone-600 flex items-center justify-center text-sm shrink-0"
         >
           <i :class="icon"></i>
         </span>
         <div class="min-w-0">
-          <h2 v-if="title" class="text-[17px] font-semibold text-slate-900 leading-snug truncate">
+          <h2 v-if="title" class="text-[17px] font-semibold text-stone-900 leading-snug truncate">
             {{ title }}
           </h2>
-          <p v-if="subtitle" class="text-[13px] text-slate-500 mt-0.5 truncate">
+          <p v-if="subtitle" class="text-[13px] text-stone-500 mt-0.5 truncate">
             {{ subtitle }}
           </p>
         </div>

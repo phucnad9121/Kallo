@@ -1,14 +1,16 @@
 {
   "name": "@kallo/voice-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "main": "dist/voice-sdk.iife.js",
   "types": "../../contracts/sdk.d.ts",
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.esm.config.ts",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "pack": "node scripts/pack-sdk.mjs",
+    "release": "sh scripts/release-sdk.sh"
   },
   "dependencies": {
     "sip.js": "^0.21.2",

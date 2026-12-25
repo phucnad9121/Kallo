@@ -32,6 +32,9 @@ type callState struct {
 	startedAt   time.Time
 	answeredAt  time.Time
 	recording   string
+	// sipCallIDs: SIP Call-ID của từng chân PJSIP theo số máy nhánh, từ UserEvent KalloCallTrace.
+	sipCallIDs   map[string]string
+	firstSipCall string
 }
 
 // CallTracker gom chuỗi sự kiện AMI theo Linkedid để dựng vòng đời cuộc gọi.
@@ -61,7 +64,8 @@ func (t *CallTracker) Handle(msg Message) []DomainEvent {
 		return nil
 	}
 	ev := msg["Event"]
-	if ev == "Hangup" && t.calls[linkedID] == nil {
+	// Hangup hoặc trace tới sau khi cuộc gọi đã kết thúc không được tạo lại trạng thái.
+	if (ev == "Hangup" || ev == "UserEvent") && t.calls[linkedID] == nil {
 		return nil
 	}
 	if t.snapshotID != "" {
@@ -140,7 +144,9 @@ func (t *CallTracker) Handle(msg Message) []DomainEvent {
 				cs.answered = true
 				cs.disposition = "ANSWERED"
 				cs.answeredAt = t.now()
-				if cs.agentExt == "" {
+				// Chỉ lấy nhân viên từ kênh đích thật; DialEnd suy ra từ snapshot (gọi vào ứng dụng như 600,
+				// không có Dial) không có DestChannel và không được gán số ứng dụng làm nhân viên.
+				if cs.agentExt == "" && msg["DestChannel"] != "" {
 					cs.agentExt = extractExt(msg["DestChannel"], cs.callee)
 				}
 				out = append(out, DomainEvent{
@@ -167,6 +173,20 @@ func (t *CallTracker) Handle(msg Message) []DomainEvent {
 			}
 		}
 
+	case "UserEvent":
+		// Trace do dialplan phát cho chân gọi vào (sub-tenant) và chân máy nhánh được gọi (pre-dial/queue gosub).
+		if msg["UserEvent"] == "KalloCallTrace" && msg["SipCallId"] != "" {
+			if cs.sipCallIDs == nil {
+				cs.sipCallIDs = make(map[string]string)
+			}
+			if ext := extractExt(msg["Channel"], ""); ext != "" {
+				cs.sipCallIDs[ext] = msg["SipCallId"]
+			}
+			if cs.firstSipCall == "" {
+				cs.firstSipCall = msg["SipCallId"]
+			}
+		}
+
 	case "Hangup":
 		delete(cs.channels, msg["Channel"])
 		if len(cs.channels) == 0 && t.snapshotID == "" {
@@ -178,6 +198,17 @@ func (t *CallTracker) Handle(msg Message) []DomainEvent {
 		out = append(out, t.handleExtended(cs, msg)...)
 	}
 	return out
+}
+
+// sipCallID chọn chân trình duyệt mà softphone của nhân viên đang giữ: máy nhánh đã nghe máy, máy nhánh
+// gọi đi, rồi máy nhánh được gọi (cuộc gọi đến chưa ai nghe); cuối cùng là chân đầu tiên có trace.
+func (cs *callState) sipCallID() string {
+	for _, ext := range []string{cs.agentExt, cs.caller, cs.callee} {
+		if id := cs.sipCallIDs[ext]; ext != "" && id != "" {
+			return id
+		}
+	}
+	return cs.firstSipCall
 }
 
 func (cs *callState) tenant() string {
@@ -232,6 +263,7 @@ func (t *CallTracker) finalize(cs *callState) DomainEvent {
 			Caller:        cs.caller,
 			Callee:        cs.callee,
 			AgentExt:      cs.agentExt,
+			SipCallId:     cs.sipCallID(),
 			Queue:         cs.queue,
 			Disposition:   disp,
 			Duration:      dur,

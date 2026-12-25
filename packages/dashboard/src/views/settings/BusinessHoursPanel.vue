@@ -11,10 +11,10 @@
         <form @submit.prevent="onSave" class="space-y-4">
           <div class="flex items-center justify-between p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80">
             <div>
-              <div class="text-xs font-semibold text-[#0A0A0A]">Kích hoạt kiểm tra giờ làm việc</div>
+              <div class="text-xs font-semibold text-stone-800">Kích hoạt kiểm tra giờ làm việc</div>
               <div class="text-[11px] text-stone-500">Ngoài khung giờ sẽ tự động chuyển vào hộp thư thoại</div>
             </div>
-            <input v-model="form.enabled" type="checkbox" class="w-4 h-4 accent-[#0A0A0A]" />
+            <input v-model="form.enabled" type="checkbox" class="w-4 h-4 accent-accent" />
           </div>
 
           <div class="grid gap-4 sm:grid-cols-3">
@@ -34,7 +34,7 @@
             <BaseButton type="submit" :loading="saving" icon="fa-solid fa-floppy-disk">
               {{ saving ? 'Đang lưu...' : 'Lưu giờ làm việc' }}
             </BaseButton>
-            <span v-if="savedMsg" class="text-xs font-semibold text-emerald-700">
+            <span v-if="savedMsg" class="text-xs font-semibold text-green-700">
               <i class="fa-solid fa-circle-check mr-1"></i>{{ savedMsg }}
             </span>
           </div>
@@ -44,11 +44,11 @@
       <BaseCard class="lg:col-span-5" title="Hộp thư thoại & Chuyển tiếp" icon="fa-solid fa-voicemail">
         <div class="space-y-3 text-xs text-stone-600">
           <div class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 space-y-1">
-            <div class="font-semibold text-[#0A0A0A]">Đầu số Voicemail nội bộ</div>
+            <div class="font-semibold text-stone-800">Đầu số Voicemail nội bộ</div>
             <div class="font-mono text-stone-500">1901 → [voicemail-after-hours] → {{ form.voicemail_box }}</div>
           </div>
           <div class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 space-y-1">
-            <div class="font-semibold text-[#0A0A0A]">Biểu thức Asterisk GotoIfTime</div>
+            <div class="font-semibold text-stone-800">Biểu thức Asterisk GotoIfTime</div>
             <div class="font-mono text-stone-700">GotoIfTime({{ form.start_time }}-{{ form.end_time }},{{ form.days }},*,*?open)</div>
           </div>
           <p class="text-[11px] text-stone-400 leading-relaxed">

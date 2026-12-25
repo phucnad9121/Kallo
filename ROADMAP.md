@@ -179,24 +179,24 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 - [x] **P2-1:** Loại bỏ toàn bộ mật khẩu dev cố định (AMI, Postgres, Redis, Admin, TURN) — bắt buộc nạp từ secrets/biến môi trường và kiểm tra khi khởi động.
 - [x] **P2-2:** Chống dò mật khẩu SIP (Fail2ban / giới hạn đăng nhập PJSIP, tường lửa cổng) bảo vệ máy chủ khi mở ra internet.
 - [x] **P2-3:** Sao lưu & khôi phục tự động (Backup/Restore) PostgreSQL + volume ghi âm, kèm chính sách tự động xóa file ghi âm quá hạn (Retention Policy).
-- [ ] **P2-4:** Log tập trung, giám sát sức khỏe dịch vụ và cảnh báo tức thì khi Asterisk hoặc AMI Adapter ngắt kết nối; quy trình triển khai lặp lại (`deploy` production).
-- [ ] **P2-5:** Quyền riêng tư dữ liệu cuộc gọi: phát thông báo ghi âm đầu cuộc gọi, bật/tắt gửi audio sang AI bên ngoài theo tenant và che thông tin nhạy cảm (PII).
+- [x] **P2-4:** Log tập trung, giám sát sức khỏe dịch vụ và cảnh báo tức thì khi Asterisk hoặc AMI Adapter ngắt kết nối; quy trình triển khai lặp lại (`deploy` production). → `internal/monitor` (lỗi 2 lần liên tiếp mới báo, báo cả khi hồi phục) gửi webhook/Telegram; log json-file xoay vòng 10 MB×5; `make deploy` (sao lưu, build, đợi `/ready`). `go test ./internal/monitor` đạt; dừng Asterisk local thấy cảnh báo down/up.
+- [x] **P2-5:** Quyền riêng tư dữ liệu cuộc gọi: phát thông báo ghi âm đầu cuộc gọi, bật/tắt gửi audio sang AI bên ngoài theo tenant và che thông tin nhạy cảm (PII). → `PUT /api/v1/pbx/privacy` (`recording_notice`, `ai_enabled`, `redact_pii`), `[sub-record]` phát `rec-notice.wav` theo AstDB `pbx/<tenant>/rec_notice`; `go test ./internal/ai ./internal/httpapi` và `verify-e2e.mjs` đạt. *(Còn chờ file thu âm lời thông báo tiếng Việt.)*
 
 ## Phase 3 — Multi-tenant thật, Token SDK & Chiến dịch gọi ra
 - [x] **P3-1:** Multi-tenant thật ở tầng Asterisk: tách riêng context dialplan, hàng đợi, lời chào IVR và máy nhánh theo từng doanh nghiệp (không chỉ dừng ở cột `tenant_id` trong DB). → endpoint `<số>@<tenant>.<suffix>`, `node scripts/verify-tenancy.mjs` đạt (hai tenant cùng số 101 không lẫn cuộc gọi/token/CDR).
 - [x] **P3-1b:** API tạo tenant (`POST /api/v1/tenants`), sinh `queues.conf` theo tenant, lời chào IVR theo tenant, định tuyến DID vào đúng tenant qua AstDB → `node scripts/verify-tenancy.mjs` 18/18. Trunk/DID/định tuyến lưu bảng `pbx_config`, nạp lại và đồng bộ AstDB khi khởi động.
 - [x] **P3-2:** Cấp phát `voice-token` ngắn hạn từ Backend cho `<voice-widget>` / `VoiceSDK` thay vì truyền trực tiếp mật khẩu SIP xuống trình duyệt.
-- [ ] **P3-3:** Chiến dịch gọi ra tự động (Outbound Campaign): nhập danh sách khách hàng, phân bổ cho Agent, theo dõi tiến độ, tỉ lệ kết nối và hẹn gọi lại.
+- [x] **P3-3:** Chiến dịch gọi ra tự động (Outbound Campaign): nhập danh sách khách hàng, phân bổ cho Agent, theo dõi tiến độ, tỉ lệ kết nối và hẹn gọi lại. → `internal/campaign` gọi nhân viên rảnh trước, nhấc máy mới quay khách (`[campaign-dial]`), giới hạn ngày/giờ, thử lại, hẹn gọi lại, danh sách không gọi; trang `/app/campaigns`; `node scripts/verify-campaign.mjs` đạt. *(Còn chờ trunk để gọi số thật.)*
 
 ## Phase 4 — Hạ tầng HTTPS/WSS & Chất lượng cuộc gọi ngoài đời (cần tên miền + VPS)
-- [ ] **P4-1:** Chuyển `ws://localhost` sang `wss://` và `https://` với tên miền & chứng chỉ TLS thật (Nginx/Caddy + Let's Encrypt) để Safari và điện thoại di động cấp quyền micro. *(Đã có Caddy `--profile prod`: `/api`, `/ws`, `wss /sip`, HSTS; thử với `localhost` đạt, còn chờ tên miền thật.)*
-- [ ] **P4-2:** Cấu hình Coturn với `external-ip` công khai chuẩn trên VPS, mở đúng dải cổng UDP/TLS. *(Đã có `TURN_EXTERNAL_IP`, `TURN_URLS` trả kèm voice-token, tường lửa; còn chờ VPS để thử `relay`.)*
+- [x] **P4-1:** Chuyển `ws://localhost` sang `wss://` và `https://` với tên miền & chứng chỉ TLS thật (Nginx/Caddy + Let's Encrypt) để Safari và điện thoại di động cấp quyền micro. *(Đã có Caddy `--profile prod`: `/api`, `/ws`, `wss /sip`, HSTS; đạt trên `call-staging.ommicom.com`: chứng chỉ Let's Encrypt, `wss /sip` 101.)*
+- [ ] **P4-2:** Cấu hình Coturn với `external-ip` công khai chuẩn trên VPS, mở đúng dải cổng UDP/TLS. *(Đã có `TURN_EXTERNAL_IP`, `TURN_URLS` trả kèm voice-token, tường lửa; đã chạy trên VPS `turn-staging.ommicom.com`, gọi thực tế ổn; còn chờ đo `relay` ép buộc từ mạng ngoài.)*
 - [ ] **P4-3:** Kiểm thử thực chiến ngoài đời: mạng yếu, mất gói (packet loss), chuyển mạng Wi-Fi ↔ 4G giữa cuộc gọi, tai nghe Bluetooth và mở nhiều tab song song.
 
 ## Phase 5 — Đường dây thật (SIP Trunk), Kiểm thử tải & Tối ưu chi phí AI
 - [ ] **P5-1:** Đấu nối SIP Trunk thật (Viettel / VNPT / FPT) cho đầu số 1900 / 024 / 028 gọi vào & gọi ra số điện thoại thật theo kiến trúc cắm-rút trong `pjsip.conf`.
 - [ ] **P5-2:** Rà soát tuân thủ quy định pháp lý hiện hành về VoIP, đầu số và thông báo ghi âm cuộc gọi.
-- [ ] **P5-3:** Kiểm thử tải (Load Test bằng `sipp` / kịch bản đồng thời) xác định ngưỡng cuộc gọi đồng thời thực tế của 1 node Asterisk + Backend.
+- [ ] **P5-3:** Kiểm thử tải (Load Test bằng `sipp` / kịch bản đồng thời) xác định ngưỡng cuộc gọi đồng thời thực tế của 1 node Asterisk + Backend. *(Đã có `make load-test`; máy dev: trần 51 cuộc do dải RTP 10000–10100, nới dải thì 800 cuộc ghi âm vẫn đạt ~1,9 lõi; còn chờ đo WebRTC/SRTP + CDR trên VPS, xem `docs/ARCHITECTURE.md`.)*
 - [ ] **P5-4:** Đo độ chính xác STT tiếng Việt trên ghi âm điện thoại PSTN thật (8 kHz) và tính toán chi phí AI thực tế trên mỗi phút / cuộc gọi.
 
 ---

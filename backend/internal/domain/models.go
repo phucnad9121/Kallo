@@ -34,6 +34,14 @@ type Extension struct {
 	RingTimeout int `json:"ring_timeout"`
 }
 
+// BlacklistEntry là một số điện thoại bị chặn của tenant.
+type BlacklistEntry struct {
+	TenantID  string    `json:"-"`
+	Number    string    `json:"number"`
+	Reason    string    `json:"reason"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
 type Queue struct {
 	ID       string   `json:"id"`
 	TenantID string   `json:"tenant_id"`
@@ -50,6 +58,9 @@ type CallLog struct {
 	Caller        string    `json:"caller"`
 	Callee        string    `json:"callee"`
 	AgentID       string    `json:"agent_id,omitempty"`
+	// SipCallID là SIP Call-ID chân trình duyệt của máy nhánh xử lý cuộc gọi; hệ thống ngoài (CRM)
+	// dùng nó để ghép ghi chú lưu từ softphone (CallInfo.sipCallId) với CDR này.
+	SipCallID     string    `json:"sip_call_id,omitempty"`
 	QueueID       string    `json:"queue_id,omitempty"`
 	Disposition   string    `json:"disposition"`
 	Duration      int       `json:"duration"`

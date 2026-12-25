@@ -50,6 +50,11 @@ func (t *CallTracker) handleSnapshot(msg Message) ([]DomainEvent, bool) {
 			// Snapshot không cung cấp thời điểm answer chính xác: không suy từ Duration.
 			out = append(out, t.Handle(copy)...)
 		}
+		// Nhân viên là máy nhánh đang Up khác người gọi; kênh ứng dụng/trunk không có số máy nhánh.
+		if ext := extractExt(channel, ""); msg["ChannelStateDesc"] == "Up" && cs.agentExt == "" &&
+			ext != cs.caller && isExtNumber(ext) {
+			cs.agentExt = ext
+		}
 		return out, true
 	case "CoreShowChannelsComplete":
 		if t.snapshotID == "" || msg["ActionID"] != t.snapshotID {
@@ -94,4 +99,17 @@ func channelDuration(value string) time.Duration {
 		seconds = seconds*60 + n
 	}
 	return time.Duration(seconds) * time.Second
+}
+
+// isExtNumber: số máy nhánh chỉ gồm chữ số (loại tên trunk như "viettel").
+func isExtNumber(s string) bool {
+	if s == "" {
+		return false
+	}
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
 }

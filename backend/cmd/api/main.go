@@ -21,12 +21,14 @@ import (
 	"github.com/phucnad9121/kallo/backend/internal/ai"
 	"github.com/phucnad9121/kallo/backend/internal/ami"
 	"github.com/phucnad9121/kallo/backend/internal/auth"
+	"github.com/phucnad9121/kallo/backend/internal/campaign"
 	"github.com/phucnad9121/kallo/backend/internal/cdr"
 	"github.com/phucnad9121/kallo/backend/internal/config"
 	"github.com/phucnad9121/kallo/backend/internal/contracts"
 	"github.com/phucnad9121/kallo/backend/internal/db"
 	"github.com/phucnad9121/kallo/backend/internal/domain"
 	"github.com/phucnad9121/kallo/backend/internal/httpapi"
+	"github.com/phucnad9121/kallo/backend/internal/monitor"
 	"github.com/phucnad9121/kallo/backend/internal/provisioning"
 	"github.com/phucnad9121/kallo/backend/internal/realtime"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
@@ -53,6 +55,8 @@ func main() {
 		insStore ai.InsightStore             = ai.NewMemoryInsightStore()
 		tenants  repository.TenantStore      = repository.NewMemoryTenantStore()
 		pbxCfg   repository.PBXConfigStore   = repository.NewMemoryPBXConfigStore()
+		blockDB  repository.BlacklistStore   // nil khi không có Postgres: chỉ giữ trong bộ nhớ
+		campDB   campaign.Store              = campaign.NewMemoryStore()
 		sqlDB    *sql.DB
 	)
 	if cfg.DatabaseURL != "" {
@@ -77,6 +81,8 @@ func main() {
 		integ = pg
 		tenants = pg
 		pbxCfg = pg
+		blockDB = pg
+		campDB = campaign.PGStore{DB: sqlDB}
 		logger.Info("postgres connected and migrated")
 	}
 
@@ -111,6 +117,8 @@ func main() {
 		}
 	}
 	go dispatcher.Run(ctx)
+	var onAMIUp atomic.Value  // func(context.Context), gán sau khi dựng API: đẩy lại dữ liệu AstDB khi AMI nối lại
+	var dialer atomic.Pointer[campaign.Dialer] // chiến dịch gọi ra, gán sau khi dựng API
 	var callView atomic.Value // func(domain.CallLog) httpapi.CallView, gán sau khi dựng API
 	aiWorker.SetNotifier(aiDoneFanout{bridge: bridge, dispatcher: dispatcher, insights: insStore, store: store})
 
@@ -136,6 +144,9 @@ func main() {
 					_, _ = c.SendAction(probe, map[string]string{"Action": "PJSIPShowEndpoints"})
 				}
 				reconcile()
+				if sync, ok := onAMIUp.Load().(func(context.Context)); ok {
+					sync(cctx)
+				}
 				runPeriodic(cctx, 15*time.Second, func(context.Context) { reconcile() })
 			},
 		})
@@ -155,9 +166,21 @@ func main() {
 					if ev["Event"] == "UserEvent" && ev["UserEvent"] == "KalloCallTrace" {
 						logger.Info("voice call correlation", "tenant_id", ev["Tenant"], "sip_call_id", ev["SipCallId"], "linked_id", ev["Linkedid"], "unique_id", ev["Uniqueid"])
 					}
+					if d := dialer.Load(); d != nil && ev["Event"] == "UserEvent" && ev["UserEvent"] == "KalloCampaign" {
+						if ev["Stage"] == "agent" {
+							d.OnAgentAnswered(ev["Linkedid"])
+						} else {
+							d.OnCustomerResult(ev["Linkedid"], ev["DialStatus"], ev["AnsweredTime"])
+						}
+					}
 					for _, de := range tracker.Handle(ev) {
 						if de.Type == "call.ended" {
 							ended := de.Payload.(contracts.CallEnded)
+							if d := dialer.Load(); d != nil && !d.OnCallEnded(&ended) {
+								// Nhân viên không nhấc máy: khách chưa được gọi, không tạo CDR.
+								_ = bridge.PublishDomainEvent(de.TenantID, de)
+								continue
+							}
 							_ = ami.AttachRecording(cfg.RecordingsDir, &ended)
 							de.Payload = ended
 							_, saveErr := ingestor.SaveFromCallEnded(de.TenantID, ended)
@@ -214,6 +237,8 @@ func main() {
 		}),
 		// queues.conf phụ đặt cạnh file máy nhánh (cùng volume pjsip_generated).
 		httpapi.WithPBXConfigStore(pbxCfg),
+		httpapi.WithBlacklistStore(blockDB),
+		httpapi.WithCampaigns(campDB),
 		httpapi.WithGreetingsDir(cfg.GreetingsDir),
 		httpapi.WithTenants(tenants, &provisioning.QueueProvisioner{
 			OutPath:  filepath.Join(filepath.Dir(cfg.PJSIPGeneratedOut), "queues.conf"),
@@ -237,6 +262,12 @@ func main() {
 		}
 	}
 
+	// Giám sát nền: báo ngay khi Asterisk/AMI/Postgres/Redis mất kết nối và khi hồi phục.
+	go (&monitor.Monitor{
+		Checks: checks, Interval: cfg.HealthInterval, FailThreshold: 2,
+		Notifiers: alertNotifiers(cfg), Logger: logger,
+	}).Run(ctx)
+
 	apiSrv := httpapi.NewServer(logger, opts...)
 	// Trunk/DID/định tuyến đã lưu: nạp lại và đẩy khóa did/didroute vào AstDB.
 	if n, err := apiSrv.LoadTelecom(ctx); err != nil {
@@ -245,6 +276,22 @@ func main() {
 		logger.Info("pbx config loaded", "dids_synced", n)
 	}
 	callView.Store(apiSrv.CallView)
+	if n, err := apiSrv.LoadBlacklist(); err != nil {
+		// Chạy tiếp với danh sách rỗng sẽ cho số bị chặn gọi vào mà không ai biết: dừng để khởi động lại.
+		logger.Error("load blacklist failed", "error", err)
+		os.Exit(1)
+	} else {
+		logger.Info("blacklist loaded", "count", n)
+	}
+	syncBlacklist := func(ctx context.Context) {
+		sctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		if err := apiSrv.SyncBlacklist(sctx); err != nil {
+			logger.Warn("sync blacklist to astdb failed", "error", err)
+		}
+	}
+	onAMIUp.Store(syncBlacklist)
+	go syncBlacklist(ctx)
 	if amiCtrl != nil {
 		// AstDB mất khi container Asterisk được tạo lại: đẩy lại thời gian đổ chuông.
 		logger.Info("ring timeouts synced to astdb", "count", apiSrv.SyncRingTimeouts(ctx))
@@ -258,6 +305,14 @@ func main() {
 		}
 	}
 	go apiSrv.RunVoiceTokenRevoker(ctx)
+	if amiCtrl != nil {
+		d := &campaign.Dialer{
+			Store: campDB, Orig: amiCtrl, Logger: logger,
+			State: apiSrv.CampaignAgentState, Blocked: apiSrv.NumberBlocked,
+		}
+		dialer.Store(d)
+		go runPeriodic(ctx, 2*time.Second, d.Tick)
+	}
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           apiSrv,
@@ -318,4 +373,16 @@ func (f aiDoneFanout) PublishAIDone(tenantID string, d contracts.CallAIDone) err
 	}
 	f.dispatcher.Publish(tenantID, webhook.EventCallAIDone, payload)
 	return err
+}
+
+// alertNotifiers dựng các kênh cảnh báo đã cấu hình; không cấu hình thì chỉ ghi log.
+func alertNotifiers(cfg config.Config) []monitor.Notifier {
+	var out []monitor.Notifier
+	if cfg.AlertWebhookURL != "" {
+		out = append(out, monitor.WebhookNotifier{URL: cfg.AlertWebhookURL, Env: cfg.AlertEnv})
+	}
+	if cfg.AlertTelegramBot != "" && cfg.AlertTelegramChat != "" {
+		out = append(out, monitor.TelegramNotifier{Token: cfg.AlertTelegramBot, ChatID: cfg.AlertTelegramChat, Env: cfg.AlertEnv})
+	}
+	return out
 }

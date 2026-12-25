@@ -49,6 +49,12 @@ func (s *Server) handleSetAgentStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	if key := c.TenantID + "/" + req.Extension; paused {
+		s.breaks.Store(key, true)
+	} else {
+		s.breaks.Delete(key)
+	}
+
 	// 2. Cập nhật presence trong Redis và đẩy sự kiện agent.status qua WebSocket
 	state := contracts.AgentPresence{
 		AgentId:   c.Sub,

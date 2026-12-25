@@ -92,6 +92,7 @@ curl http://127.0.0.1:8081/ready
 | `PUBLIC_BASE_URL`, `RECORDING_URL_TTL` | Địa chỉ gốc và thời hạn link ghi âm ký tạm thời | `http://localhost:8081`, `1h` |
 | `GROQ_API_KEY`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Cấu hình pipeline AI | `llama-3.3-70b-versatile` |
 | `KALLO_DOMAIN`, `ACME_EMAIL` | TLS qua Caddy cho `--profile prod` | `localhost` |
+| `ALERT_WEBHOOK_URL`, `ALERT_TELEGRAM_BOT_TOKEN`, `ALERT_TELEGRAM_CHAT_ID`, `ALERT_ENV` | Cảnh báo khi Asterisk/AMI/Postgres/Redis mất kết nối (chu kỳ `HEALTH_INTERVAL`); triển khai lại bằng `make deploy` | trống = chỉ ghi log |
 | `BACKUP_HOUR`, `BACKUP_KEEP`, `RECORDING_RETENTION_DAYS` | Lịch sao lưu và thời gian giữ ghi âm | `2`, `7`, `0` (giữ mãi) |
 
 Các cổng dịch vụ nội bộ chỉ mở trên `127.0.0.1` khi dev.
@@ -122,7 +123,7 @@ Build: `cd packages/sdk && npm install && npm run build`. Đầy đủ phương 
 | Nhóm | Endpoint (tiền tố `/api/v1`) |
 |---|---|
 | Xác thực & sức khỏe | `POST /auth/login`, `GET /health`, `GET /ready` |
-| Tài nguyên tổng đài | `/extensions`, `/queues`, `/agents`, `/blacklist`, `/pbx/{trunks,dids,routes,ring-groups,greeting,business-hours}`, `/tenants` |
+| Tài nguyên tổng đài | `/extensions`, `/queues`, `/agents`, `/blacklist`, `/pbx/{trunks,dids,routes,ring-groups,greeting,business-hours,privacy}`, `/tenants` |
 | Cuộc gọi & thống kê | `/calls`, `/calls/{id}/recording`, `/calls/{id}/insight`, `/calls/chanspy`, `/callbacks`, `/stats/{daily,agents,sla}` |
 | Voice | `POST /voice-token` |
 | Tích hợp (API key) | `/integration/{verify,api-keys,webhooks,extensions}`, `/calls/lookup`, `/recordings/{id}` có chữ ký |

@@ -9,13 +9,13 @@
         <form class="space-y-3.5" @submit.prevent="create">
           <BaseInput v-model="form.id" label="Mã tenant" placeholder="acme" required />
           <BaseInput v-model="form.name" label="Tên doanh nghiệp" placeholder="Công ty ACME" required />
-          <BaseInput v-model="form.admin_email" label="Email quản trị" type="email" placeholder="admin@acme.vn" required />
-          <BaseInput v-model="form.admin_password" label="Mật khẩu quản trị (tối thiểu 10 ký tự)" type="password" required />
+          <BaseInput v-model="form.admin_email" label="Email quản trị" type="email" placeholder="admin@acme.vn" autocomplete="off" required />
+          <BaseInput v-model="form.admin_password" label="Mật khẩu quản trị (tối thiểu 10 ký tự)" type="password" autocomplete="new-password" required />
           <p class="text-xs text-stone-500">Mã tenant gồm chữ thường, số và dấu gạch ngang; dùng làm domain SIP <span class="font-mono">&lt;mã&gt;.{{ suffix }}</span>, không đổi được sau khi tạo.</p>
           <BaseButton type="submit" icon="fa-solid fa-building-circle-check" class="w-full" :disabled="busy">Tạo doanh nghiệp</BaseButton>
         </form>
         <div v-if="created" class="mt-4 p-4 rounded-2xl bg-[#FAFAF9] border border-stone-200 text-sm space-y-1">
-          <p class="font-semibold text-[#0A0A0A]"><i class="fa-solid fa-circle-check text-emerald-500 mr-1"></i>Đã tạo {{ created.tenant.name }}</p>
+          <p class="font-semibold text-stone-800"><i class="fa-solid fa-circle-check text-green-500 mr-1"></i>Đã tạo {{ created.tenant.name }}</p>
           <p class="text-stone-600">Domain SIP: <span class="font-mono">{{ created.sip_domain }}</span></p>
           <p class="text-stone-600">Đăng nhập: <span class="font-mono">{{ created.admin_email }}</span></p>
           <p class="text-stone-600">Hàng đợi: <span class="font-mono">{{ created.queues.join(', ') }}</span></p>
@@ -33,7 +33,7 @@
           </thead>
           <tbody class="divide-y divide-stone-100">
             <tr v-for="t in tenants" :key="t.id">
-              <td class="px-5 py-3 font-mono font-bold text-[#0A0A0A]">{{ t.id }}</td>
+              <td class="px-5 py-3 font-mono font-bold text-stone-800">{{ t.id }}</td>
               <td class="px-5 py-3 text-stone-700">{{ t.name }}</td>
               <td class="px-5 py-3 font-mono text-stone-600">{{ t.sip_domain }}</td>
               <td class="px-5 py-3 text-stone-500">{{ new Date(t.created_at).toLocaleDateString('vi-VN') }}</td>

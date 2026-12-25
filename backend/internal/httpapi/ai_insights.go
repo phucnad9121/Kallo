@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/phucnad9121/kallo/backend/internal/ai"
@@ -60,6 +61,10 @@ func (s *Server) handleReanalyzeCall(w http.ResponseWriter, r *http.Request) {
 		TenantID:      call.TenantID,
 		RecordingPath: call.RecordingPath,
 	}); err != nil {
+		if errors.Is(err, ai.ErrAIDisabled) {
+			writeError(w, http.StatusForbidden, "ai analysis disabled by privacy settings")
+			return
+		}
 		writeError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

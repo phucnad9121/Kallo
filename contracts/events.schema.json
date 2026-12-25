@@ -58,6 +58,7 @@
         "caller": { "type": "string" },
         "callee": { "type": "string" },
         "agent_ext": { "type": "string" },
+        "sip_call_id": { "type": "string", "description": "SIP Call-ID chân trình duyệt của máy nhánh xử lý cuộc gọi (khớp CallInfo.sipCallId của SDK)" },
         "queue": { "type": "string" },
         "disposition": { "type": "string", "enum": ["ANSWERED", "NO_ANSWER", "BUSY", "FAILED", "ABANDONED"] },
         "duration": { "type": "integer", "minimum": 0 },

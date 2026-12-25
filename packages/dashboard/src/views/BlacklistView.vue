@@ -34,7 +34,7 @@
         >
           <div v-if="items.length" class="overflow-x-auto">
             <table class="w-full text-sm text-left">
-              <thead class="bg-slate-50/80 text-slate-500 text-xs uppercase border-b border-slate-100">
+              <thead class="bg-stone-50/80 text-stone-500 text-xs uppercase border-b border-stone-100">
                 <tr>
                   <th class="px-6 py-3.5">Số bị chặn</th>
                   <th class="px-6 py-3.5">Lý do</th>
@@ -42,11 +42,11 @@
                   <th class="px-6 py-3.5 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
+              <tbody class="divide-y divide-stone-100">
                 <tr v-for="item in items" :key="item.number" class="hover:bg-red-50/30 transition">
                   <td class="px-6 py-3.5 font-mono font-bold text-red-700">{{ item.number }}</td>
-                  <td class="px-6 py-3.5 text-slate-700">{{ item.reason }}</td>
-                  <td class="px-6 py-3.5 text-xs text-slate-500">{{ formatDate(item.created_at) }}</td>
+                  <td class="px-6 py-3.5 text-stone-700">{{ item.reason }}</td>
+                  <td class="px-6 py-3.5 text-xs text-stone-500">{{ formatDate(item.created_at) }}</td>
                   <td class="px-6 py-3.5 text-right">
                     <BaseButton variant="secondary" size="sm" icon="fa-solid fa-unlock" @click="onRemove(item.number)">
                       Gỡ chặn
@@ -58,7 +58,7 @@
           </div>
           <EmptyState
             v-else
-            icon="fa-solid fa-shield-check"
+            icon="fa-solid fa-shield-halved"
             title="Chưa có số nào bị chặn"
             description="Nhập số điện thoại ở khung bên trái để chặn cuộc gọi spam ngay tại tổng đài."
           />
@@ -71,6 +71,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 import { apiFetch } from '../api/client';
+import { useToast } from '../composables/useToast';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -87,6 +88,12 @@ const items = ref<BlacklistEntry[]>([]);
 const number = ref('');
 const reason = ref('');
 const saving = ref(false);
+const { show } = useToast();
+
+function fail(e: unknown, action: string) {
+  const invalid = String(e).includes('must have 2-15 digits');
+  show(invalid ? 'Số điện thoại không hợp lệ (2-15 chữ số)' : `Chưa ${action} được, hãy thử lại`, 'fa-solid fa-triangle-exclamation');
+}
 
 async function load() {
   items.value = (await apiFetch<BlacklistEntry[]>('/blacklist').catch(() => [])) || [];
@@ -102,13 +109,19 @@ async function onAdd() {
     number.value = '';
     reason.value = '';
     await load();
+  } catch (e) {
+    fail(e, 'chặn');
   } finally {
     saving.value = false;
   }
 }
 
 async function onRemove(num: string) {
-  await apiFetch(`/blacklist/${encodeURIComponent(num)}`, { method: 'DELETE' });
+  try {
+    await apiFetch(`/blacklist/${encodeURIComponent(num)}`, { method: 'DELETE' });
+  } catch (e) {
+    fail(e, 'gỡ chặn');
+  }
   await load();
 }
 

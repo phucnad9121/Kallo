@@ -85,3 +85,11 @@ flowchart LR
 - Tạo tenant: `POST /api/v1/tenants` (admin tenant `default`) tạo admin và queue; backend sinh `pjsip_generated/queues.conf`.
   Số DID gọi vào: AstDB `did/<số>` = tenant, `didroute/<số>` = đích; ring group `rg/<tenant>/<7XX>`; lời chào tải lên vào volume `tenant_sounds`.
 - `domain_alias` cho `localhost`/`127.0.0.1` giữ tương thích softphone đăng nhập bằng mật khẩu của tenant `default`.
+
+## Ngưỡng tải 1 node (`make load-test`)
+SIPp gọi vào endpoint tạm `loadtest` (tự tạo/xóa), số 1001 = phát âm thanh + MixMonitor 2 chiều, giữ máy 30s.
+Đo ngày 2026-12-24 trên Docker Desktop 4 vCPU (máy dev), RTP thường không SRTP, không CDR/AI:
+- Cấu hình hiện tại `rtp.conf` 10000–10100: **tối đa 51 cuộc đồng thời**, cuộc thứ 52 trở đi bị từ chối (hết cổng RTP); CPU Asterisk ~53% của 1 lõi.
+- Nới tạm dải RTP 10000–20000: 100/200/400/600/800 cuộc đều đạt 100%, CPU đỉnh ~1,9 lõi, RAM ~340 MB ở 800 cuộc.
+- Nút thắt là dải cổng RTP, không phải CPU. Production cần nới `rtpstart/rtpend` + cổng compose + tường lửa (mỗi cuộc 2 cổng/kênh).
+- Chưa tính: WebRTC DTLS-SRTP (tốn CPU hơn), cuộc gọi bắc cầu 2 bên, ghi CDR/AI của backend; cần đo lại trên VPS đích.

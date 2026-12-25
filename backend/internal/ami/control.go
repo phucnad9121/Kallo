@@ -59,6 +59,37 @@ func (c *Controller) Originate(ctx context.Context, agentExt, targetNumber, dial
 	return nil
 }
 
+// CampaignOriginate gọi máy nhân viên trước; nhấc máy thì dialplan [campaign-dial] mới quay số khách.
+// linkedID được đặt làm Uniqueid của kênh nên cũng là Linkedid của cả cuộc gọi. Softphone hiện số khách.
+func (c *Controller) CampaignOriginate(ctx context.Context, tenantID, agent, phone, linkedID, label string) error {
+	// Tên hiển thị nằm trong header AMI và SIP: bỏ ký tự điều khiển và dấu ngoặc.
+	label = strings.Map(func(r rune) rune {
+		if r < ' ' || strings.ContainsRune(`"<>\`, r) {
+			return -1
+		}
+		return r
+	}, label)
+	resp, err := c.sender.SendAction(ctx, map[string]string{
+		"Action":    "Originate",
+		"Channel":   "PJSIP/" + tenancy.Endpoint(tenantID, agent),
+		"ChannelId": linkedID,
+		"Context":   "campaign-dial",
+		"Exten":     phone,
+		"Priority":  "1",
+		"Timeout":   "25000", // ms đổ chuông nhân viên
+		"Variable":  "TENANT=" + tenantID + ",CAMPAIGN_AGENT=" + agent,
+		"CallerID":  fmt.Sprintf("%s <%s>", label, phone),
+		"Async":     "true",
+	})
+	if err != nil {
+		return err
+	}
+	if resp["Response"] != "Success" {
+		return fmt.Errorf("campaign originate failed: %s", resp["Message"])
+	}
+	return nil
+}
+
 // Hangup ngắt một kênh đang hoạt động.
 func (c *Controller) Hangup(ctx context.Context, channel string) error {
 	resp, err := c.sender.SendAction(ctx, map[string]string{
@@ -184,7 +215,8 @@ func (c *Controller) DBDel(ctx context.Context, family, key string) error {
 	if err != nil {
 		return err
 	}
-	if resp["Response"] == "Error" {
+	// Khóa không tồn tại cũng trả Error "Database entry not found": coi như đã xóa.
+	if resp["Response"] == "Error" && !strings.Contains(resp["Message"], "not found") {
 		return fmt.Errorf("dbdel failed: %s", resp["Message"])
 	}
 	return nil

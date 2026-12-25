@@ -49,8 +49,8 @@
             class="px-3 py-1 rounded-full text-xs font-semibold transition border"
             :class="
               disposition === tab.value
-                ? 'bg-[#16A34A] text-white border-[#16A34A]'
-                : 'bg-white text-slate-600 border-slate-200 hover:border-stone-400 hover:text-[#0A0A0A]'
+                ? 'bg-accent text-white border-accent'
+                : 'bg-white text-stone-600 border-stone-200 hover:border-stone-400 hover:text-accent-ink'
             "
           >
             {{ tab.label }}
@@ -98,7 +98,7 @@
     <BaseCard title="Danh sách cuộc gọi" :subtitle="`Trang ${page} / ${totalPages}`" icon="fa-solid fa-table-list" no-padding>
       <div v-if="items.length" class="overflow-x-auto">
         <table class="w-full text-sm text-left">
-          <thead class="bg-slate-50/80 text-slate-500 text-xs uppercase border-b border-slate-100">
+          <thead class="bg-stone-50/80 text-stone-500 text-xs uppercase border-b border-stone-100">
             <tr>
               <th class="px-6 py-3.5">Thời gian</th>
               <th class="px-6 py-3.5">Người gọi</th>
@@ -108,17 +108,17 @@
               <th class="px-6 py-3.5 text-right">Ghi âm & AI</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-slate-100">
+          <tbody class="divide-y divide-stone-100">
             <tr v-for="c in items" :key="c.id" class="hover:bg-stone-50/70 transition">
-              <td class="px-6 py-3.5 text-xs text-slate-500 whitespace-nowrap">
-                <i class="fa-regular fa-clock mr-1.5 text-slate-400"></i>{{ formatDate(c.ended_at) }}
+              <td class="px-6 py-3.5 text-xs text-stone-500 whitespace-nowrap">
+                <i class="fa-regular fa-clock mr-1.5 text-stone-400"></i>{{ formatDate(c.ended_at) }}
               </td>
               <td class="px-6 py-3.5">
-                <span class="font-mono font-bold text-slate-800">{{ c.caller }}</span>
+                <span class="font-mono font-bold text-stone-800">{{ c.caller }}</span>
               </td>
               <td class="px-6 py-3.5">
-                <span class="inline-flex items-center gap-1.5 font-mono text-slate-700">
-                  <i class="fa-solid fa-arrow-right text-[10px] text-slate-400"></i>
+                <span class="inline-flex items-center gap-1.5 font-mono text-stone-700">
+                  <i class="fa-solid fa-arrow-right text-[10px] text-stone-400"></i>
                   {{ c.callee }}
                 </span>
               </td>
@@ -127,11 +127,11 @@
                   {{ c.disposition }}
                 </BaseBadge>
               </td>
-              <td class="px-6 py-3.5 font-mono text-xs text-slate-600">{{ formatDuration(c.duration) }}</td>
+              <td class="px-6 py-3.5 font-mono text-xs text-stone-600">{{ formatDuration(c.duration) }}</td>
               <td class="px-6 py-3.5 text-right">
                 <RouterLink
                   :to="'/app/calls/' + c.id"
-                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#ECFDF5] hover:bg-[#16A34A] text-[#0A0A0A] hover:text-white text-xs font-semibold transition"
+                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-stone-100 hover:bg-accent text-stone-800 hover:text-white text-xs font-semibold transition"
                 >
                   <i class="fa-solid fa-circle-play"></i>
                   <span>Xem & Nghe</span>
@@ -159,7 +159,7 @@
       >
         Trang trước
       </BaseButton>
-      <span class="px-4 py-1.5 rounded-full bg-white border border-slate-200 text-slate-600 text-xs font-semibold">
+      <span class="px-4 py-1.5 rounded-full bg-white border border-stone-200 text-stone-600 text-xs font-semibold">
         Trang {{ page }} / {{ totalPages }}
       </span>
       <BaseButton
