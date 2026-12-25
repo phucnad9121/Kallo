@@ -21,6 +21,7 @@ import (
 	"github.com/phucnad9121/kallo/backend/internal/ai"
 	"github.com/phucnad9121/kallo/backend/internal/ami"
 	"github.com/phucnad9121/kallo/backend/internal/auth"
+	"github.com/phucnad9121/kallo/backend/internal/campaign"
 	"github.com/phucnad9121/kallo/backend/internal/cdr"
 	"github.com/phucnad9121/kallo/backend/internal/config"
 	"github.com/phucnad9121/kallo/backend/internal/contracts"
@@ -54,6 +55,7 @@ func main() {
 		insStore ai.InsightStore             = ai.NewMemoryInsightStore()
 		tenants  repository.TenantStore      = repository.NewMemoryTenantStore()
 		pbxCfg   repository.PBXConfigStore   = repository.NewMemoryPBXConfigStore()
+		campDB   campaign.Store              = campaign.NewMemoryStore()
 		sqlDB    *sql.DB
 	)
 	if cfg.DatabaseURL != "" {
@@ -78,6 +80,7 @@ func main() {
 		integ = pg
 		tenants = pg
 		pbxCfg = pg
+		campDB = campaign.PGStore{DB: sqlDB}
 		logger.Info("postgres connected and migrated")
 	}
 
@@ -112,6 +115,7 @@ func main() {
 		}
 	}
 	go dispatcher.Run(ctx)
+	var dialer atomic.Pointer[campaign.Dialer] // chiến dịch gọi ra, gán sau khi dựng API
 	var callView atomic.Value // func(domain.CallLog) httpapi.CallView, gán sau khi dựng API
 	aiWorker.SetNotifier(aiDoneFanout{bridge: bridge, dispatcher: dispatcher, insights: insStore, store: store})
 
@@ -156,9 +160,21 @@ func main() {
 					if ev["Event"] == "UserEvent" && ev["UserEvent"] == "KalloCallTrace" {
 						logger.Info("voice call correlation", "tenant_id", ev["Tenant"], "sip_call_id", ev["SipCallId"], "linked_id", ev["Linkedid"], "unique_id", ev["Uniqueid"])
 					}
+					if d := dialer.Load(); d != nil && ev["Event"] == "UserEvent" && ev["UserEvent"] == "KalloCampaign" {
+						if ev["Stage"] == "agent" {
+							d.OnAgentAnswered(ev["Linkedid"])
+						} else {
+							d.OnCustomerResult(ev["Linkedid"], ev["DialStatus"], ev["AnsweredTime"])
+						}
+					}
 					for _, de := range tracker.Handle(ev) {
 						if de.Type == "call.ended" {
 							ended := de.Payload.(contracts.CallEnded)
+							if d := dialer.Load(); d != nil && !d.OnCallEnded(&ended) {
+								// Nhân viên không nhấc máy: khách chưa được gọi, không tạo CDR.
+								_ = bridge.PublishDomainEvent(de.TenantID, de)
+								continue
+							}
 							_ = ami.AttachRecording(cfg.RecordingsDir, &ended)
 							de.Payload = ended
 							_, saveErr := ingestor.SaveFromCallEnded(de.TenantID, ended)
@@ -215,6 +231,7 @@ func main() {
 		}),
 		// queues.conf phụ đặt cạnh file máy nhánh (cùng volume pjsip_generated).
 		httpapi.WithPBXConfigStore(pbxCfg),
+		httpapi.WithCampaigns(campDB),
 		httpapi.WithGreetingsDir(cfg.GreetingsDir),
 		httpapi.WithTenants(tenants, &provisioning.QueueProvisioner{
 			OutPath:  filepath.Join(filepath.Dir(cfg.PJSIPGeneratedOut), "queues.conf"),
@@ -265,6 +282,14 @@ func main() {
 		}
 	}
 	go apiSrv.RunVoiceTokenRevoker(ctx)
+	if amiCtrl != nil {
+		d := &campaign.Dialer{
+			Store: campDB, Orig: amiCtrl, Logger: logger,
+			State: apiSrv.CampaignAgentState, Blocked: apiSrv.NumberBlocked,
+		}
+		dialer.Store(d)
+		go runPeriodic(ctx, 2*time.Second, d.Tick)
+	}
 	httpSrv := &http.Server{
 		Addr:              cfg.HTTPAddr,
 		Handler:           apiSrv,

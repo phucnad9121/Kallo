@@ -361,7 +361,7 @@ const iconModules: NavModule[] = [
       {
         items: [
           { to: '/app/workspace', label: 'Khách hàng & Softphone', icon: 'fa-solid fa-address-book', path: '/app/workspace' },
-          { to: '/app/campaigns', label: 'Chiến dịch gọi ra', icon: 'fa-solid fa-bullhorn', path: '/app/campaigns', soon: true },
+          { to: '/app/campaigns', label: 'Chiến dịch gọi ra', icon: 'fa-solid fa-bullhorn', path: '/app/campaigns' },
         ],
       },
     ],
