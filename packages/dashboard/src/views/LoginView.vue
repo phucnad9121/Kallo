@@ -1,26 +1,26 @@
 <template>
   <div class="min-h-screen flex items-center justify-center bg-[#FDFCFC] p-4">
     <div class="w-full max-w-3xl bg-white border border-stone-200/90 rounded-3xl shadow-[0_20px_60px_rgba(10,10,10,0.08)] overflow-hidden grid md:grid-cols-12">
-      <!-- Left Monochrome Brand Panel -->
-      <div class="md:col-span-5 bg-[#0A0A0A] text-white p-8 flex flex-col justify-between">
+      <!-- Left Brand Panel -->
+      <div class="md:col-span-5 bg-accent-soft border-b md:border-b-0 md:border-r border-accent-line text-stone-800 p-8 flex flex-col justify-between">
         <div class="space-y-4">
           <div>
-            <h1><BrandLogo on-dark class="h-10" /></h1>
-            <p class="text-xs text-stone-400 mt-2">AI Cloud Contact Center</p>
+            <h1><BrandLogo class="h-10" /></h1>
+            <p class="text-xs text-stone-500 mt-2">AI Cloud Contact Center</p>
           </div>
         </div>
 
-        <ul class="space-y-3 text-xs text-stone-300 my-8">
+        <ul class="space-y-3 text-xs text-stone-600 my-8">
           <li class="flex items-center gap-2.5">
-            <i class="fa-solid fa-check text-white text-[11px]"></i>
+            <i class="fa-solid fa-check text-accent text-[11px]"></i>
             <span>Webphone WebRTC tích hợp sẵn</span>
           </li>
           <li class="flex items-center gap-2.5">
-            <i class="fa-solid fa-check text-white text-[11px]"></i>
+            <i class="fa-solid fa-check text-accent text-[11px]"></i>
             <span>Bàn làm việc 3 cột &amp; Screen Pop</span>
           </li>
           <li class="flex items-center gap-2.5">
-            <i class="fa-solid fa-check text-white text-[11px]"></i>
+            <i class="fa-solid fa-check text-accent text-[11px]"></i>
             <span>AI gỡ băng, tóm tắt &amp; chấm điểm</span>
           </li>
         </ul>
@@ -32,12 +32,12 @@
       <form @submit.prevent="onSubmit" class="md:col-span-7 p-8 flex flex-col justify-center space-y-5">
         <div class="flex items-center justify-between gap-2">
           <div>
-            <h2 class="text-xl font-semibold text-[#0A0A0A]">Đăng nhập hệ thống</h2>
+            <h2 class="text-xl font-semibold text-stone-800">Đăng nhập hệ thống</h2>
             <p class="text-xs text-stone-500 mt-1">Nhập tài khoản của bạn để truy cập tổng đài Kallo</p>
           </div>
           <RouterLink
             to="/"
-            class="text-xs font-semibold text-stone-500 hover:text-[#0A0A0A] inline-flex items-center gap-1.5 transition"
+            class="text-xs font-semibold text-stone-500 hover:text-accent-ink inline-flex items-center gap-1.5 transition"
           >
             <i class="fa-solid fa-arrow-left text-[11px]"></i>
             <span>Trang chủ</span>

@@ -4,7 +4,7 @@
       <li v-for="k in items" :key="k.id" class="py-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span class="font-mono font-semibold text-[#0A0A0A]">{{ k.phone }}</span> <span class="text-stone-700">{{ k.name }}</span>
+            <span class="font-mono font-semibold text-stone-800">{{ k.phone }}</span> <span class="text-stone-700">{{ k.name }}</span>
             <p class="text-xs text-stone-500">{{ RESULT[k.last_result || ''] || CONTACT_STATUS[k.status]?.label }}, {{ formatTime(k.last_dial_at) }}<template v-if="k.note">. {{ k.note }}</template></p>
           </div>
           <div class="flex items-center gap-2">

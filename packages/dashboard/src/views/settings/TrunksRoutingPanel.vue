@@ -42,7 +42,7 @@
             </thead>
             <tbody class="divide-y divide-stone-100">
               <tr v-for="t in trunks" :key="t.name">
-                <td class="px-5 py-3 font-semibold text-[#0A0A0A]">{{ t.name }} <span class="font-normal text-stone-400">{{ t.provider }}</span></td>
+                <td class="px-5 py-3 font-semibold text-stone-800">{{ t.name }} <span class="font-normal text-stone-400">{{ t.provider }}</span></td>
                 <td class="px-5 py-3 font-mono text-stone-700">{{ t.host }}:{{ t.port }}</td>
                 <td class="px-5 py-3"><BaseBadge tone="neutral">{{ t.auth_mode === 'ip' ? 'IP' : 'Register' }}</BaseBadge></td>
                 <td class="px-5 py-3 text-right">
@@ -54,7 +54,7 @@
           <EmptyState v-else icon="fa-solid fa-tower-cell" title="Chưa có SIP Trunk" />
         </BaseCard>
         <BaseCard v-if="trunks.length" title="pjsip.conf sinh ra" icon="fa-solid fa-code">
-          <pre class="text-xs font-mono bg-[#0A0A0A] text-stone-200 p-4 rounded-2xl overflow-auto max-h-80">{{ preview.pjsip }}</pre>
+          <pre class="text-xs font-mono bg-stone-100 border border-stone-200 text-stone-700 p-4 rounded-2xl overflow-auto max-h-80">{{ preview.pjsip }}</pre>
         </BaseCard>
       </div>
     </div>
@@ -89,7 +89,7 @@
           </thead>
           <tbody class="divide-y divide-stone-100">
             <tr v-for="d in dids" :key="d.number">
-              <td class="px-5 py-3 font-mono font-bold text-[#0A0A0A]">{{ d.number }}</td>
+              <td class="px-5 py-3 font-mono font-bold text-stone-800">{{ d.number }}</td>
               <td class="px-5 py-3"><BaseBadge tone="neutral">{{ KIND_LABEL[d.kind] }}</BaseBadge></td>
               <td class="px-5 py-3 font-mono text-stone-600">{{ d.trunk }}</td>
               <td class="px-5 py-3 text-stone-600">{{ inboundLabel(d.number) }}</td>
@@ -109,7 +109,7 @@
         <BaseCard title="Định tuyến vào" icon="fa-solid fa-arrow-right-to-bracket">
           <div class="space-y-3">
             <div v-for="r in inbound" :key="r.did" class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 flex items-center justify-between gap-2 text-sm">
-              <span class="font-mono font-bold text-[#0A0A0A]">{{ r.did }}</span>
+              <span class="font-mono font-bold text-stone-800">{{ r.did }}</span>
               <span class="flex-1 text-stone-600"><i class="fa-solid fa-angle-right text-xs mx-2"></i>{{ TARGET_LABEL[r.target_type] }} {{ r.target }}</span>
               <BaseButton variant="danger" size="sm" icon="fa-solid fa-xmark" @click="remove(`/pbx/routes/inbound/${r.did}`)" />
             </div>
@@ -141,7 +141,7 @@
         <BaseCard title="Định tuyến ra" icon="fa-solid fa-arrow-right-from-bracket">
           <div class="space-y-3">
             <div v-for="r in outbound" :key="r.id" class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 flex items-center justify-between gap-2 text-sm">
-              <span class="font-mono font-bold text-[#0A0A0A]">_{{ r.prefix }}</span>
+              <span class="font-mono font-bold text-stone-800">_{{ r.prefix }}</span>
               <span class="flex-1 text-stone-600"><i class="fa-solid fa-angle-right text-xs mx-2"></i>{{ r.trunk }}<span v-if="r.caller_id" class="font-mono"> · {{ r.caller_id }}</span></span>
               <BaseButton variant="danger" size="sm" icon="fa-solid fa-xmark" @click="remove(`/pbx/routes/outbound/${r.id}`)" />
             </div>
@@ -160,7 +160,7 @@
         </BaseCard>
       </div>
       <BaseCard v-if="inbound.length || outbound.length" title="Dialplan sinh ra" icon="fa-solid fa-code">
-        <pre class="text-xs font-mono bg-[#0A0A0A] text-stone-200 p-4 rounded-2xl overflow-auto max-h-80">{{ preview.extensions }}</pre>
+        <pre class="text-xs font-mono bg-stone-100 border border-stone-200 text-stone-700 p-4 rounded-2xl overflow-auto max-h-80">{{ preview.extensions }}</pre>
       </BaseCard>
     </template>
   </div>

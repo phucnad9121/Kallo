@@ -60,27 +60,27 @@
         <div class="lg:col-span-5 space-y-3.5 pr-0 lg:pr-4">
           <div class="flex items-baseline justify-between gap-3">
             <div>
-              <div class="text-sm font-semibold text-slate-700">Mức đạt chuẩn SLA</div>
-              <div class="text-[13px] text-slate-500 mt-0.5">
+              <div class="text-sm font-semibold text-stone-700">Mức đạt chuẩn SLA</div>
+              <div class="text-[13px] text-stone-500 mt-0.5">
                 {{ sla.within_sla_calls }} / {{ sla.total_calls }} cuộc gọi trong ngưỡng {{ slaThreshold }}s
               </div>
             </div>
-            <div class="text-4xl font-bold font-mono text-[#16A34A] leading-none">
-              {{ Math.round(sla.sla_percent) }}<span class="text-xl font-semibold text-[#15803D]">%</span>
+            <div class="text-4xl font-bold font-mono text-accent-ink leading-none">
+              {{ Math.round(sla.sla_percent) }}<span class="text-xl font-semibold text-accent-ink">%</span>
             </div>
           </div>
 
           <div class="space-y-1.5">
-            <div class="h-3.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/70">
+            <div class="h-3.5 bg-stone-100 rounded-full overflow-hidden border border-stone-200/70">
               <div
-                class="h-full bg-[#16A34A] rounded-full transition-all duration-500"
+                class="h-full bg-accent rounded-full transition-all duration-500"
                 :style="{ width: `${Math.min(100, Math.round(sla.sla_percent))}%` }"
               ></div>
             </div>
-            <div class="flex justify-between text-xs font-mono text-slate-400">
+            <div class="flex justify-between text-xs font-mono text-stone-400">
               <span>0%</span>
               <span>50%</span>
-              <span class="text-[#16A34A] font-semibold">80% mục tiêu</span>
+              <span class="text-stone-800 font-semibold">80% mục tiêu</span>
               <span>100%</span>
             </div>
           </div>
@@ -88,31 +88,31 @@
 
         <!-- 3 Balanced SLA Sub-KPIs -->
         <div class="lg:col-span-7 grid gap-4 sm:grid-cols-3">
-          <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/75 space-y-1">
-            <div class="text-[13px] font-medium text-slate-500">Thời gian chờ TB</div>
-            <div class="text-[22px] font-bold font-mono text-slate-900 leading-tight">
-              {{ sla.avg_wait_seconds.toFixed(1) }}<span class="text-sm font-medium text-slate-500 ml-0.5">giây</span>
+          <div class="p-4 rounded-xl bg-stone-50/80 border border-stone-200/75 space-y-1">
+            <div class="text-[13px] font-medium text-stone-500">Thời gian chờ TB</div>
+            <div class="text-[22px] font-bold font-mono text-stone-900 leading-tight">
+              {{ sla.avg_wait_seconds.toFixed(1) }}<span class="text-sm font-medium text-stone-500 ml-0.5">giây</span>
             </div>
-            <div class="text-xs text-slate-500">Trước khi agent nhấc máy</div>
+            <div class="text-xs text-stone-500">Trước khi agent nhấc máy</div>
           </div>
 
-          <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/75 space-y-1">
-            <div class="text-[13px] font-medium text-slate-500">Cuộc gọi bỏ ngang</div>
-            <div class="text-[22px] font-bold font-mono text-slate-900 leading-tight">
-              {{ sla.abandoned_calls }}<span class="text-sm font-medium text-slate-500 ml-1">cuộc</span>
+          <div class="p-4 rounded-xl bg-stone-50/80 border border-stone-200/75 space-y-1">
+            <div class="text-[13px] font-medium text-stone-500">Cuộc gọi bỏ ngang</div>
+            <div class="text-[22px] font-bold font-mono text-stone-900 leading-tight">
+              {{ sla.abandoned_calls }}<span class="text-sm font-medium text-stone-500 ml-1">cuộc</span>
             </div>
-            <div class="text-xs text-slate-500">Nhỡ, bận hoặc cúp sớm</div>
+            <div class="text-xs text-stone-500">Nhỡ, bận hoặc cúp sớm</div>
           </div>
 
-          <div class="p-4 rounded-xl bg-slate-50/80 border border-slate-200/75 space-y-1">
-            <div class="text-[13px] font-medium text-slate-500">Tỉ lệ bỏ ngang</div>
+          <div class="p-4 rounded-xl bg-stone-50/80 border border-stone-200/75 space-y-1">
+            <div class="text-[13px] font-medium text-stone-500">Tỉ lệ bỏ ngang</div>
             <div
               class="text-[22px] font-bold font-mono leading-tight"
-              :class="sla.abandon_rate > 20 ? 'text-amber-600' : 'text-slate-900'"
+              :class="sla.abandon_rate > 20 ? 'text-amber-600' : 'text-stone-900'"
             >
               {{ Math.round(sla.abandon_rate) }}<span class="text-sm font-medium ml-0.5">%</span>
             </div>
-            <div class="text-xs text-slate-500">Trên tổng số cuộc gọi</div>
+            <div class="text-xs text-stone-500">Trên tổng số cuộc gọi</div>
           </div>
         </div>
       </div>
@@ -132,11 +132,11 @@
       >
         <template #legend>
           <span class="inline-flex items-center gap-2">
-            <span class="w-3 h-3 rounded-sm bg-[#16A34A]"></span>
+            <span class="w-3 h-3 rounded-sm bg-green-500"></span>
             <span>Đã nghe máy</span>
           </span>
           <span class="inline-flex items-center gap-2">
-            <span class="w-3 h-3 rounded-sm bg-[#DCFCE7] border border-[#86EFAC]"></span>
+            <span class="w-3 h-3 rounded-sm bg-stone-200 border border-stone-300"></span>
             <span>Tổng cuộc gọi</span>
           </span>
         </template>
@@ -150,8 +150,8 @@
               :key="tick"
               class="flex items-center gap-3 w-full"
             >
-              <span class="w-8 text-right text-xs font-mono text-slate-400 shrink-0">{{ tick }}</span>
-              <div class="flex-1 border-t border-dashed border-slate-200/80"></div>
+              <span class="w-8 text-right text-xs font-mono text-stone-400 shrink-0">{{ tick }}</span>
+              <div class="flex-1 border-t border-dashed border-stone-200/80"></div>
             </div>
           </div>
 
@@ -167,30 +167,30 @@
               <!-- Hover Tooltip -->
               <div
                 v-if="hoveredDay === d.date"
-                class="absolute -top-2 -translate-y-full z-20 w-48 rounded-xl bg-slate-900 text-white px-3.5 py-2.5 text-xs shadow-lg pointer-events-none"
+                class="absolute -top-2 -translate-y-full z-20 w-48 rounded-xl bg-stone-700 text-white px-3.5 py-2.5 text-xs shadow-lg pointer-events-none"
               >
-                <div class="font-mono font-semibold text-slate-200 mb-1">{{ d.date }}</div>
+                <div class="font-mono font-semibold text-stone-200 mb-1">{{ d.date }}</div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Tổng cuộc gọi:</span>
+                  <span class="text-stone-300">Tổng cuộc gọi:</span>
                   <span class="font-mono font-bold">{{ d.total_calls }}</span>
                 </div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Đã nghe máy:</span>
-                  <span class="font-mono font-bold text-[#4ADE80]">{{ d.answered }} ({{ Math.round(d.answer_rate * 100) }}%)</span>
+                  <span class="text-stone-400">Đã nghe máy:</span>
+                  <span class="font-mono font-bold text-green-400">{{ d.answered }} ({{ Math.round(d.answer_rate * 100) }}%)</span>
                 </div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Thời lượng TB:</span>
+                  <span class="text-stone-400">Thời lượng TB:</span>
                   <span class="font-mono">{{ Math.round(d.avg_duration) }}s</span>
                 </div>
               </div>
 
               <!-- Total + Answered Layered Bar -->
               <div
-                class="w-full max-w-[48px] rounded-t-xl bg-[#DCFCE7] border border-[#86EFAC]/80 relative overflow-hidden transition-all duration-300 group-hover:brightness-95"
+                class="w-full max-w-[48px] rounded-t-xl bg-stone-200 border border-stone-300 relative overflow-hidden transition-all duration-300 group-hover:brightness-95"
                 :style="{ height: pctHeight(d.total_calls, maxDaily) }"
               >
                 <div
-                  class="absolute inset-x-0 bottom-0 bg-[#16A34A] rounded-t-lg transition-all duration-300"
+                  class="absolute inset-x-0 bottom-0 bg-green-500 rounded-t-lg transition-all duration-300"
                   :style="{ height: d.total_calls ? `${Math.round((d.answered / d.total_calls) * 100)}%` : '0%' }"
                 ></div>
               </div>
@@ -203,7 +203,7 @@
           <div
             v-for="d in daily"
             :key="'x-' + d.date"
-            class="flex-1 text-center text-xs font-mono text-slate-600 truncate"
+            class="flex-1 text-center text-xs font-mono text-stone-600 truncate"
           >
             {{ shortDate(d.date) }}
           </div>
@@ -222,7 +222,7 @@
             v-for="(a, idx) in sortedAgents"
             :key="a.agent_id"
             class="p-4 rounded-xl border transition space-y-2.5"
-            :class="idx === 0 ? 'bg-[#F0FDF4]/70 border-[#BBF7D0]' : 'bg-slate-50/70 border-slate-200/75'"
+            :class="idx === 0 ? 'bg-stone-100/70 border-stone-300' : 'bg-stone-50/70 border-stone-200/75'"
           >
             <div class="flex items-center justify-between gap-3">
               <div class="flex items-center gap-3 min-w-0">
@@ -230,31 +230,31 @@
                   class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold font-mono shrink-0"
                   :class="
                     idx === 0
-                      ? 'bg-[#16A34A] text-white shadow-xs'
+                      ? 'bg-accent text-white shadow-xs'
                       : idx < 3
-                        ? 'bg-[#DCFCE7] text-[#15803D]'
-                        : 'bg-slate-200 text-slate-700'
+                        ? 'bg-stone-200 text-stone-800'
+                        : 'bg-stone-200 text-stone-700'
                   "
                 >
                   #{{ idx + 1 }}
                 </span>
                 <div class="min-w-0">
-                  <div class="text-sm font-semibold text-slate-900 font-mono truncate">
+                  <div class="text-sm font-semibold text-stone-900 font-mono truncate">
                     Agent {{ a.agent_id }}
                   </div>
-                  <div class="text-xs text-slate-500">
+                  <div class="text-xs text-stone-500">
                     Thời lượng TB {{ Math.round(a.avg_duration) }}s / cuộc
                   </div>
                 </div>
               </div>
-              <BaseBadge :tone="idx === 0 ? 'success' : 'neutral'">
+              <BaseBadge :tone="idx === 0 ? 'info' : 'neutral'">
                 {{ a.answered }}/{{ a.total_calls }} nghe máy
               </BaseBadge>
             </div>
 
-            <div class="h-2 bg-slate-200/75 rounded-full overflow-hidden">
+            <div class="h-2 bg-stone-200/75 rounded-full overflow-hidden">
               <div
-                class="h-full bg-[#16A34A] rounded-full transition-all duration-500"
+                class="h-full bg-accent rounded-full transition-all duration-500"
                 :style="{ width: pctWidth(a.total_calls, maxAgent) }"
               ></div>
             </div>
@@ -285,11 +285,11 @@
       >
         <template #legend>
           <span class="inline-flex items-center gap-2">
-            <span class="w-3 h-3 rounded-sm bg-[#16A34A]"></span>
+            <span class="w-3 h-3 rounded-sm bg-accent"></span>
             <span>Khung giờ cao điểm nhất</span>
           </span>
           <span class="inline-flex items-center gap-2">
-            <span class="w-3 h-3 rounded-sm bg-[#86EFAC]"></span>
+            <span class="w-3 h-3 rounded-sm bg-stone-300"></span>
             <span>Khung giờ thường</span>
           </span>
         </template>
@@ -298,8 +298,8 @@
           <!-- Y-axis Reference Gridlines -->
           <div class="relative h-[230px] flex flex-col justify-between pointer-events-none select-none">
             <div v-for="t in [100, 75, 50, 25, 0]" :key="t" class="flex items-center gap-3 w-full">
-              <span class="w-9 text-right text-xs font-mono text-slate-400 shrink-0">{{ t }}%</span>
-              <div class="flex-1 border-t border-dashed border-slate-200/80"></div>
+              <span class="w-9 text-right text-xs font-mono text-stone-400 shrink-0">{{ t }}%</span>
+              <div class="flex-1 border-t border-dashed border-stone-200/80"></div>
             </div>
           </div>
 
@@ -315,23 +315,23 @@
               <!-- Hover Tooltip -->
               <div
                 v-if="hoveredPeak === slot.label"
-                class="absolute -top-2 -translate-y-full z-20 w-44 rounded-xl bg-slate-900 text-white px-3.5 py-2.5 text-xs shadow-lg pointer-events-none"
+                class="absolute -top-2 -translate-y-full z-20 w-44 rounded-xl bg-stone-700 text-white px-3.5 py-2.5 text-xs shadow-lg pointer-events-none"
               >
-                <div class="font-mono font-semibold text-slate-200 mb-1">Khung {{ slot.label }}</div>
+                <div class="font-mono font-semibold text-stone-200 mb-1">Khung {{ slot.label }}</div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Số cuộc gọi:</span>
+                  <span class="text-stone-400">Số cuộc gọi:</span>
                   <span class="font-mono font-bold">{{ slot.count }}</span>
                 </div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Tỉ trọng:</span>
-                  <span class="font-mono font-bold text-[#4ADE80]">{{ slot.pct }}%</span>
+                  <span class="text-stone-400">Tỉ trọng:</span>
+                  <span class="font-mono font-bold text-white">{{ slot.pct }}%</span>
                 </div>
               </div>
 
-              <span class="text-xs font-mono font-semibold text-slate-600 mb-1.5">{{ slot.pct }}%</span>
+              <span class="text-xs font-mono font-semibold text-stone-600 mb-1.5">{{ slot.pct }}%</span>
               <div
                 class="w-full max-w-[56px] rounded-t-xl transition-all duration-300 group-hover:brightness-95"
-                :class="slot.isPeak ? 'bg-[#16A34A]' : 'bg-[#86EFAC]'"
+                :class="slot.isPeak ? 'bg-accent' : 'bg-stone-300'"
                 :style="{ height: slot.pct > 0 ? `${Math.max(6, slot.pct)}%` : '2px' }"
               ></div>
             </div>
@@ -343,7 +343,7 @@
           <div
             v-for="slot in peakHours"
             :key="'pl-' + slot.label"
-            class="flex-1 text-center text-xs font-mono text-slate-600"
+            class="flex-1 text-center text-xs font-mono text-stone-600"
           >
             {{ slot.label }}
           </div>
@@ -359,40 +359,40 @@
       >
         <div class="flex-1 flex flex-col justify-between gap-6">
           <!-- Prominent Total Minutes KPI -->
-          <div class="pb-5 border-b border-slate-100">
-            <div class="text-[13px] font-medium text-slate-500">Tổng thời lượng đàm thoại</div>
+          <div class="pb-5 border-b border-stone-100">
+            <div class="text-[13px] font-medium text-stone-500">Tổng thời lượng đàm thoại</div>
             <div class="flex items-baseline gap-2 mt-1.5">
-              <span class="text-4xl font-bold font-mono text-slate-900 leading-none">{{ totalMinutes }}</span>
-              <span class="text-sm font-medium text-slate-500">phút (làm tròn block phút)</span>
+              <span class="text-4xl font-bold font-mono text-stone-900 leading-none">{{ totalMinutes }}</span>
+              <span class="text-sm font-medium text-stone-500">phút (làm tròn block phút)</span>
             </div>
           </div>
 
           <!-- Clean Itemized Breakdown (No heavy dark fills) -->
           <div class="space-y-3.5 text-sm">
-            <div class="flex items-center justify-between gap-3 py-2 border-b border-slate-100">
+            <div class="flex items-center justify-between gap-3 py-2 border-b border-stone-100">
               <div>
-                <div class="font-medium text-slate-800">Cuộc gọi nội bộ WebRTC</div>
-                <div class="text-xs text-slate-500">Giữa máy nhánh qua Internet / LAN</div>
+                <div class="font-medium text-stone-800">Cuộc gọi nội bộ WebRTC</div>
+                <div class="text-xs text-stone-500">Giữa máy nhánh qua Internet / LAN</div>
               </div>
-              <span class="font-mono font-semibold text-[#16A34A]">0 đ</span>
+              <span class="font-mono font-semibold text-stone-800">0 đ</span>
             </div>
 
-            <div class="flex items-center justify-between gap-3 py-2 border-b border-slate-100">
+            <div class="flex items-center justify-between gap-3 py-2 border-b border-stone-100">
               <div>
-                <div class="font-medium text-slate-800">Đơn giá SIP Trunk tham khảo</div>
-                <div class="text-xs text-slate-500">Áp dụng khi đấu nối nhà mạng PSTN</div>
+                <div class="font-medium text-stone-800">Đơn giá SIP Trunk tham khảo</div>
+                <div class="text-xs text-stone-500">Áp dụng khi đấu nối nhà mạng PSTN</div>
               </div>
-              <span class="font-mono font-medium text-slate-700">800 đ / phút</span>
+              <span class="font-mono font-medium text-stone-700">800 đ / phút</span>
             </div>
           </div>
 
           <!-- Subtle Highlighted Total Row -->
-          <div class="p-4 rounded-xl bg-[#F0FDF4] border border-[#BBF7D0] flex items-center justify-between gap-3">
+          <div class="p-4 rounded-xl bg-stone-100 border border-stone-300 flex items-center justify-between gap-3">
             <div>
-              <div class="text-sm font-semibold text-[#15803D]">Ước tính cước SIP Trunk</div>
-              <div class="text-xs text-slate-600 mt-0.5">Nếu toàn bộ phút gọi đi qua đầu số PSTN</div>
+              <div class="text-sm font-semibold text-stone-800">Ước tính cước SIP Trunk</div>
+              <div class="text-xs text-stone-600 mt-0.5">Nếu toàn bộ phút gọi đi qua đầu số PSTN</div>
             </div>
-            <div class="text-2xl font-bold font-mono text-[#15803D] whitespace-nowrap">
+            <div class="text-2xl font-bold font-mono text-stone-800 whitespace-nowrap">
               {{ estimatedCost }} đ
             </div>
           </div>

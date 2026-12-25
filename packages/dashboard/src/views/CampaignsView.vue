@@ -15,13 +15,13 @@
           <template #actions><BaseBadge :tone="badge(c).tone">{{ badge(c).label }}</BaseBadge></template>
           <div class="space-y-4">
             <div>
-              <div class="flex justify-between text-sm mb-1.5"><span class="text-stone-500">Tiến độ</span><span class="font-semibold text-[#0A0A0A]">{{ done(c) }} / {{ c.stats.total }} khách</span></div>
+              <div class="flex justify-between text-sm mb-1.5"><span class="text-stone-500">Tiến độ</span><span class="font-semibold text-stone-800">{{ done(c) }} / {{ c.stats.total }} khách</span></div>
               <div class="h-2 bg-stone-100 rounded-full overflow-hidden" role="progressbar" :aria-valuenow="percent(done(c), c.stats.total)" aria-valuemin="0" aria-valuemax="100" :aria-label="`Tiến độ ${c.name}`">
-                <div class="h-full bg-[#0A0A0A] rounded-full transition-all" :style="{ width: `${percent(done(c), c.stats.total)}%` }"></div>
+                <div class="h-full bg-accent rounded-full transition-all" :style="{ width: `${percent(done(c), c.stats.total)}%` }"></div>
               </div>
             </div>
             <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-              <div v-for="[label, value] in figures(c)" :key="label"><dt class="text-xs text-stone-500">{{ label }}</dt><dd class="font-semibold text-[#0A0A0A]">{{ value }}</dd></div>
+              <div v-for="[label, value] in figures(c)" :key="label"><dt class="text-xs text-stone-500">{{ label }}</dt><dd class="font-semibold text-stone-800">{{ value }}</dd></div>
             </dl>
             <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-stone-100">
               <BaseButton v-if="c.status === 'running'" size="sm" variant="secondary" icon="fa-solid fa-pause" @click="setStatus(c, 'paused')">Tạm dừng</BaseButton>

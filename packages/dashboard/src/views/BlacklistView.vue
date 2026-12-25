@@ -34,7 +34,7 @@
         >
           <div v-if="items.length" class="overflow-x-auto">
             <table class="w-full text-sm text-left">
-              <thead class="bg-slate-50/80 text-slate-500 text-xs uppercase border-b border-slate-100">
+              <thead class="bg-stone-50/80 text-stone-500 text-xs uppercase border-b border-stone-100">
                 <tr>
                   <th class="px-6 py-3.5">Số bị chặn</th>
                   <th class="px-6 py-3.5">Lý do</th>
@@ -42,11 +42,11 @@
                   <th class="px-6 py-3.5 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
+              <tbody class="divide-y divide-stone-100">
                 <tr v-for="item in items" :key="item.number" class="hover:bg-red-50/30 transition">
                   <td class="px-6 py-3.5 font-mono font-bold text-red-700">{{ item.number }}</td>
-                  <td class="px-6 py-3.5 text-slate-700">{{ item.reason }}</td>
-                  <td class="px-6 py-3.5 text-xs text-slate-500">{{ formatDate(item.created_at) }}</td>
+                  <td class="px-6 py-3.5 text-stone-700">{{ item.reason }}</td>
+                  <td class="px-6 py-3.5 text-xs text-stone-500">{{ formatDate(item.created_at) }}</td>
                   <td class="px-6 py-3.5 text-right">
                     <BaseButton variant="secondary" size="sm" icon="fa-solid fa-unlock" @click="onRemove(item.number)">
                       Gỡ chặn

@@ -30,13 +30,13 @@ const sizeClass = computed(() =>
 const variantClass = computed(() => {
   switch (props.variant) {
     case 'secondary':
-      return 'bg-white border border-slate-200 text-slate-700 hover:border-[#16A34A] hover:text-[#16A34A]';
+      return 'bg-white border border-stone-200 text-stone-700 hover:border-accent hover:text-accent-ink';
     case 'danger':
       return 'bg-white border border-red-200 text-red-600 hover:bg-red-50';
     case 'ghost':
-      return 'text-slate-600 hover:bg-[#ECFDF5] hover:text-[#16A34A]';
+      return 'text-stone-600 hover:bg-stone-100 hover:text-accent-ink';
     default:
-      return 'bg-[#16A34A] hover:bg-[#15803D] text-white shadow-[0_1px_2px_rgba(22,163,74,0.25)]';
+      return 'bg-accent hover:bg-accent-hover text-white shadow-[0_1px_2px_rgba(22,163,74,0.25)]';
   }
 });
 </script>

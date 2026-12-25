@@ -76,7 +76,7 @@
         >
           <div v-if="items.length" class="overflow-x-auto">
             <table class="w-full text-sm text-left">
-              <thead class="bg-slate-50/80 text-slate-500 text-xs uppercase border-b border-slate-100">
+              <thead class="bg-stone-50/80 text-stone-500 text-xs uppercase border-b border-stone-100">
                 <tr>
                   <th class="px-6 py-3.5">Nhân viên</th>
                   <th class="px-6 py-3.5">Vai trò</th>
@@ -84,16 +84,16 @@
                   <th class="px-6 py-3.5 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
+              <tbody class="divide-y divide-stone-100">
                 <tr v-for="a in items" :key="a.id" class="hover:bg-stone-50/70 transition">
                   <td class="px-6 py-3.5">
                     <div class="flex items-center gap-2.5">
-                      <span class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">
+                      <span class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 text-xs font-bold flex items-center justify-center shrink-0">
                         {{ initials(a.name) }}
                       </span>
                       <div class="min-w-0">
                         <BaseInput v-if="editingId === a.id" v-model="edit.name" placeholder="Họ tên" />
-                        <div v-else class="text-slate-800 font-semibold truncate">{{ a.name }}</div>
+                        <div v-else class="text-stone-800 font-semibold truncate">{{ a.name }}</div>
                         <div class="text-[11px] text-stone-400 truncate">{{ a.email }}</div>
                       </div>
                     </div>
@@ -109,7 +109,7 @@
                     </BaseSelect>
                     <span
                       v-else
-                      class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F5F4] text-[#0A0A0A] font-mono font-bold text-xs"
+                      class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F5F4] text-stone-800 font-mono font-bold text-xs"
                     >
                       <i class="fa-solid fa-phone text-[10px]"></i>
                       {{ a.extension }}

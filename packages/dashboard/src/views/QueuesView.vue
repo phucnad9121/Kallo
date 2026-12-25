@@ -77,7 +77,7 @@
             icon="fa-solid fa-layer-group"
           >
             <template #actions>
-              <BaseBadge tone="success" icon="fa-solid fa-users">
+              <BaseBadge tone="neutral" icon="fa-solid fa-users">
                 {{ (q.members || []).length }} thành viên
               </BaseBadge>
             </template>
@@ -87,25 +87,25 @@
                 <span
                   v-for="m in q.members || []"
                   :key="m"
-                  class="inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-full bg-[#ECFDF5] border border-stone-200 text-xs font-mono font-semibold text-[#0A0A0A]"
+                  class="inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-full bg-stone-100 border border-stone-200 text-xs font-mono font-semibold text-stone-800"
                 >
                   <i class="fa-solid fa-headset text-[11px]"></i>
                   <span>PJSIP/{{ m }}</span>
                   <button
                     type="button"
                     @click="onRemoveMember(q.id, m)"
-                    class="w-5 h-5 rounded-full hover:bg-red-100 text-slate-400 hover:text-red-600 flex items-center justify-center transition"
+                    class="w-5 h-5 rounded-full hover:bg-red-100 text-stone-400 hover:text-red-600 flex items-center justify-center transition"
                     title="Xóa thành viên"
                   >
                     <i class="fa-solid fa-xmark text-[10px]"></i>
                   </button>
                 </span>
-                <span v-if="!(q.members && q.members.length)" class="text-xs text-slate-400 italic">
+                <span v-if="!(q.members && q.members.length)" class="text-xs text-stone-400 italic">
                   Chưa có thành viên nào trong hàng đợi này
                 </span>
               </div>
 
-              <form @submit.prevent="onAddMember(q.id)" class="flex gap-2 pt-3 border-t border-slate-100">
+              <form @submit.prevent="onAddMember(q.id)" class="flex gap-2 pt-3 border-t border-stone-100">
                 <BaseInput
                   v-model="memberInputs[q.id]"
                   placeholder="Số máy nhánh (vd: 101)"
