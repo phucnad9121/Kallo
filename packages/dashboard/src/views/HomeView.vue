@@ -8,13 +8,13 @@
 
     <!-- Hàng trạng thái nhanh -->
     <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <div v-for="t in statusTiles" :key="t.label" class="flex items-center gap-4 rounded-2xl border border-slate-200/85 bg-white p-5 shadow-[var(--kallo-shadow-card)]">
-        <span class="w-12 h-12 rounded-full bg-[#16A34A] text-white flex items-center justify-center shrink-0">
+      <div v-for="t in statusTiles" :key="t.label" class="flex items-center gap-4 rounded-2xl border border-stone-200/85 bg-white p-5 shadow-[var(--kallo-shadow-card)]">
+        <span class="w-12 h-12 rounded-full bg-accent-soft text-accent-ink flex items-center justify-center shrink-0">
           <i :class="t.icon"></i>
         </span>
         <div class="min-w-0">
-          <div class="text-xs font-bold uppercase tracking-wider text-slate-700">{{ t.label }}</div>
-          <div class="text-[13px] text-slate-500 truncate">{{ t.value }}</div>
+          <div class="text-xs font-bold uppercase tracking-wider text-stone-700">{{ t.label }}</div>
+          <div class="text-[13px] text-stone-500 truncate">{{ t.value }}</div>
         </div>
       </div>
     </div>
@@ -22,23 +22,23 @@
     <div class="grid gap-5 lg:grid-cols-12 items-start">
       <!-- Lưu lượng cuộc gọi hôm nay theo giờ -->
       <BaseCard class="lg:col-span-8" title="Lưu lượng cuộc gọi hôm nay" icon="fa-solid fa-chart-column">
-        <div class="flex flex-wrap gap-4 text-xs text-slate-500 mb-4">
+        <div class="flex flex-wrap gap-4 text-xs text-stone-500 mb-4">
           <span v-for="d in directions" :key="d.key" class="inline-flex items-center gap-1.5">
             <span class="w-3 h-3 rounded-sm" :class="d.color"></span>{{ d.label }}
           </span>
         </div>
-        <div class="h-44 flex items-end gap-1 border-b border-slate-200">
+        <div class="h-44 flex items-end gap-1 border-b border-stone-200">
           <div v-for="(h, i) in hourly" :key="i" class="flex-1 h-full flex flex-col justify-end" :title="`${i}:00 - ${h.total} cuộc`">
             <div v-for="d in directions" :key="d.key" :class="d.color" :style="{ height: `${(h[d.key] / maxHour) * 100}%` }"></div>
           </div>
         </div>
-        <div class="flex justify-between text-[11px] font-mono text-slate-400 mt-1.5">
+        <div class="flex justify-between text-[11px] font-mono text-stone-400 mt-1.5">
           <span v-for="h in [0, 4, 8, 12, 16, 20, 24]" :key="h">{{ String(h).padStart(2, '0') }}:00</span>
         </div>
-        <div class="grid grid-cols-3 divide-x divide-slate-100 mt-5 text-center">
+        <div class="grid grid-cols-3 divide-x divide-stone-100 mt-5 text-center">
           <div v-for="d in directions" :key="d.key">
-            <div class="text-xl font-bold font-mono text-slate-900">{{ totals[d.key] }}</div>
-            <div class="text-xs text-slate-500">{{ d.label }}</div>
+            <div class="text-xl font-bold font-mono text-stone-900">{{ totals[d.key] }}</div>
+            <div class="text-xs text-stone-500">{{ d.label }}</div>
           </div>
         </div>
       </BaseCard>
@@ -47,11 +47,11 @@
       <BaseCard class="lg:col-span-4" title="Dịch vụ hệ thống" icon="fa-solid fa-server">
         <ul class="space-y-4">
           <li v-for="s in services" :key="s.label" class="flex items-center gap-3">
-            <span class="w-9 h-9 rounded-full border border-slate-200 text-slate-600 flex items-center justify-center shrink-0 text-xs">
+            <span class="w-9 h-9 rounded-full border border-stone-200 text-stone-600 flex items-center justify-center shrink-0 text-xs">
               <i :class="s.icon"></i>
             </span>
             <div class="min-w-0 flex-1">
-              <div class="text-[13px] font-semibold text-slate-800">{{ s.label }}</div>
+              <div class="text-[13px] font-semibold text-stone-800">{{ s.label }}</div>
             </div>
             <BaseBadge :tone="s.ok ? 'success' : 'neutral'">{{ s.ok ? 'Hoạt động' : 'Ngắt kết nối' }}</BaseBadge>
           </li>
@@ -65,10 +65,10 @@
             v-for="q in quickLinks"
             :key="q.to"
             :to="q.to"
-            class="group flex items-center gap-3 rounded-xl border border-slate-200/80 p-3 hover:border-[#16A34A] transition"
+            class="group flex items-center gap-3 rounded-xl border border-stone-200/80 p-3 hover:border-accent transition"
           >
-            <span class="w-8 h-8 rounded-lg bg-[#ECFDF5] text-[#16A34A] flex items-center justify-center shrink-0 text-xs"><i :class="q.icon"></i></span>
-            <span class="text-[13px] font-semibold text-slate-800 group-hover:text-[#16A34A] truncate">{{ q.title }}</span>
+            <span class="w-8 h-8 rounded-lg bg-stone-100 text-stone-600 flex items-center justify-center shrink-0 text-xs"><i :class="q.icon"></i></span>
+            <span class="text-[13px] font-semibold text-stone-800 group-hover:text-accent-ink truncate">{{ q.title }}</span>
           </RouterLink>
         </div>
       </BaseCard>
@@ -112,9 +112,9 @@ const statusTiles = computed(() => [
 ]);
 
 const directions: { key: Dir; label: string; color: string }[] = [
-  { key: 'outbound', label: 'Gọi ra', color: 'bg-[#16A34A]' },
-  { key: 'inbound', label: 'Gọi vào', color: 'bg-sky-500' },
-  { key: 'internal', label: 'Nội bộ', color: 'bg-slate-400' },
+  { key: 'outbound', label: 'Gọi ra', color: 'bg-accent' },
+  { key: 'inbound', label: 'Gọi vào', color: 'bg-stone-400' },
+  { key: 'internal', label: 'Nội bộ', color: 'bg-stone-200' },
 ];
 
 function dirOf(c: CallLog): Dir {

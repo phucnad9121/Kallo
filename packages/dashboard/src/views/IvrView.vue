@@ -55,9 +55,9 @@
             />
           </div>
 
-          <div class="space-y-3 pt-4 border-t border-slate-100">
+          <div class="space-y-3 pt-4 border-t border-stone-100">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-slate-600 uppercase tracking-wide">
+              <span class="text-xs font-bold text-stone-600 uppercase tracking-wide">
                 Ánh xạ phím DTMF sang Hàng đợi
               </span>
               <BaseButton variant="secondary" size="sm" icon="fa-solid fa-plus" @click="addRule">
@@ -69,13 +69,13 @@
               <div
                 v-for="(r, idx) in rules"
                 :key="idx"
-                class="p-3 rounded-2xl bg-slate-50/80 border border-slate-200/80 flex items-center gap-3"
+                class="p-3 rounded-2xl bg-stone-50/80 border border-stone-200/80 flex items-center gap-3"
               >
-                <span class="w-9 h-9 rounded-xl bg-[#F5F5F4] text-[#0A0A0A] font-mono font-bold text-sm flex items-center justify-center shrink-0">
+                <span class="w-9 h-9 rounded-xl bg-[#F5F5F4] text-stone-800 font-mono font-bold text-sm flex items-center justify-center shrink-0">
                   {{ r.digit || '?' }}
                 </span>
                 <BaseInput v-model="r.digit" :maxlength="1" placeholder="1" class="w-20" />
-                <i class="fa-solid fa-arrow-right text-xs text-slate-400 shrink-0"></i>
+                <i class="fa-solid fa-arrow-right text-xs text-stone-400 shrink-0"></i>
                 <BaseInput
                   v-model="r.queue"
                   placeholder="Tên hàng đợi (vd: sales)"
@@ -98,7 +98,7 @@
             </BaseButton>
             <span
               v-if="savedMsg"
-              class="text-xs text-[#0A0A0A] bg-[#F5F5F4] border border-stone-200 px-3.5 py-2 rounded-full font-medium inline-flex items-center gap-1.5"
+              class="text-xs text-stone-800 bg-[#F5F5F4] border border-stone-200 px-3.5 py-2 rounded-full font-medium inline-flex items-center gap-1.5"
             >
               <i class="fa-solid fa-circle-check"></i>{{ savedMsg }}
             </span>
@@ -123,7 +123,7 @@
           </BaseButton>
         </template>
 
-        <pre class="text-xs font-mono bg-slate-900 text-green-300 p-5 rounded-2xl overflow-auto leading-relaxed">{{ dialplanPreview }}</pre>
+        <pre class="text-xs font-mono bg-stone-100 border border-stone-200 text-stone-700 p-5 rounded-2xl overflow-auto leading-relaxed">{{ dialplanPreview }}</pre>
       </BaseCard>
     </div>
   </div>

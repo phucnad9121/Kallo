@@ -19,7 +19,7 @@
             <p class="text-xs font-semibold text-stone-500 mb-2">Thành viên <span class="font-normal">(thứ tự chọn là thứ tự đổ khi lần lượt)</span></p>
             <div class="flex flex-wrap gap-2">
               <button v-for="e in extensions" :key="e.id" type="button" class="px-3 py-1.5 rounded-full border text-sm transition"
-                :class="form.members.includes(e.number) ? 'bg-[#0A0A0A] text-white border-[#0A0A0A]' : 'bg-white text-stone-700 border-stone-200 hover:border-stone-400'"
+                :class="form.members.includes(e.number) ? 'bg-accent text-white border-accent' : 'bg-white text-stone-700 border-stone-200 hover:border-stone-400'"
                 @click="toggle(e.number)">
                 <span v-if="form.members.includes(e.number)" class="font-mono text-xs mr-1">{{ form.members.indexOf(e.number) + 1 }}.</span>{{ e.number }}
               </button>
@@ -45,7 +45,7 @@
           </thead>
           <tbody class="divide-y divide-stone-100">
             <tr v-for="g in groups" :key="g.number">
-              <td class="px-5 py-3"><span class="font-mono font-bold text-[#0A0A0A]">{{ g.number }}</span> <span class="text-stone-500">{{ g.name }}</span></td>
+              <td class="px-5 py-3"><span class="font-mono font-bold text-stone-800">{{ g.number }}</span> <span class="text-stone-500">{{ g.name }}</span></td>
               <td class="px-5 py-3"><BaseBadge tone="neutral">{{ g.strategy === 'hunt' ? 'Lần lượt' : 'Cùng lúc' }} · {{ g.ring_timeout }}s</BaseBadge></td>
               <td class="px-5 py-3 font-mono text-stone-600">{{ g.members.join(', ') }}</td>
               <td class="px-5 py-3 text-right whitespace-nowrap">

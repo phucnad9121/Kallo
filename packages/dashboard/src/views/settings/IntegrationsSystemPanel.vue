@@ -9,11 +9,11 @@
           <dl class="space-y-4 text-xs">
             <div>
               <dt class="font-semibold text-stone-500 uppercase text-[11px]">Xác thực</dt>
-              <dd class="mt-1 font-mono text-[#0A0A0A]">Authorization: Bearer &lt;API key vai trò integration&gt;</dd>
+              <dd class="mt-1 font-mono text-stone-800">Authorization: Bearer &lt;API key vai trò integration&gt;</dd>
             </div>
             <div>
               <dt class="font-semibold text-stone-500 uppercase text-[11px]">Đăng ký webhook</dt>
-              <dd class="mt-1 font-mono text-[#0A0A0A]">POST {{ apiBase }}/integration/webhooks</dd>
+              <dd class="mt-1 font-mono text-stone-800">POST {{ apiBase }}/integration/webhooks</dd>
             </div>
             <div>
               <dt class="font-semibold text-stone-500 uppercase text-[11px]">Sự kiện được gửi</dt>
@@ -24,7 +24,7 @@
             </div>
             <div>
               <dt class="font-semibold text-stone-500 uppercase text-[11px]">Chữ ký</dt>
-              <dd class="mt-1 font-mono text-[#0A0A0A]">X-Kallo-Signature: t=&lt;unix&gt;,v1=HMAC-SHA256(secret, "t.body")</dd>
+              <dd class="mt-1 font-mono text-stone-800">X-Kallo-Signature: t=&lt;unix&gt;,v1=HMAC-SHA256(secret, "t.body")</dd>
             </div>
           </dl>
         </BaseCard>
@@ -35,7 +35,7 @@
               {{ copied ? 'Đã chép' : 'Sao chép' }}
             </BaseButton>
           </template>
-          <pre class="text-xs font-mono bg-[#0A0A0A] text-stone-200 p-4 rounded-2xl overflow-auto leading-relaxed">{{ sdkSnippet }}</pre>
+          <pre class="text-xs font-mono bg-stone-100 border border-stone-200 text-stone-700 p-4 rounded-2xl overflow-auto leading-relaxed">{{ sdkSnippet }}</pre>
           <p class="mt-3 text-[11px] text-stone-500">
             token-url là endpoint phía bạn trả voice-token (gọi tới <span class="font-mono">/integration/extensions/{số}/voice-token</span>);
             token là Bearer phiên đăng nhập của trang nhúng. Dùng trong CRM: cài npm <span class="font-mono">@kallo/voice-sdk</span>.
@@ -79,7 +79,7 @@ const InfoList = defineComponent({
       h('li', { class: 'p-4 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 flex gap-3' }, [
         h('i', { class: `${it.icon} mt-0.5 text-stone-500` }),
         h('div', [
-          h('div', { class: 'font-semibold text-[#0A0A0A]' }, it.title),
+          h('div', { class: 'font-semibold text-stone-800' }, it.title),
           h('div', { class: 'text-[11px] text-stone-500 mt-0.5' }, it.detail),
         ]),
       ]))),

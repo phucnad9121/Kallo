@@ -7,7 +7,7 @@
 - `packages/shared/contracts/`: client API và kiểu sự kiện tự sinh từ `mingw32-make gen` (không sửa tay).
 
 ## Quy tắc giao diện (đồng bộ với `CLAUDE.md` gốc & Landing Page)
-1. **Bảng màu:** nền trắng sứ `#FDFCFC` / `#FFFFFF`, bề mặt `#F5F5F4`, màu nhấn chính đen tuyền `#0A0A0A` (chấm trạng thái `emerald-500` cho Online/Hoạt động).
+1. **Bảng màu:** nền trắng sứ `#FDFCFC` / `#FFFFFF`, bề mặt `#F5F5F4`, màu nhấn chính xanh lá `accent` `#16A34A` (khai báo trong `tailwind.config.js`; chỉ dùng cho nút, mục đang chọn, số liệu chính), chữ và icon trang trí xám `stone`, không dùng mảng đen (chấm trạng thái `green-500` cho Online/Hoạt động).
 2. **Icon:** chỉ sử dụng Font Awesome (`<i class="fa-solid ...">`), không dùng emoji hay ký tự mũi tên thô.
 3. **Tái sử dụng:** mọi thẻ, nút, badge, input, select phải dùng component trong `src/components/ui/`, bo tròn mềm (`rounded-2xl`/`rounded-3xl`, nút `rounded-full`).
 4. **Logo & ảnh:** logo luôn dùng `<BrandLogo>` (`variant="mark"` chỉ biểu tượng, `on-dark` cho nền tối), không dùng icon thay logo. Ảnh thương hiệu trong `src/assets/brand/` và favicon/icon trong `public/` đều sinh từ `src/assets/brand/source/` bằng `python scripts/gen-brand-assets.py`, không sửa tay. Ảnh khác đặt theo loại trong `src/assets/images/` (`illustrations/`, `backgrounds/`, `avatars/`, `screenshots/`), import trong component để Vite gắn hash; chỉ file cần đường dẫn cố định mới đặt ở `public/`.

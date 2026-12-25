@@ -4,7 +4,7 @@
       <slot name="actions" />
     </template>
 
-    <div v-if="$slots.legend" class="flex flex-wrap items-center gap-4 pb-4 mb-2 border-b border-slate-100 text-[13px] text-slate-600">
+    <div v-if="$slots.legend" class="flex flex-wrap items-center gap-4 pb-4 mb-2 border-b border-stone-100 text-[13px] text-stone-600">
       <slot name="legend" />
     </div>
 

@@ -21,30 +21,30 @@
     </PageHeader>
 
     <!-- Audio Player Bento Card -->
-    <div class="rounded-3xl bg-white border border-slate-200/80 shadow-[0_2px_12px_rgba(15,23,42,0.04)] p-6 space-y-4">
+    <div class="rounded-3xl bg-white border border-stone-200/80 shadow-[0_2px_12px_rgba(10,10,10,0.04)] p-6 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-3">
-          <span class="w-10 h-10 rounded-2xl bg-[#ECFDF5] text-[#0A0A0A] flex items-center justify-center">
+          <span class="w-10 h-10 rounded-2xl bg-stone-100 text-stone-800 flex items-center justify-center">
             <i class="fa-solid fa-volume-high"></i>
           </span>
           <div>
-            <h2 class="text-sm font-bold text-slate-900">Trình phát ghi âm cuộc gọi</h2>
-            <p class="text-xs text-slate-500">Hỗ trợ tua nhanh bằng HTTP Range và đồng bộ theo từng câu thoại</p>
+            <h2 class="text-sm font-bold text-stone-900">Trình phát ghi âm cuộc gọi</h2>
+            <p class="text-xs text-stone-500">Hỗ trợ tua nhanh bằng HTTP Range và đồng bộ theo từng câu thoại</p>
           </div>
         </div>
 
         <div v-if="audioUrl" class="flex items-center gap-2">
-          <span class="font-mono text-xs font-semibold text-[#0A0A0A] bg-[#ECFDF5] border border-stone-200 px-3 py-1 rounded-full">
+          <span class="font-mono text-xs font-semibold text-stone-800 bg-stone-100 border border-stone-200 px-3 py-1 rounded-full">
             {{ formatSec(currentTime) }} / {{ formatSec(duration) }}
           </span>
-          <div class="inline-flex items-center bg-slate-100 rounded-full p-0.5">
+          <div class="inline-flex items-center bg-stone-100 rounded-full p-0.5">
             <button
               v-for="rate in [1, 1.25, 1.5, 2]"
               :key="rate"
               type="button"
               @click="setPlaybackRate(rate)"
               class="px-2.5 py-1 rounded-full text-[11px] font-bold transition"
-              :class="playbackRate === rate ? 'bg-[#16A34A] text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+              :class="playbackRate === rate ? 'bg-accent text-white shadow-xs' : 'text-stone-600 hover:text-stone-900'"
             >
               {{ rate }}x
             </button>
@@ -52,7 +52,7 @@
         </div>
       </div>
 
-      <div v-if="audioUrl" class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3">
+      <div v-if="audioUrl" class="bg-stone-50 border border-stone-200/80 rounded-2xl p-3">
         <audio
           ref="audioRef"
           :src="audioUrl"
@@ -62,8 +62,8 @@
           @loadedmetadata="onLoadedMetadata"
         ></audio>
       </div>
-      <div v-else class="text-sm text-slate-500 bg-slate-50 border border-slate-200/80 rounded-2xl px-4 py-3 flex items-center gap-2">
-        <i class="fa-solid fa-circle-info text-slate-400"></i>
+      <div v-else class="text-sm text-stone-500 bg-stone-50 border border-stone-200/80 rounded-2xl px-4 py-3 flex items-center gap-2">
+        <i class="fa-solid fa-circle-info text-stone-400"></i>
         <span>{{ audioStatus }}</span>
       </div>
     </div>
@@ -87,22 +87,22 @@
             :class="isAgent(seg.speaker) ? 'items-end' : 'items-start'"
           >
             <div class="flex items-center gap-2 text-[11px] px-1">
-              <span class="font-semibold text-slate-600">
+              <span class="font-semibold text-stone-600">
                 <i
-                  :class="isAgent(seg.speaker) ? 'fa-solid fa-headset text-[#0A0A0A]' : 'fa-solid fa-user text-slate-400'"
+                  :class="isAgent(seg.speaker) ? 'fa-solid fa-headset text-stone-800' : 'fa-solid fa-user text-stone-400'"
                   class="mr-1"
                 ></i>
                 {{ seg.speaker || 'Người nói' }}
               </span>
-              <span class="font-mono text-slate-400">{{ formatSec(seg.start) }}</span>
+              <span class="font-mono text-stone-400">{{ formatSec(seg.start) }}</span>
             </div>
             <div
               class="max-w-[88%] px-4 py-3 rounded-2xl border text-sm leading-relaxed transition"
               :class="[
                 isAgent(seg.speaker)
-                  ? 'bg-[#ECFDF5] border-stone-200 text-slate-900 rounded-tr-sm'
-                  : 'bg-slate-50 border-slate-200 text-slate-800 rounded-tl-sm',
-                isActiveSeg(seg) ? 'ring-2 ring-[#16A34A] border-[#16A34A] shadow-xs' : 'hover:border-stone-400',
+                  ? 'bg-stone-100 border-stone-200 text-stone-900 rounded-tr-sm'
+                  : 'bg-stone-50 border-stone-200 text-stone-800 rounded-tl-sm',
+                isActiveSeg(seg) ? 'ring-2 ring-accent border-accent shadow-xs' : 'hover:border-stone-400',
               ]"
             >
               {{ seg.text }}
@@ -111,7 +111,7 @@
         </div>
         <div
           v-else-if="insight?.transcript"
-          class="text-sm text-slate-700 whitespace-pre-line bg-slate-50 border border-slate-200/80 rounded-2xl p-4 leading-relaxed"
+          class="text-sm text-stone-700 whitespace-pre-line bg-stone-50 border border-stone-200/80 rounded-2xl p-4 leading-relaxed"
         >
           {{ insight.transcript }}
         </div>
@@ -138,10 +138,10 @@
           <div v-if="insight && insight.status === 'done'" class="space-y-5">
             <!-- Score & Sentiment Tiles -->
             <div class="grid grid-cols-2 gap-3">
-              <div class="p-4 rounded-2xl bg-[#16A34A] text-white">
-                <div class="text-xs text-stone-400">Điểm Agent</div>
+              <div class="p-4 rounded-2xl bg-accent text-white">
+                <div class="text-xs text-white">Điểm Agent</div>
                 <div class="text-3xl font-extrabold mt-1">
-                  {{ insight.agent_score ?? 0 }}<span class="text-sm font-medium text-stone-400"> / 10</span>
+                  {{ insight.agent_score ?? 0 }}<span class="text-sm font-medium text-white"> / 10</span>
                 </div>
                 <div class="h-1.5 bg-white/25 rounded-full overflow-hidden mt-3">
                   <div
@@ -151,36 +151,36 @@
                 </div>
               </div>
 
-              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col justify-between">
-                <div class="text-xs text-slate-500">Cảm xúc khách</div>
+              <div class="p-4 rounded-2xl bg-stone-50 border border-stone-200/80 flex flex-col justify-between">
+                <div class="text-xs text-stone-500">Cảm xúc khách</div>
                 <div class="mt-2">
                   <BaseBadge :tone="sentimentTone(insight.sentiment)" :icon="sentimentIcon(insight.sentiment)">
                     {{ sentimentLabel(insight.sentiment) }}
                   </BaseBadge>
                 </div>
-                <div class="text-[11px] text-slate-400 mt-2">Phân loại tự động bởi LLM</div>
+                <div class="text-[11px] text-stone-400 mt-2">Phân loại tự động bởi LLM</div>
               </div>
             </div>
 
             <!-- Summary -->
-            <div class="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-1.5">
-              <div class="text-xs font-bold text-slate-600 uppercase flex items-center gap-1.5">
-                <i class="fa-solid fa-file-lines text-[#0A0A0A]"></i>
+            <div class="p-4 rounded-2xl bg-stone-50/80 border border-stone-200/80 space-y-1.5">
+              <div class="text-xs font-bold text-stone-600 uppercase flex items-center gap-1.5">
+                <i class="fa-solid fa-file-lines text-stone-500"></i>
                 <span>Tóm tắt nội dung</span>
               </div>
-              <p class="text-sm text-slate-800 leading-relaxed">{{ insight.summary || '-' }}</p>
+              <p class="text-sm text-stone-800 leading-relaxed">{{ insight.summary || '-' }}</p>
             </div>
 
             <!-- Agent Feedback -->
             <div
               v-if="insight.agent_feedback"
-              class="p-4 rounded-2xl bg-[#ECFDF5] border border-stone-200/80 space-y-1.5"
+              class="p-4 rounded-2xl bg-stone-100 border border-stone-200/80 space-y-1.5"
             >
-              <div class="text-xs font-bold text-[#0A0A0A] uppercase flex items-center gap-1.5">
-                <i class="fa-solid fa-lightbulb text-[#0A0A0A]"></i>
+              <div class="text-xs font-bold text-stone-800 uppercase flex items-center gap-1.5">
+                <i class="fa-solid fa-lightbulb text-stone-500"></i>
                 <span>Góp ý cải thiện Agent</span>
               </div>
-              <p class="text-sm text-slate-700 leading-relaxed">{{ insight.agent_feedback }}</p>
+              <p class="text-sm text-stone-700 leading-relaxed">{{ insight.agent_feedback }}</p>
             </div>
           </div>
 

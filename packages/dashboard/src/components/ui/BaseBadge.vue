@@ -20,29 +20,30 @@ const props = defineProps<{
 const toneClass = computed(() => {
   switch (props.tone) {
     case 'success':
-      return 'bg-[#ECFDF5] text-[#16A34A] border-[#86EFAC]';
+      return 'bg-green-50 text-green-700 border-green-200';
     case 'warning':
       return 'bg-amber-50 text-amber-700 border-amber-200';
     case 'danger':
       return 'bg-red-50 text-red-600 border-red-200';
     case 'info':
-      return 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]';
+      return 'bg-stone-100 text-stone-800 border-stone-300';
     default:
-      return 'bg-slate-50 text-slate-600 border-slate-200';
+      return 'bg-stone-50 text-stone-600 border-stone-200';
   }
 });
 
 const dotClass = computed(() => {
   switch (props.tone) {
     case 'success':
+      return 'bg-green-500';
     case 'info':
-      return 'bg-[#16A34A]';
+      return 'bg-stone-600';
     case 'warning':
       return 'bg-amber-500';
     case 'danger':
       return 'bg-red-500';
     default:
-      return 'bg-slate-400';
+      return 'bg-stone-400';
   }
 });
 </script>

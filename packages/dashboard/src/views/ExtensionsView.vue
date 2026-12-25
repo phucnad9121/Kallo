@@ -78,19 +78,19 @@
         >
           <template #actions>
             <div class="relative w-52">
-              <i class="fa-solid fa-magnifying-glass text-xs text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <i class="fa-solid fa-magnifying-glass text-xs text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
               <input
                 v-model="search"
                 type="text"
                 placeholder="Tìm số hoặc tên..."
-                class="w-full bg-slate-50 border border-slate-200 rounded-full pl-9 pr-3.5 py-1.5 text-xs text-slate-700 focus:outline-none focus:bg-white focus:border-[#16A34A] transition"
+                class="w-full bg-stone-50 border border-stone-200 rounded-full pl-9 pr-3.5 py-1.5 text-xs text-stone-700 focus:outline-none focus:bg-white focus:border-accent transition"
               />
             </div>
           </template>
 
           <div v-if="filtered.length" class="overflow-x-auto">
             <table class="w-full text-sm text-left">
-              <thead class="bg-slate-50/80 text-slate-500 text-xs uppercase border-b border-slate-100">
+              <thead class="bg-stone-50/80 text-stone-500 text-xs uppercase border-b border-stone-100">
                 <tr>
                   <th class="px-6 py-3.5">Máy nhánh</th>
                   <th class="px-6 py-3.5">Tên hiển thị</th>
@@ -98,20 +98,20 @@
                   <th class="px-6 py-3.5 text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
+              <tbody class="divide-y divide-stone-100">
                 <tr v-for="ext in filtered" :key="ext.id" class="hover:bg-stone-50/70 transition">
                   <td class="px-6 py-3.5">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ECFDF5] text-[#0A0A0A] font-mono font-bold text-xs">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-stone-100 text-stone-800 font-mono font-bold text-xs">
                       <i class="fa-solid fa-phone text-[10px]"></i>
                       {{ ext.number }}
                     </span>
                   </td>
                   <td class="px-6 py-3.5">
                     <div class="flex items-center gap-2.5">
-                      <span class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 text-xs font-bold flex items-center justify-center shrink-0">
+                      <span class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 text-xs font-bold flex items-center justify-center shrink-0">
                         {{ initials(ext.display_name) }}
                       </span>
-                      <span class="text-slate-800 font-semibold">{{ ext.display_name }}</span>
+                      <span class="text-stone-800 font-semibold">{{ ext.display_name }}</span>
                     </div>
                   </td>
                   <td class="px-6 py-3.5">

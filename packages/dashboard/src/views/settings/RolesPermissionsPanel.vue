@@ -9,13 +9,13 @@
     <div class="grid gap-4 md:grid-cols-3">
       <BaseCard v-for="r in roles" :key="r.key" :title="r.name" :subtitle="r.desc" :icon="r.icon">
         <template #actions>
-          <BaseBadge :tone="r.key === 'admin' ? 'info' : r.key === 'supervisor' ? 'success' : 'neutral'">
+          <BaseBadge :tone="r.key === 'admin' ? 'info' : 'neutral'">
             {{ r.key.toUpperCase() }}
           </BaseBadge>
         </template>
         <ul class="space-y-2 text-xs text-stone-600">
           <li v-for="p in r.perms" :key="p" class="flex items-center gap-2">
-            <i class="fa-solid fa-check text-[#0A0A0A] text-[10px]"></i>
+            <i class="fa-solid fa-check text-stone-800 text-[10px]"></i>
             <span>{{ p }}</span>
           </li>
         </ul>
@@ -35,10 +35,10 @@
           </thead>
           <tbody class="divide-y divide-stone-100">
             <tr v-for="row in matrix" :key="row.label" class="hover:bg-stone-50/70">
-              <td class="px-6 py-3 font-medium text-[#0A0A0A]">{{ row.label }}</td>
-              <td class="px-6 py-3 text-center"><i :class="row.admin ? 'fa-solid fa-circle-check text-emerald-600' : 'fa-solid fa-minus text-stone-300'"></i></td>
-              <td class="px-6 py-3 text-center"><i :class="row.sup ? 'fa-solid fa-circle-check text-emerald-600' : 'fa-solid fa-minus text-stone-300'"></i></td>
-              <td class="px-6 py-3 text-center"><i :class="row.agent ? 'fa-solid fa-circle-check text-emerald-600' : 'fa-solid fa-minus text-stone-300'"></i></td>
+              <td class="px-6 py-3 font-medium text-stone-800">{{ row.label }}</td>
+              <td class="px-6 py-3 text-center"><i :class="row.admin ? 'fa-solid fa-circle-check text-green-600' : 'fa-solid fa-minus text-stone-300'"></i></td>
+              <td class="px-6 py-3 text-center"><i :class="row.sup ? 'fa-solid fa-circle-check text-green-600' : 'fa-solid fa-minus text-stone-300'"></i></td>
+              <td class="px-6 py-3 text-center"><i :class="row.agent ? 'fa-solid fa-circle-check text-green-600' : 'fa-solid fa-minus text-stone-300'"></i></td>
             </tr>
           </tbody>
         </table>

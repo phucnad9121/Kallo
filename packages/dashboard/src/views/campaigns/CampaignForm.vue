@@ -57,7 +57,7 @@ const form = reactive({
   wrap_up_seconds: String(c?.wrap_up_seconds ?? 15),
 });
 function chip(on: boolean) {
-  return ['px-3 py-1.5 rounded-full border text-sm transition', on ? 'bg-[#0A0A0A] text-white border-[#0A0A0A]' : 'bg-white text-stone-700 border-stone-200 hover:border-stone-400'];
+  return ['px-3 py-1.5 rounded-full border text-sm transition', on ? 'bg-accent text-white border-accent' : 'bg-white text-stone-700 border-stone-200 hover:border-stone-400'];
 }
 function toggle<T>(list: T[], v: T) {
   const i = list.indexOf(v);

@@ -6,7 +6,7 @@
     <div class="space-y-5">
       <form class="space-y-2" @submit.prevent="importRows">
         <label for="campaign-import" class="block text-xs font-semibold text-stone-500">Thêm khách: mỗi dòng gồm số điện thoại, tên, ghi chú</label>
-        <textarea id="campaign-import" v-model="text" rows="4" placeholder="0901234567, Nguyễn Văn An, gói năm" class="w-full rounded-2xl bg-white border border-stone-200 px-4 py-2.5 text-sm font-mono text-[#0A0A0A] focus:outline-none focus:border-[#0A0A0A]"></textarea>
+        <textarea id="campaign-import" v-model="text" rows="4" placeholder="0901234567, Nguyễn Văn An, gói năm" class="w-full rounded-2xl bg-white border border-stone-200 px-4 py-2.5 text-sm font-mono text-stone-800 focus:outline-none focus:border-accent"></textarea>
         <div class="flex flex-wrap items-center gap-3">
           <label class="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-stone-200 bg-white text-[13px] font-semibold text-stone-700 hover:border-stone-400 cursor-pointer">
             <i class="fa-solid fa-file-csv"></i> Chọn file CSV
@@ -37,7 +37,7 @@
           </thead>
           <tbody class="divide-y divide-stone-100">
             <tr v-for="k in items" :key="k.id" class="align-top">
-              <td class="py-3 pr-4"><span class="font-mono font-semibold text-[#0A0A0A]">{{ k.phone }}</span><br /><span class="text-stone-500">{{ k.name }}</span></td>
+              <td class="py-3 pr-4"><span class="font-mono font-semibold text-stone-800">{{ k.phone }}</span><br /><span class="text-stone-500">{{ k.name }}</span></td>
               <td class="py-3 pr-4 whitespace-nowrap">
                 <BaseBadge :tone="CONTACT_STATUS[k.status]?.tone">{{ CONTACT_STATUS[k.status]?.label || k.status }}</BaseBadge>
                 <p v-if="k.status === 'callback' || (k.status === 'pending' && k.dials)" class="text-xs text-stone-500 mt-1">Gọi từ {{ formatTime(k.next_at) }}</p>
@@ -45,7 +45,7 @@
               <td class="py-3 pr-4 text-stone-600">
                 {{ RESULT[k.last_result || ''] || 'Chưa gọi' }}
                 <p v-if="k.dials" class="text-xs text-stone-500">{{ k.dials }} lượt, {{ formatTime(k.last_dial_at) }}</p>
-                <RouterLink v-if="k.connected_at && k.linked_id" :to="`/app/calls/call-${k.linked_id}`" class="text-xs underline text-[#0A0A0A]">Xem cuộc gọi</RouterLink>
+                <RouterLink v-if="k.connected_at && k.linked_id" :to="`/app/calls/call-${k.linked_id}`" class="text-xs underline text-accent-ink">Xem cuộc gọi</RouterLink>
               </td>
               <td class="py-3 pr-4 font-mono">{{ k.dials ? k.agent : '' }}</td>
               <td class="py-3 text-stone-600">{{ OUTCOME[k.outcome || ''] }}<p class="text-xs text-stone-500">{{ k.outcome_note }}</p></td>
