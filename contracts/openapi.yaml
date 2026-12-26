@@ -861,7 +861,7 @@ paths:
         - { name: status, in: query, schema: { type: string, enum: [pending, processing, done, failed] } }
         - { name: topic, in: query, schema: { type: string } }
         - { name: sentiment, in: query, schema: { type: string, enum: [positive, neutral, negative] } }
-        - { name: alert, in: query, schema: { type: string } }
+        - { name: alert, in: query, description: "Mã cảnh báo; * là có ít nhất một cảnh báo", schema: { type: string } }
         - { name: criterion, in: query, description: Mã tiêu chí, kèm result, schema: { type: string } }
         - { name: result, in: query, schema: { type: string, enum: [pass, fail, insufficient_data] } }
         - { name: needs_review, in: query, schema: { type: boolean } }

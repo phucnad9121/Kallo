@@ -55,6 +55,7 @@ func TestEveryNumberMatchesTheList(t *testing.T) {
 	check("xong", r.Done, store.Filter{Status: "done"})
 	check("hỏng", r.Failed, store.Filter{Status: "failed"})
 	check("chờ xác nhận", r.NeedsReview, store.Filter{NeedsReview: true})
+	check("có cảnh báo", r.WithAlerts, store.Filter{Alert: store.AnyAlert})
 	for k, n := range r.Sentiment {
 		check("cảm xúc "+k, n, store.Filter{Sentiment: k})
 	}
