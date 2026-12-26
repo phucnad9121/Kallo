@@ -1,9 +1,9 @@
 <template>
   <div class="min-h-screen flex flex-col bg-[#F5F5F4] text-stone-900" :class="{ 'workspace-shell': route.path === '/app/workspace' }">
     <!-- Global Top Bar (Unified Alignment & Focus States) -->
-    <header class="sticky top-0 z-30 h-16 bg-[#F5F5F4]/95 backdrop-blur px-4 flex items-center justify-between gap-4">
+    <header class="sticky top-0 z-30 h-16 bg-[#F5F5F4]/95 backdrop-blur px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-4">
       <!-- Left: Brand Logo -->
-      <div class="flex items-center gap-3 shrink-0">
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
         <button
           type="button"
           aria-label="Mở menu điều hướng"
@@ -40,10 +40,10 @@
       </div>
 
       <!-- Right: Softphone Pill + Gateway Status + User Pill (Uniform 40px height) -->
-      <div class="flex items-center gap-2.5 shrink-0">
+      <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
         <RouterLink
           to="/app/workspace"
-          class="h-10 inline-flex items-center gap-2 px-4 rounded-full bg-white border border-stone-200/90 hover:border-accent text-[13px] font-medium text-stone-700 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          class="h-10 inline-flex items-center gap-2 px-3 sm:px-4 rounded-full bg-white border border-stone-200/90 hover:border-accent whitespace-nowrap text-[13px] font-medium text-stone-700 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <span
             class="w-2 h-2 rounded-full shrink-0"
@@ -58,18 +58,20 @@
           </span>
         </RouterLink>
 
-        <div
-          class="relative w-10 h-10 rounded-full bg-white border border-stone-200/90 flex items-center justify-center text-stone-600 shrink-0"
-          :title="rt.connected ? 'Realtime Gateway Online' : 'Realtime Gateway Offline'"
+        <RouterLink
+          to="/app/analytics?tab=live"
+          class="relative w-10 h-10 rounded-full bg-white border border-stone-200/90 hover:border-accent hover:text-accent-ink flex items-center justify-center text-stone-600 shrink-0 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          :title="liveCallsTitle"
+          :aria-label="liveCallsTitle"
         >
-          <i class="fa-regular fa-bell text-sm"></i>
+          <i class="fa-solid fa-tower-broadcast text-sm" :class="rt.connected ? '' : 'text-stone-300'"></i>
           <span
-            class="absolute -top-0.5 -right-0.5 px-1.5 min-w-[18px] h-[18px] rounded-full text-[11px] font-bold flex items-center justify-center text-white"
-            :class="rt.connected ? 'bg-green-500' : 'bg-stone-400'"
+            v-if="activeCallCount"
+            class="absolute -top-0.5 -right-0.5 px-1 min-w-[18px] h-[18px] rounded-full bg-accent text-[11px] font-bold flex items-center justify-center text-white"
           >
             {{ activeCallCount }}
           </span>
-        </div>
+        </RouterLink>
 
         <div class="hidden sm:flex h-10 items-center gap-2.5 pl-4 pr-2 rounded-full bg-white border border-stone-200/90 text-[13px]">
           <i class="fa-solid fa-building text-stone-400 text-xs"></i>
@@ -260,7 +262,7 @@
     </div>
 
     <!-- Thông báo ngắn (toast) -->
-    <div class="fixed top-20 right-5 z-50 space-y-2">
+    <div class="fixed top-20 right-3 left-3 sm:left-auto sm:right-5 sm:max-w-sm z-50 space-y-2" role="status">
       <div
         v-for="t in toasts"
         :key="t.id"
@@ -271,8 +273,9 @@
       </div>
     </div>
 
-    <!-- Khách đang chờ trong phòng video -->
-    <div v-if="guestWaiting" role="status" class="fixed bottom-5 left-5 z-50 w-80 max-w-[calc(100vw-2.5rem)] bg-white border border-accent rounded-2xl shadow-xl p-4 flex items-center gap-3">
+    <!-- Khách chờ video và cuộc gọi đến xếp chồng, không đè nhau trên màn hình hẹp. -->
+    <div class="fixed bottom-4 inset-x-3 sm:left-auto sm:right-5 sm:w-80 z-50 space-y-3">
+    <div v-if="guestWaiting" role="status" class="bg-white border border-accent rounded-2xl shadow-xl p-4 flex items-center gap-3">
       <span class="w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center shrink-0"><i class="fa-solid fa-video text-sm"></i></span>
       <div class="min-w-0 flex-1 text-sm font-semibold text-stone-900">Khách đang chờ bạn trong phòng video</div>
       <BaseButton size="sm" @click="router.push(`/app/video/${guestWaiting.call_id}`)">Vào</BaseButton>
@@ -281,7 +284,8 @@
     <!-- Global Incoming Call Toast -->
     <div
       v-if="sp.incomingCall && route.path !== '/app/workspace'"
-      class="fixed bottom-5 right-5 z-50 w-80 bg-white border-2 border-accent rounded-2xl shadow-xl p-4 space-y-3"
+      role="alert"
+      class="bg-white border-2 border-accent rounded-2xl shadow-xl p-4 space-y-3"
     >
       <div class="flex items-center gap-3">
         <span class="w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center animate-pulse shrink-0">
@@ -311,6 +315,7 @@
         </button>
       </div>
     </div>
+    </div>
   </div>
 </template>
 
@@ -332,12 +337,15 @@ const rt = useRealtimeStore();
 const router = useRouter();
 const route = useRoute();
 
-const subCollapsed = ref(false);
+// Màn hình 1024-1279px không đủ chỗ cho cả hai menu: thu gọn sẵn menu phụ, người dùng tự mở khi cần.
+const subCollapsed = ref(window.innerWidth < 1280);
 const mobileOpen = ref(false);
 const globalSearch = ref('');
 const { toasts, comingSoon } = useToast();
 
 const activeCallCount = computed(() => Object.keys(rt.activeCalls).length);
+const liveCallsTitle = computed(() => !rt.connected ? 'Mất kết nối dữ liệu trực tiếp'
+  : activeCallCount.value ? `${activeCallCount.value} cuộc gọi đang diễn ra` : 'Chưa có cuộc gọi đang diễn ra');
 
 interface SubLink {
   to: string;
@@ -380,7 +388,7 @@ const iconModules: NavModule[] = [
     groups: [
       {
         items: [
-          { to: '/app/workspace', label: 'Khách hàng & Softphone', icon: 'fa-solid fa-address-book', path: '/app/workspace' },
+          { to: '/app/workspace', label: 'Bàn làm việc', icon: 'fa-solid fa-address-book', path: '/app/workspace' },
           { to: '/app/video', label: 'Gọi video', icon: 'fa-solid fa-video', path: '/app/video' },
           { to: '/app/campaigns', label: 'Chiến dịch gọi ra', icon: 'fa-solid fa-bullhorn', path: '/app/campaigns' },
         ],
@@ -576,8 +584,6 @@ onMounted(() => {
     top: auto;
     height: 100%;
     min-height: 0;
-    overflow-y: auto;
-    overscroll-behavior: contain;
   }
   /* Menu phụ đã tự cuộn bên trong; để tràn thì nút thu gọn ở mép không bị cắt. */
   .workspace-shell .app-body > aside + aside {

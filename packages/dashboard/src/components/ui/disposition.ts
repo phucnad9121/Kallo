@@ -16,3 +16,7 @@ export const DISPOSITION: Record<string, Look> = {
 
 export const dispositionLook = (d: string): Look =>
   DISPOSITION[d] ?? { label: d || 'Chưa rõ', tone: 'neutral', icon: 'fa-solid fa-circle-question' };
+
+// Asterisk ghi "<unknown>" khi máy gọi không gửi số.
+export const hasNumber = (n?: string) => !!n && !/^<?unknown>?$|^anonymous$/i.test(n);
+export const partyLabel = (n?: string) => (hasNumber(n) ? n! : 'Số ẩn');

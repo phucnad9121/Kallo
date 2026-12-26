@@ -36,7 +36,7 @@
 
   <!-- Trong phòng -->
   <div v-else class="space-y-4">
-    <div class="relative h-[62dvh] min-h-[320px] rounded-3xl overflow-hidden bg-stone-100 border border-stone-200" data-testid="stage">
+    <div class="relative h-[calc(100dvh-17rem)] sm:h-[calc(100dvh-20rem)] min-h-[240px] rounded-3xl overflow-hidden bg-stone-100 border border-stone-200" data-testid="stage">
       <TrackView v-if="v.remote.cameraOn" kind="video" :track="v.remoteVideo.value" class="w-full h-full object-contain" data-testid="remote-video" />
       <div v-else class="w-full h-full flex flex-col items-center justify-center gap-3 text-stone-500 px-6 text-center">
         <template v-if="v.remote.present">
@@ -75,7 +75,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import BaseBadge from '../../components/ui/BaseBadge.vue';
 import BaseButton from '../../components/ui/BaseButton.vue';
 import BaseInput from '../../components/ui/BaseInput.vue';
@@ -87,7 +87,7 @@ import { useVideoRoom, type Kind } from './useVideoRoom';
 import { clock, videoError, type VideoJoin } from './video';
 
 const props = defineProps<{ join: (name: string) => Promise<VideoJoin>; askName?: boolean; peerLabel: string }>();
-const emit = defineEmits<{ failed: [error: unknown] }>();
+const emit = defineEmits<{ failed: [error: unknown]; live: [on: boolean] }>();
 
 const KINDS: Kind[] = ['microphone', 'camera'];
 const LEFT = {
@@ -116,5 +116,6 @@ async function submit() {
     emit('failed', e);
   }
 }
+watch(() => v.phase.value === 'live', (on) => emit('live', on));
 onMounted(() => v.startPreview());
 </script>
