@@ -215,7 +215,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { apiFetch } from '../api/client';
+import { apiFetch, errorText } from '../api/client';
 import { useRealtimeStore } from '../stores/realtime';
 import { partyLabel } from '../components/ui/disposition';
 import { agentName } from '../composables/useAgentNames';
@@ -270,7 +270,7 @@ async function startSpy(targetExt: string, mode: 'listen' | 'whisper') {
         ? `Đang gọi máy ${sup} để nhắc bài cho máy nhánh ${targetExt}.`
         : `Đang gọi máy ${sup} để nghe lén máy nhánh ${targetExt}.`;
   } catch (e) {
-    feedback.value = e instanceof Error ? e.message : 'Không nghe được cuộc này';
+    feedback.value = errorText(e);
   }
 }
 

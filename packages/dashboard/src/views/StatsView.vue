@@ -3,7 +3,7 @@
     <!-- Page Header -->
     <PageHeader
       title="Báo cáo & Thống kê"
-      subtitle="Theo dõi hiệu suất tổng đài, chỉ số SLA hàng đợi, phân bổ giờ cao điểm và ước tính cước viễn thông"
+      subtitle="Theo dõi hiệu suất tổng đài, chỉ số SLA, phân bổ giờ cao điểm và ước tính cước viễn thông"
     >
       <template #actions>
         <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" :loading="loading" @click="load">
@@ -43,7 +43,7 @@
 
     <!-- Row 2: Section A — Queue SLA Dashboard -->
     <BaseCard
-      title="Chỉ số SLA hàng đợi"
+      title="Chỉ số SLA tổng đài"
       :subtitle="`Tỉ lệ cuộc gọi được bắt máy trong ngưỡng mục tiêu ≤ ${slaThreshold} giây`"
       icon="fa-solid fa-gauge-high"
     >
@@ -419,20 +419,12 @@ const estimatedCost = computed(() => (totalMinutes.value * 800).toLocaleString('
 
 // Tính Peak Hours hoàn toàn từ dữ liệu CDR thật (không dùng số giả)
 const peakHours = computed(() => {
-  const buckets = [
-    { label: '08-10h', min: 8, max: 10, count: 0 },
-    { label: '10-12h', min: 10, max: 12, count: 0 },
-    { label: '12-14h', min: 12, max: 14, count: 0 },
-    { label: '14-16h', min: 14, max: 16, count: 0 },
-    { label: '16-18h', min: 16, max: 18, count: 0 },
-    { label: 'Khác', min: -1, max: -1, count: 0 },
-  ];
+  const buckets = Array.from({ length: 8 }, (_, i) => ({
+    label: `${String(i * 3).padStart(2, '0')}-${String(i * 3 + 3).padStart(2, '0')}h`,
+    count: 0,
+  }));
   for (const c of recentCalls.value) {
-    if (!c.ended_at) continue;
-    const h = new Date(c.ended_at).getHours();
-    const match = buckets.find((b) => b.min >= 0 && h >= b.min && h < b.max);
-    if (match) match.count += 1;
-    else buckets[buckets.length - 1].count += 1;
+    if (c.ended_at) buckets[Math.floor(new Date(c.ended_at).getHours() / 3)].count += 1;
   }
   const total = buckets.reduce((s, b) => s + b.count, 0);
   const maxCnt = Math.max(0, ...buckets.map((b) => b.count));
