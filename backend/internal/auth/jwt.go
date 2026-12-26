@@ -34,6 +34,11 @@ func NewTokenManager(secret string) *TokenManager {
 	}
 }
 
+// Derive tạo bộ ký khác cùng gốc bí mật: token của bên này không hợp lệ ở bên kia.
+func (tm *TokenManager) Derive(purpose string) *TokenManager {
+	return &TokenManager{secret: []byte(tm.signHS256("derive:" + purpose)), now: tm.now}
+}
+
 func (tm *TokenManager) Sign(c Claims, ttl time.Duration) (string, error) {
 	c.Exp = tm.now().Add(ttl).Unix()
 	hdrJSON := `{"alg":"HS256","typ":"JWT"}`

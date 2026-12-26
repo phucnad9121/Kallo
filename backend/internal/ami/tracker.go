@@ -35,6 +35,39 @@ type callState struct {
 	// sipCallIDs: SIP Call-ID của từng chân PJSIP theo số máy nhánh, từ UserEvent KalloCallTrace.
 	sipCallIDs   map[string]string
 	firstSipCall string
+	// origin là kênh khởi tạo cuộc gọi; trunkOut: máy nhánh đã gọi ra trunk; queued: đã vào hàng đợi.
+	origin   string
+	trunkOut bool
+	queued   bool
+}
+
+// addChannel ghi nhận kênh tham gia và suy ra chiều gọi: bắt đầu từ trunk hoặc vào hàng đợi là gọi vào,
+// máy nhánh gọi ra trunk là gọi ra, còn lại là nội bộ. Kênh khởi tạo có Uniqueid trùng Linkedid.
+func (cs *callState) addChannel(ch string, isOrigin bool) {
+	if ch == "" {
+		return
+	}
+	cs.channels[ch] = true
+	if cs.origin == "" || isOrigin {
+		cs.origin = ch
+	}
+	if isTrunkChannel(ch) {
+		cs.trunkOut = true
+	}
+	switch {
+	case isTrunkChannel(cs.origin) || cs.queued:
+		cs.direction = "inbound"
+	case cs.trunkOut:
+		cs.direction = "outbound"
+	default:
+		cs.direction = "internal"
+	}
+}
+
+// isTrunkChannel: kênh PJSIP không phải máy nhánh (máy nhánh luôn là số, có thể kèm @<domain tenant>).
+func isTrunkChannel(ch string) bool {
+	_, user, ok := tenancy.ParseChannel(ch)
+	return ok && strings.Trim(user, "0123456789") != ""
 }
 
 // CallTracker gom chuỗi sự kiện AMI theo Linkedid để dựng vòng đời cuộc gọi.
@@ -103,9 +136,7 @@ func (t *CallTracker) Handle(msg Message) []DomainEvent {
 	}()
 	switch ev {
 	case "Newchannel":
-		if ch := msg["Channel"]; ch != "" {
-			cs.channels[ch] = true
-		}
+		cs.addChannel(msg["Channel"], msg["Uniqueid"] == linkedID)
 		if cs.caller == "" && msg["CallerIDNum"] != "" {
 			cs.caller = msg["CallerIDNum"]
 		}
@@ -114,9 +145,10 @@ func (t *CallTracker) Handle(msg Message) []DomainEvent {
 		}
 
 	case "DialBegin":
-		if ch := msg["DestChannel"]; ch != "" {
-			cs.channels[ch] = true
+		if cs.origin == "" {
+			cs.addChannel(msg["Channel"], false)
 		}
+		cs.addChannel(msg["DestChannel"], false)
 		if cs.caller == "" && msg["CallerIDNum"] != "" {
 			cs.caller = msg["CallerIDNum"]
 		}
@@ -147,7 +179,12 @@ func (t *CallTracker) Handle(msg Message) []DomainEvent {
 				// Chỉ lấy nhân viên từ kênh đích thật; DialEnd suy ra từ snapshot (gọi vào ứng dụng như 600,
 				// không có Dial) không có DestChannel và không được gán số ứng dụng làm nhân viên.
 				if cs.agentExt == "" && msg["DestChannel"] != "" {
-					cs.agentExt = extractExt(msg["DestChannel"], cs.callee)
+					// Gọi ra trunk: nhân viên là máy nhánh khởi tạo, không phải tên trunk.
+					if ch := msg["DestChannel"]; isTrunkChannel(ch) && !isTrunkChannel(cs.origin) {
+						cs.agentExt = extractExt(cs.origin, cs.caller)
+					} else {
+						cs.agentExt = extractExt(ch, cs.callee)
+					}
 				}
 				out = append(out, DomainEvent{
 					Type: "call.answered",
@@ -279,7 +316,7 @@ func (t *CallTracker) handleExtended(cs *callState, msg Message) []DomainEvent {
 	var out []DomainEvent
 	switch msg["Event"] {
 	case "QueueCallerJoin":
-		cs.direction = "inbound"
+		cs.queued, cs.direction = true, "inbound"
 		if q := msg["Queue"]; q != "" {
 			cs.queue = q
 		}
@@ -298,14 +335,10 @@ func (t *CallTracker) handleExtended(cs *callState, msg Message) []DomainEvent {
 		}
 
 	case "AgentCalled":
-		if ch := msg["DestChannel"]; ch != "" {
-			cs.channels[ch] = true
-		}
+		cs.addChannel(msg["DestChannel"], false)
 
 	case "AgentConnect":
-		if ch := msg["DestChannel"]; ch != "" {
-			cs.channels[ch] = true
-		}
+		cs.addChannel(msg["DestChannel"], false)
 		if !cs.answered {
 			cs.answered = true
 			cs.disposition = "ANSWERED"
