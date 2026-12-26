@@ -150,7 +150,7 @@ Lõi AI không gắn ngành nào; khác biệt giữa các web nằm trong *hồ
 
 ### Kallo AI — Giai đoạn 3: Mở cho mọi web
 - [x] **AI-20:** API gửi file và API key đọc kết quả → một script ngoài Kallo gửi file và nhận kết quả.
-- [ ] **AI-21:** Widget `<kallo-insight>` → chạy trong trang HTML trống và trong trang CRM demo.
+- [x] **AI-21:** Widget `<kallo-insight>` → chạy trong trang HTML trống và trong trang CRM demo.
 - [x] **AI-22:** Webhook có `schema_version`, tài liệu trong `openapi.yaml` → `make gen` không có thay đổi lạ.
 
 ### Kallo AI — Giai đoạn 4: Báo cáo và chạy thử

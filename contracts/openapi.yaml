@@ -1267,6 +1267,7 @@ components:
       properties:
         token: { type: string }
         analysis_id: { type: string }
+        can_edit: { type: boolean }
         expires_at: { type: string, format: date-time }
     AnalysisProfileItem:
       type: object
