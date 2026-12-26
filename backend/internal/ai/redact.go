@@ -1,9 +1,6 @@
 package ai
 
-import (
-	"regexp"
-	"strings"
-)
+import "github.com/phucnad9121/kallo/backend/internal/ai/sensitive"
 
 // Policy là chính sách quyền riêng tư AI của một tenant.
 type Policy struct {
@@ -19,43 +16,14 @@ type PolicySource interface {
 // DefaultPolicy: bật AI và luôn che PII.
 func DefaultPolicy() Policy { return Policy{AIEnabled: true, RedactPII: true} }
 
-var (
-	reEmail = regexp.MustCompile(`(?i)[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}`)
-	// Chuỗi chữ số dài (có thể ngăn bởi khoảng trắng, chấm, gạch): số thẻ, CCCD, số điện thoại.
-	reDigitRun = regexp.MustCompile(`\+?\d(?:[\s.\-]?\d){6,}`)
-	// Chuỗi chữ số đọc bằng lời (Whisper hay chép "không chín một hai ..."), từ 7 từ trở lên.
-	reSpokenDigits = regexp.MustCompile(`(?i)\b(?:(?:không|một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|bẩy|tám|chín|linh|lẻ)[\s,.\-]+){6,}(?:không|một|mốt|hai|ba|bốn|tư|năm|lăm|sáu|bảy|bẩy|tám|chín)\b`)
-)
-
-// RedactPII che email, số điện thoại, CCCD, số thẻ (dạng chữ số hoặc đọc bằng lời).
-// Chuỗi ngắn hơn 7 chữ số (giờ, số tiền nhỏ, máy nhánh) được giữ nguyên.
-func RedactPII(s string) string {
-	s = reEmail.ReplaceAllString(s, "[EMAIL]")
-	s = reDigitRun.ReplaceAllStringFunc(s, func(m string) string {
-		digits := 0
-		for _, r := range m {
-			if r >= '0' && r <= '9' {
-				digits++
-			}
-		}
-		switch {
-		case digits >= 13:
-			return "[SỐ THẺ]"
-		case digits == 12:
-			return "[CCCD]"
-		case strings.HasPrefix(m, "0") || strings.HasPrefix(m, "+84") || strings.HasPrefix(m, "84"):
-			return "[SĐT]"
-		default:
-			return "[SỐ]"
-		}
-	})
-	return reSpokenDigits.ReplaceAllString(s, "[SỐ]")
-}
+// RedactPII che email, số điện thoại, CCCD, số thẻ; giá tiền và ngày tháng được giữ nguyên.
+func RedactPII(s string) string { return sensitive.NewVault().Mask(s) }
 
 func redactSegments(segs []Segment) []Segment {
+	vault := sensitive.NewVault() // một kho chung để cùng một số luôn có cùng nhãn trong cuộc gọi
 	out := make([]Segment, len(segs))
 	for i, sg := range segs {
-		sg.Text = RedactPII(sg.Text)
+		sg.Text = vault.Mask(sg.Text)
 		out[i] = sg
 	}
 	return out
