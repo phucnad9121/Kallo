@@ -139,7 +139,7 @@ Lõi AI không gắn ngành nào; khác biệt giữa các web nằm trong *hồ
 
 ### Kallo AI — Giai đoạn 1: Đo chất lượng
 - [ ] **AI-13:** Bộ 20 cuộc gọi mẫu giọng người trong `samples/private/` và script chấm (`make ai-eval` đã có, mới chạy trên 4 mẫu giọng máy) → một lệnh ra tỷ lệ sai từ và số giá trị sai.
-- [ ] **AI-14:** So ít nhất 3 lựa chọn speech-to-text, có và không có từ vựng → bảng kết quả kèm chi phí.
+- [ ] **AI-14:** So ít nhất 3 lựa chọn speech-to-text, có và không có từ vựng → bảng kết quả kèm chi phí (mới có 2, giọng máy, sai từ có/không từ vựng: `turbo` 4,2%/5,0%, 0,034 USD/giờ; `large-v3` 4,5%/5,2%, 0,094 USD/giờ).
 - [x] **AI-15:** So LLM trên cùng bản chữ → chọn model theo số liệu (`gpt-oss-120b`: đủ cảnh báo, không chấm sai; `gpt-oss-20b` bỏ sót và lẫn tiếng Anh).
 
 ### Kallo AI — Giai đoạn 2: Phân tích có bằng chứng
