@@ -87,6 +87,20 @@ func TestAIRoutesAreTenantIsolated(t *testing.T) {
 	}
 }
 
+func TestReportEndpoint(t *testing.T) {
+	r := newAIRig(t)
+	submit(t, r)
+	if rec := r.call("supervisor", "t1", "GET", "/ai/reports?tz=420&topic=gi%C3%A1", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"total":1`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := r.call("admin", "t2", "GET", "/ai/reports", ""); !strings.Contains(rec.Body.String(), `"total":0`) {
+		t.Fatalf("báo cáo lẫn doanh nghiệp: %s", rec.Body)
+	}
+	if rec := r.call("agent", "t1", "GET", "/ai/reports", ""); rec.Code != 403 {
+		t.Fatalf("got %d", rec.Code)
+	}
+}
+
 func TestReviewIsStoredBesideOriginal(t *testing.T) {
 	r := newAIRig(t)
 	id := submit(t, r)

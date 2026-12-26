@@ -900,6 +900,23 @@ paths:
         "403":
           description: Doanh nghiệp đã tắt AI
 
+  /ai/reports:
+    get:
+      operationId: getAiReport
+      summary: Số liệu tổng hợp; nhận cùng bộ lọc với listAnalyses nên mỗi con số khớp với danh sách
+      parameters:
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        - { name: until, in: query, schema: { type: string, format: date-time } }
+        - { name: agent_id, in: query, schema: { type: string } }
+        - { name: tz, in: query, description: Số phút lệch UTC để chia ngày, schema: { type: integer, default: 420 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiReport"
+
   /ai/analyses/{id}:
     get:
       operationId: getAnalysis
@@ -1199,6 +1216,31 @@ components:
         total: { type: integer }
         page: { type: integer }
         page_size: { type: integer }
+    AiReport:
+      type: object
+      properties:
+        total: { type: integer }
+        done: { type: integer }
+        failed: { type: integer }
+        running: { type: integer }
+        needs_review: { type: integer }
+        with_alerts: { type: integer }
+        score: { type: number, nullable: true }
+        scored: { type: integer }
+        sentiment: { type: object, additionalProperties: { type: integer } }
+        topics: { type: array, items: { $ref: "#/components/schemas/AiReportCount" } }
+        alerts: { type: array, items: { $ref: "#/components/schemas/AiReportCount" } }
+        criteria: { type: array, items: { type: object, properties: { key: { type: string }, label: { type: string }, pass: { type: integer }, fail: { type: integer }, insufficient_data: { type: integer } } } }
+        agents: { type: array, items: { type: object, properties: { agent_id: { type: string }, total: { type: integer }, negative: { type: integer }, alerts: { type: integer }, score: { type: number, nullable: true } } } }
+        days: { type: array, items: { type: object, properties: { date: { type: string, format: date }, total: { type: integer }, negative: { type: integer }, alerts: { type: integer } } } }
+        truncated: { type: boolean, description: Có nhiều cuộc hơn max_considered nên chỉ tính phần mới nhất }
+        max_considered: { type: integer }
+    AiReportCount:
+      type: object
+      properties:
+        key: { type: string }
+        label: { type: string }
+        count: { type: integer, description: Số cuộc gọi }
     RetryAnalysisRequest:
       type: object
       properties:
