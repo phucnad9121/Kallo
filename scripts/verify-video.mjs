@@ -192,7 +192,7 @@ async function openChrome(profile) {
     const exited = new Promise((resolve) => child.once('exit', resolve));
     await send('Browser.close').catch(() => {});
     await Promise.race([exited, sleep(5000)]);
-    if (child.exitCode === null) child.kill();
+    if (child.exitCode === null) { child.kill(); await Promise.race([exited, sleep(5000)]); }
   }
   return { openPage, close };
 }
@@ -401,7 +401,9 @@ async function main() {
       const r = await api(method, url).catch((e) => ({ status: e.message }));
       if (r.status !== 204) console.log(`LƯU Ý | Chưa dọn được ${method} ${url}: ${r.status}`);
     }
-    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+    try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch (e) {
+      console.log(`LƯU Ý | Chưa xóa được thư mục tạm ${profile}: ${e.code}`); // Windows còn khóa file
+    }
   }
 }
 
