@@ -28,13 +28,15 @@ type Client struct {
 }
 
 func NewClient(baseURL, apiKey, model string) *Client {
-	if baseURL == "" {
-		baseURL = DefaultBaseURL
+	// Model tự chạy trên CPU mất cỡ bằng thời lượng âm thanh, mà mỗi lần gửi dài tới MaxChunkSeconds.
+	timeout := 15 * time.Minute
+	if baseURL == "" || baseURL == DefaultBaseURL {
+		baseURL, timeout = DefaultBaseURL, 3*time.Minute
 	}
 	if model == "" {
 		model = DefaultModel
 	}
-	return &Client{baseURL: strings.TrimRight(baseURL, "/"), apiKey: apiKey, model: model, HTTP: &http.Client{Timeout: 3 * time.Minute}}
+	return &Client{baseURL: strings.TrimRight(baseURL, "/"), apiKey: apiKey, model: model, HTTP: &http.Client{Timeout: timeout}}
 }
 
 func (c *Client) Model() string { return c.model }

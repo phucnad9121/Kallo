@@ -5,6 +5,7 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -44,6 +45,15 @@ func (c cached) Transcribe(ctx context.Context, r transcribe.Request) (transcrib
 	return v, err
 }
 
+// noLLM: chỉ đo chép lời, không gọi và không trả tiền LLM.
+const noLLM = "none"
+
+type skipLLM struct{ analyze.LanguageModel }
+
+func (skipLLM) Complete(context.Context, analyze.Prompt) (analyze.Completion, error) {
+	return analyze.Completion{}, provider.Permanent(errors.New("skipped"))
+}
+
 type option struct {
 	stt, llm string
 	vocab    bool
@@ -53,7 +63,7 @@ func main() {
 	cfg := config.Load()
 	dir := flag.String("dir", "../samples/ai", "thư mục mẫu")
 	stts := flag.String("stt", cfg.STTModel, "các model chép lời, cách nhau dấu phẩy")
-	llms := flag.String("llm", cfg.LLMModel, "các LLM, cách nhau dấu phẩy")
+	llms := flag.String("llm", cfg.LLMModel, "các LLM, cách nhau dấu phẩy; none = chỉ đo chép lời")
 	vocab := flag.String("vocab", "on", "từ vựng của hồ sơ: on | off | both")
 	repeat := flag.Int("repeat", 1, "số lần chạy LLM trên mỗi mẫu")
 	only := flag.String("only", "", "chỉ chạy mẫu có tên chứa chuỗi này")
@@ -145,9 +155,13 @@ func run(cfg config.Config, o option, s evaluate.Sample, memo map[[32]byte]trans
 		Audio: model.Audio{Mixed: s.Base + ".wav", Caller: s.Base + "-in.wav", Callee: s.Base + "-out.wav"},
 		Meta:  model.Meta{Direction: s.Direction, Language: "vi", KnownPhones: s.KnownPhones}}
 	_ = st.Create(a, nil)
+	var llm analyze.LanguageModel = analyze.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, o.llm)
+	if o.llm == noLLM {
+		llm = skipLLM{llm}
+	}
 	pl := pipeline.Pipeline{Store: st, Privacy: repository.NewMemoryPrivacyStore(), Prices: prices, Now: time.Now,
 		STT:      cached{transcribe.NewClient(cfg.STTBaseURL, cfg.STTAPIKey, o.stt), memo},
-		Analyzer: analyze.Analyzer{LLM: analyze.NewClient(cfg.LLMBaseURL, cfg.LLMAPIKey, o.llm), Prices: prices}}
+		Analyzer: analyze.Analyzer{LLM: llm, Prices: prices}}
 	j, err := st.Claim("eval", time.Hour)
 	if err != nil || j == nil {
 		return evaluate.Score{Failed: 1}, model.Result{}
@@ -171,6 +185,9 @@ func run(cfg config.Config, o option, s evaluate.Sample, memo map[[32]byte]trans
 	values, _ := st.PersonalValues("eval", a.ID)
 	res := review.Present(done, values, true)
 	score := evaluate.Grade(s, res)
+	if o.llm == noLLM && score.Words > 0 {
+		score = evaluate.Score{Words: score.Words, WordErrors: score.WordErrors}
+	}
 	used, _ := st.Usage("eval", time.Time{})
 	score.CostUSD, score.Seconds, score.AudioMinutes = used.CostUSD, spent.Seconds(), done.DurationSec/60
 	return score, res
