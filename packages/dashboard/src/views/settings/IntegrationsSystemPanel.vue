@@ -99,9 +99,9 @@ const InfoList = defineComponent({
 });
 
 const pageTitle = computed(() => {
-  if (props.section === 'integrations') return 'Tích hợp CRM / Webhook / SDK';
+  if (props.section === 'integrations') return 'CRM / Webhook / SDK';
   if (props.section === 'recording') return 'Ghi âm & Lưu trữ';
-  return 'Bảo mật hệ thống';
+  return 'Bảo mật';
 });
 
 const pageSubtitle = computed(() => {

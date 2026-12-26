@@ -1,12 +1,12 @@
 <template>
   <div class="space-y-6">
-    <PageHeader title="Ring Group" icon="fa-solid fa-people-group" subtitle="Một số nội bộ 700-799 đổ chuông nhiều máy nhánh: cùng lúc hoặc lần lượt.">
+    <PageHeader title="Nhóm đổ chuông" icon="fa-solid fa-people-group" subtitle="Một số nội bộ 700-799 đổ chuông nhiều máy nhánh: cùng lúc hoặc lần lượt.">
       <template v-if="auth.isAdmin" #actions>
-        <BaseButton size="sm" icon="fa-solid fa-plus" @click="create">Thêm ring group</BaseButton>
+        <BaseButton size="sm" icon="fa-solid fa-plus" @click="create">Thêm nhóm đổ chuông</BaseButton>
       </template>
     </PageHeader>
     <ReadOnlyNote />
-    <SidePanel v-model:open="adding" :title="editing ? `Sửa nhóm ${form.number}` : 'Thêm ring group'" v-model:error="formError">
+    <SidePanel v-model:open="adding" :title="editing ? `Sửa nhóm ${form.number}` : 'Thêm nhóm đổ chuông'" v-model:error="formError">
       <form class="space-y-3.5" @submit.prevent="save">
         <div class="grid grid-cols-3 gap-2">
           <BaseInput v-model="form.number" label="Số nhóm" placeholder="701" :disabled="editing" required />
@@ -37,7 +37,7 @@
       </form>
     </SidePanel>
 
-    <BaseCard title="Danh sách ring group" icon="fa-solid fa-list" no-padding>
+    <BaseCard title="Danh sách nhóm đổ chuông" icon="fa-solid fa-list" no-padding>
       <table v-if="groups.length" class="w-full text-sm text-left">
         <thead class="bg-[#FAFAF9] text-xs text-stone-500 uppercase border-b border-stone-100">
           <tr>
@@ -60,8 +60,8 @@
         </tbody>
       </table>
       <LoadState v-else-if="!loaded" :error="error" :loading="loading" @retry="load" />
-      <EmptyState v-else icon="fa-solid fa-people-group" title="Chưa có ring group" description="Một số nội bộ làm nhiều máy cùng đổ chuông.">
-        <template v-if="auth.isAdmin" #action><BaseButton size="sm" icon="fa-solid fa-plus" @click="create">Thêm ring group</BaseButton></template>
+      <EmptyState v-else icon="fa-solid fa-people-group" title="Chưa có nhóm đổ chuông" description="Một số nội bộ làm nhiều máy cùng đổ chuông.">
+        <template v-if="auth.isAdmin" #action><BaseButton size="sm" icon="fa-solid fa-plus" @click="create">Thêm nhóm đổ chuông</BaseButton></template>
       </EmptyState>
     </BaseCard>
   </div>
@@ -131,7 +131,7 @@ async function save() {
       method: 'PUT',
       body: JSON.stringify({ name: form.name, strategy: form.strategy, ring_timeout: Number(form.ring_timeout) || 25, members: form.members }),
     });
-    toast.success('Đã lưu ring group');
+    toast.success('Đã lưu nhóm đổ chuông');
     reset();
     adding.value = false;
     await load();
@@ -141,7 +141,7 @@ async function save() {
 }
 const { confirm } = useConfirm();
 async function remove(num: string) {
-  if (!(await confirm({ title: `Xóa ring group ${num}?`, message: 'Gọi vào số nhóm này sẽ không còn máy nào đổ chuông. Nhóm còn dùng ở định tuyến vào thì phải gỡ ở đó trước.', action: 'Xóa ring group', danger: true }))) return;
+  if (!(await confirm({ title: `Xóa nhóm đổ chuông ${num}?`, message: 'Gọi vào số nhóm này sẽ không còn máy nào đổ chuông. Nhóm còn dùng ở định tuyến vào thì phải gỡ ở đó trước.', action: 'Xóa nhóm đổ chuông', danger: true }))) return;
   try {
     await apiFetch(`/pbx/ring-groups/${num}`, { method: 'DELETE' });
     await load();

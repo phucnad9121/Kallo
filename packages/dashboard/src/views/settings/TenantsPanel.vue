@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-6">
-    <PageHeader title="Doanh nghiệp (Tenant)" icon="fa-solid fa-building" subtitle="Mỗi doanh nghiệp có domain SIP, máy nhánh, hàng đợi và dữ liệu cuộc gọi riêng." />
+    <PageHeader title="Doanh nghiệp" icon="fa-solid fa-building" subtitle="Mỗi doanh nghiệp có domain SIP, máy nhánh, hàng đợi và dữ liệu cuộc gọi riêng." />
     <BaseCard v-if="!isPlatform" title="Không có quyền" icon="fa-solid fa-lock">
       <p class="text-sm text-stone-600">Chỉ quản trị viên của tenant mặc định (nhà vận hành tổng đài) mới quản lý được danh sách doanh nghiệp.</p>
     </BaseCard>

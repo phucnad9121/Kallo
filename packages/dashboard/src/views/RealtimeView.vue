@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      title="Giám sát thời gian thực"
+      title="Giám sát trực tiếp"
       subtitle="Theo dõi cuộc gọi đang diễn ra và trạng thái từng nhân viên"
       icon="fa-solid fa-tower-broadcast"
     >
@@ -92,7 +92,7 @@
                   type="button"
                   @click="startSpy(c.agent_ext || c.callee, 'whisper')"
                   class="px-3 py-1 rounded-full bg-stone-100 border border-stone-200 hover:bg-accent hover:text-white text-stone-800 text-xs font-semibold transition inline-flex items-center gap-1"
-                  title="Nhắc bài trực tiếp cho Agent"
+                  title="Nhắc bài trực tiếp cho nhân viên"
                 >
                   <i class="fa-solid fa-comment-dots text-[11px]"></i>
                   <span>Nhắc bài</span>

@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-6">
-    <PageHeader title="Phân tích cuộc gọi bằng AI" subtitle="Bấm vào bất kỳ con số nào để mở đúng những cuộc gọi tạo ra nó">
+    <PageHeader title="Phân tích AI" subtitle="Bấm vào bất kỳ con số nào để mở đúng những cuộc gọi tạo ra nó">
       <template #actions>
         <SegmentedControl :model-value="view" :options="VIEWS" @update:model-value="go({ view: String($event) })" />
       </template>

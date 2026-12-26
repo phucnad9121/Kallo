@@ -62,7 +62,7 @@
             class="w-2 h-2 rounded-full shrink-0"
             :class="sp.isOnline ? 'bg-green-500 animate-pulse' : 'bg-stone-300'"
           ></span>
-          <span>{{ sp.isOnline ? `Ext ${sp.extension}` : sp.connectionLabel }}</span>
+          <span>{{ sp.isOnline ? `Máy ${sp.extension}` : sp.connectionLabel }}</span>
           <span
             v-if="sp.activeCall && sp.activeCall.state === 'active'"
             class="font-mono text-xs font-bold text-green-700"
@@ -412,7 +412,7 @@ function st(tab: string, label: string, icon: string, soon = false): SubLink {
 
 // Phân hệ theo mô hình tổng đài: Vận hành / Tổng đài / Báo cáo / Quản trị
 const iconModules: NavModule[] = [
-  { id: 'home', label: 'Bảng điều khiển', short: 'Tổng quan', to: '/app', icon: 'fa-solid fa-gauge-high', groups: [] },
+  { id: 'home', label: 'Tổng quan', short: 'Tổng quan', to: '/app', icon: 'fa-solid fa-gauge-high', groups: [] },
   {
     id: 'ops',
     label: 'Vận hành',
@@ -441,14 +441,14 @@ const iconModules: NavModule[] = [
         items: [
           st('extensions', 'Máy nhánh', 'fa-solid fa-phone-volume'),
           st('agents', 'Nhân viên', 'fa-solid fa-id-badge'),
-          st('queues', 'Nhóm & Hàng đợi', 'fa-solid fa-users-line'),
-          st('ring-groups', 'Ring Group', 'fa-solid fa-people-group'),
+          st('queues', 'Hàng đợi', 'fa-solid fa-users-line'),
+          st('ring-groups', 'Nhóm đổ chuông', 'fa-solid fa-people-group'),
         ],
       },
       {
         title: 'Định tuyến cuộc gọi',
         items: [
-          st('trunks', 'SIP Trunks', 'fa-solid fa-tower-cell'),
+          st('trunks', 'SIP Trunk', 'fa-solid fa-tower-cell'),
           st('dids', 'Đầu số Hotline', 'fa-solid fa-hashtag'),
           st('routing', 'Định tuyến Vào / Ra', 'fa-solid fa-route'),
         ],
@@ -476,11 +476,11 @@ const iconModules: NavModule[] = [
     groups: [
       {
         title: 'Nhật ký cuộc gọi',
-        items: [{ to: '/app/calls', label: 'Lịch sử & Ghi âm AI', icon: 'fa-solid fa-list', path: '/app/calls' }],
+        items: [{ to: '/app/calls', label: 'Lịch sử cuộc gọi', icon: 'fa-solid fa-list', path: '/app/calls' }],
       },
       {
-        title: 'Phân tích AI',
-        items: [{ to: '/app/insights', label: 'Báo cáo & Danh sách', icon: 'fa-solid fa-wand-magic-sparkles', path: '/app/insights' }],
+        title: 'Chất lượng cuộc gọi',
+        items: [{ to: '/app/insights', label: 'Phân tích AI', icon: 'fa-solid fa-wand-magic-sparkles', path: '/app/insights' }],
       },
       {
         title: 'Báo cáo tổng đài',
@@ -498,7 +498,6 @@ const iconModules: NavModule[] = [
     to: '/app/settings?tab=integrations',
     icon: 'fa-solid fa-user-gear',
     groups: [
-      { title: 'Người dùng', items: [st('roles', 'Phân quyền', 'fa-solid fa-user-shield', true)] },
       {
         title: 'Hệ thống',
         items: [
@@ -560,7 +559,7 @@ function isGroupOpen(grp: SubGroup) {
 }
 
 const currentTitle = computed(() => {
-  if (route.path === '/app') return 'Bảng điều khiển';
+  if (route.path === '/app') return 'Tổng quan';
   if (route.path.startsWith('/app/video/')) return 'Phòng gọi video';
   if (route.path.startsWith('/app/calls/')) return 'Chi tiết cuộc gọi & AI';
   if (route.path.startsWith('/app/insights')) return 'Phân tích AI';

@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      title="Giờ làm việc & Hộp thư thoại"
+      title="Giờ làm việc"
       subtitle="Thiết lập khung giờ hành chính, tự động chuyển hướng ngoài giờ sang Voicemail"
       icon="fa-solid fa-business-time"
     />

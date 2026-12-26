@@ -1,6 +1,6 @@
 <template>
   <div class="space-y-5">
-    <PageHeader title="Bảng điều khiển tổng đài">
+    <PageHeader title="Tổng quan">
       <template #actions>
         <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" @click="refresh">Làm mới</BaseButton>
       </template>
@@ -88,7 +88,7 @@
             <div class="min-w-0 flex-1">
               <div class="text-[13px] font-semibold text-stone-800">{{ s.label }}</div>
             </div>
-            <BaseBadge :tone="s.ok ? 'success' : 'neutral'">{{ s.ok ? 'Hoạt động' : 'Ngắt kết nối' }}</BaseBadge>
+            <BaseBadge :tone="s.ok ? 'success' : 'neutral'">{{ s.ok ? 'Hoạt động' : 'Chưa kết nối' }}</BaseBadge>
           </li>
         </ul>
       </BaseCard>
@@ -187,15 +187,15 @@ const totals = computed(() => {
 });
 
 const services = computed(() => [
-  { label: 'API Backend', icon: 'fa-solid fa-code', ok: apiOk.value },
-  { label: 'Realtime Gateway', icon: 'fa-solid fa-tower-broadcast', ok: rt.connected },
-  { label: 'Softphone WebRTC', icon: 'fa-solid fa-phone', ok: sp.isOnline },
+  { label: 'Máy chủ', icon: 'fa-solid fa-code', ok: apiOk.value },
+  { label: 'Cập nhật trực tiếp', icon: 'fa-solid fa-tower-broadcast', ok: rt.connected },
+  { label: 'Điện thoại của bạn', icon: 'fa-solid fa-phone', ok: sp.isOnline },
 ]);
 
 const quickLinks = computed(() => [
   { to: '/app/settings?tab=extensions', title: 'Máy nhánh', icon: 'fa-solid fa-phone-volume' },
   { to: '/app/settings?tab=queues', title: 'Hàng đợi', icon: 'fa-solid fa-users-line' },
-  { to: '/app/calls', title: 'Lịch sử & Ghi âm', icon: 'fa-solid fa-microphone-lines' },
+  { to: '/app/calls', title: 'Lịch sử cuộc gọi', icon: 'fa-solid fa-microphone-lines' },
   { to: '/app/analytics?tab=live', title: 'Giám sát trực tiếp', icon: 'fa-solid fa-tower-broadcast' },
   { to: '/app/workspace', title: 'Bàn làm việc', icon: 'fa-solid fa-headset' },
   { to: '/app/video', title: 'Gọi video', icon: 'fa-solid fa-video' },
