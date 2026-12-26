@@ -51,3 +51,17 @@ func TestVaultReusesTokenAndReveals(t *testing.T) {
 		t.Fatalf("obscure %q", o)
 	}
 }
+
+func TestMaskAllAcrossSentences(t *testing.T) {
+	v := NewVault()
+	got := v.MaskAll([]string{"số của chị là 0903", "456 281 nhé", "giá 4 triệu 800 nghìn", "gọi 0903456281"})
+	want := []string{"số của chị là [PHONE_1]", "nhé", "giá 4 triệu 800 nghìn", "gọi [PHONE_1]"}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("câu %d: got %q, want %q", i, got[i], want[i])
+		}
+	}
+	if len(v.Values()) != 1 || v.Values()[0].Value != "0903456281" {
+		t.Fatalf("got %+v", v.Values())
+	}
+}

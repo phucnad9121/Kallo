@@ -5,26 +5,12 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/phucnad9121/kallo/backend/internal/ai"
 	"github.com/phucnad9121/kallo/backend/internal/domain"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
 )
 
 // PrivacySettings: quyền riêng tư dữ liệu cuộc gọi theo tenant.
 type PrivacySettings = domain.PrivacySettings
-
-// privacyPolicy đọc thẳng kho lưu trữ mỗi lần hỏi, để thay đổi có hiệu lực ngay ở mọi tiến trình.
-type privacyPolicy struct{ store repository.PrivacyStore }
-
-// AIPolicy cài đặt ai.PolicySource. Đọc cài đặt lỗi thì coi như tenant đã tắt AI: thà bỏ lỡ một lần
-// phân tích còn hơn gửi dữ liệu ra ngoài khi không được phép.
-func (p privacyPolicy) AIPolicy(tenantID string) ai.Policy {
-	v, err := p.store.GetPrivacy(tenantID)
-	if err != nil {
-		return ai.Policy{AIEnabled: false, RedactPII: true}
-	}
-	return ai.Policy{AIEnabled: v.AIEnabled, RedactPII: v.RedactPII}
-}
 
 // WithPrivacyStore gắn kho lưu bền vững cài đặt quyền riêng tư (mặc định chỉ giữ trong bộ nhớ).
 func WithPrivacyStore(st repository.PrivacyStore) Option {

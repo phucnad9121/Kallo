@@ -2,6 +2,7 @@
 package provider
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 type APIError struct {
 	Provider   string
 	Status     int
+	Code       string // mã lỗi của nhà cung cấp, ví dụ json_validate_failed
 	Message    string
 	RetryAfter time.Duration // 0 = nhà cung cấp không nói
 }
@@ -63,11 +65,25 @@ func CheckResponse(name string, resp *http.Response) ([]byte, error) {
 	if resp.StatusCode == http.StatusOK {
 		return raw, nil
 	}
-	msg := []rune(string(raw))
+	// Dạng lỗi chung của các API tương thích OpenAI; không đọc được thì giữ nguyên thân phản hồi.
+	var body struct {
+		Error struct {
+			Message string `json:"message"`
+			Code    any    `json:"code"`
+		} `json:"error"`
+	}
+	text, code := string(raw), ""
+	if json.Unmarshal(raw, &body) == nil {
+		code, _ = body.Error.Code.(string)
+		if body.Error.Message != "" {
+			text = body.Error.Message
+		}
+	}
+	msg := []rune(text)
 	if len(msg) > 300 {
 		msg = msg[:300]
 	}
-	e := &APIError{Provider: name, Status: resp.StatusCode, Message: string(msg)}
+	e := &APIError{Provider: name, Status: resp.StatusCode, Code: code, Message: string(msg)}
 	if s, err := strconv.ParseFloat(resp.Header.Get("Retry-After"), 64); err == nil && s > 0 {
 		e.RetryAfter = time.Duration(s * float64(time.Second))
 	}

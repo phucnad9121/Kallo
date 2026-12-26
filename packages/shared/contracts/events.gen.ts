@@ -18,7 +18,9 @@ export interface AgentPresence {
 
 export interface CallAIDone {
   agent_score?: number;
+  analysis_id?: string;
   call_id: string;
+  external_ref?: string;
   sentiment?: "positive" | "neutral" | "negative";
   status: "done" | "failed";
 }

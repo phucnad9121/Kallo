@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -28,10 +29,18 @@ type Config struct {
 	RecordingsDir     string
 	GreetingsDir      string
 	PJSIPGeneratedOut string
-	GroqAPIKey        string
+	STTBaseURL        string // endpoint tương thích OpenAI /audio/transcriptions
+	STTAPIKey         string
+	STTModel          string
+	STTPriceHour      float64 // USD mỗi giờ âm thanh, 0 = bảng giá có sẵn
 	LLMBaseURL        string
 	LLMAPIKey         string
 	LLMModel          string
+	LLMPriceIn        float64 // USD mỗi triệu token, 0 = bảng giá có sẵn
+	LLMPriceOut       float64
+	AIConcurrency     int    // số cuộc gọi ai-worker xử lý cùng lúc
+	AIUploadsDir      string // file ghi âm web khác gửi qua API
+	AIAliveFile       string // ai-worker chạm file này đều đặn để healthcheck biết còn sống
 	VoiceWSURL        string        // địa chỉ WebSocket SIP trả cho trình duyệt kèm voice-token
 	VoiceTokenTTL     time.Duration // thời hạn mỗi voice-token
 	PublicBaseURL     string        // địa chỉ công khai của API, dùng dựng URL ghi âm ký tạm thời
@@ -67,10 +76,18 @@ func Load() Config {
 		RecordingsDir:     envOr("RECORDINGS_DIR", "/var/spool/asterisk/recordings"),
 		GreetingsDir:      envOr("GREETINGS_DIR", ""),
 		PJSIPGeneratedOut: envOr("PJSIP_GENERATED_OUT", "/etc/asterisk/pjsip_generated/extensions.conf"),
-		GroqAPIKey:        os.Getenv("GROQ_API_KEY"),
+		STTBaseURL:        envOr("STT_BASE_URL", "https://api.groq.com/openai/v1"),
+		STTAPIKey:         envOr("STT_API_KEY", os.Getenv("GROQ_API_KEY")),
+		STTModel:          envOr("STT_MODEL", "whisper-large-v3-turbo"),
+		STTPriceHour:      floatOr("STT_PRICE_PER_HOUR"),
 		LLMBaseURL:        envOr("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
 		LLMAPIKey:         envOr("LLM_API_KEY", os.Getenv("GROQ_API_KEY")),
 		LLMModel:          envOr("LLM_MODEL", "openai/gpt-oss-20b"),
+		LLMPriceIn:        floatOr("LLM_PRICE_IN"),
+		LLMPriceOut:       floatOr("LLM_PRICE_OUT"),
+		AIConcurrency:     max(1, int(floatOr("AI_WORKER_CONCURRENCY"))),
+		AIUploadsDir:      envOr("AI_UPLOADS_DIR", "/var/lib/kallo/ai-uploads"),
+		AIAliveFile:       envOr("AI_ALIVE_FILE", "/tmp/ai-worker.alive"),
 		VoiceWSURL:        envOr("VOICE_WS_URL", "ws://localhost:8088/ws"),
 		VoiceTokenTTL:     durationOr("VOICE_TOKEN_TTL", time.Hour),
 		PublicBaseURL:     envOr("PUBLIC_BASE_URL", "http://localhost:8081"),
@@ -182,6 +199,14 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// floatOr đọc số không âm, thiếu hoặc sai thì trả 0.
+func floatOr(key string) float64 {
+	if v, err := strconv.ParseFloat(os.Getenv(key), 64); err == nil && v > 0 {
+		return v
+	}
+	return 0
 }
 
 func durationOr(key string, def time.Duration) time.Duration {

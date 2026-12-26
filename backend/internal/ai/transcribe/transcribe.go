@@ -16,6 +16,7 @@ type Utterance struct {
 	End           float64 `json:"end"`
 	Text          string  `json:"text"`
 	LowConfidence bool    `json:"low_confidence,omitempty"`
+	Speaker       string  `json:"speaker,omitempty"` // chỉ có khi bản chữ được gửi sẵn kèm người nói
 }
 
 // Request là một lần gửi âm thanh.
@@ -201,7 +202,7 @@ func Direct(r Response) []Utterance {
 			continue
 		}
 		round := func(v float64) float64 { return math.Round(v*100) / 100 }
-		out = append(out, Utterance{round(s.Start), round(s.End), strings.TrimSpace(s.Text), s.AvgLogprob <= lowConfidenceLogprob})
+		out = append(out, Utterance{Start: round(s.Start), End: round(s.End), Text: strings.TrimSpace(s.Text), LowConfidence: s.AvgLogprob <= lowConfidenceLogprob})
 	}
 	return out
 }

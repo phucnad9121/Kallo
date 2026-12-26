@@ -104,3 +104,21 @@ func TestClientSchemaModes(t *testing.T) {
 		t.Fatalf("JSON sai schema phải được thử lại: %v", err)
 	}
 }
+
+// Groq báo model sinh JSON sai schema bằng một lỗi 400 dài: phải hỏi lại chứ không coi là hỏng hẳn.
+func TestRejectedJSONIsAskedAgain(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls++; calls == 1 {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"error":{"message":"Generated JSON does not match the expected schema. ` + strings.Repeat("x", 400) + `","type":"invalid_request_error","code":"json_validate_failed"}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"sentiment\":\"neutral\"}"}}],"usage":{}}`))
+	}))
+	defer srv.Close()
+	d, _, err := Analyzer{LLM: NewClient(srv.URL, "k", "")}.Analyze(context.Background(), Input{Segments: []model.Segment{{ID: "s1", Text: "alo"}}})
+	if err != nil || d.Sentiment != "neutral" || calls != 2 {
+		t.Fatalf("%v %+v, gọi %d lần", err, d, calls)
+	}
+}

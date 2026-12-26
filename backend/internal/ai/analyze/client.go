@@ -100,7 +100,7 @@ func (c *Client) Complete(ctx context.Context, p Prompt) (Completion, error) {
 	if err != nil {
 		var a *provider.APIError
 		// Model sinh JSON sai schema được báo bằng 400: thử lại thường qua được, không phải lỗi vĩnh viễn.
-		if errors.As(err, &a) && a.Status == http.StatusBadRequest && strings.Contains(a.Message, "json_validate_failed") {
+		if errors.As(err, &a) && a.Code == "json_validate_failed" {
 			return Completion{}, fmt.Errorf("%w: %s", errBadJSON, a.Message)
 		}
 		return Completion{}, err

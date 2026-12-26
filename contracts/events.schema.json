@@ -82,6 +82,8 @@
       "required": ["call_id", "status"],
       "properties": {
         "call_id": { "type": "string" },
+        "analysis_id": { "type": "string" },
+        "external_ref": { "type": "string" },
         "status": { "type": "string", "enum": ["done", "failed"] },
         "sentiment": { "type": "string", "enum": ["positive", "neutral", "negative"] },
         "agent_score": { "type": "number", "minimum": 0, "maximum": 10 }

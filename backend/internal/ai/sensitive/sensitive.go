@@ -272,6 +272,41 @@ func (v *Vault) Mask(text string) string {
 	return b.String()
 }
 
+// MaskAll che các câu liên tiếp của một người. Số đọc ngắt quãng nằm ở nhiều câu ("0903", "456 281") vẫn
+// được nhận ra: nhãn đặt ở câu đầu, phần còn lại ở câu sau bị xóa.
+func (v *Vault) MaskAll(texts []string) []string {
+	starts := make([]int, len(texts))
+	var all strings.Builder
+	for i, t := range texts {
+		if i > 0 {
+			all.WriteByte('\n')
+		}
+		starts[i] = all.Len()
+		all.WriteString(t)
+	}
+	joined := all.String()
+	out := make([]string, len(texts))
+	matches := Find(joined)
+	for i, t := range texts {
+		from, to := starts[i], starts[i]+len(t)
+		var b strings.Builder
+		pos := from
+		for _, m := range matches {
+			if m.End <= from || m.Start >= to {
+				continue
+			}
+			if m.Start >= from {
+				b.WriteString(joined[pos:m.Start])
+				b.WriteString("[" + v.token(m.Kind, m.Value) + "]")
+			}
+			pos = min(m.End, to)
+		}
+		b.WriteString(joined[pos:to])
+		out[i] = strings.TrimSpace(b.String())
+	}
+	return out
+}
+
 // Reveal thay nhãn trở lại giá trị gốc, chỉ dùng cho người có quyền xem.
 func Reveal(text string, values []Value) string {
 	for _, v := range values {

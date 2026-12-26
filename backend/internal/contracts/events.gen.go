@@ -17,7 +17,9 @@ type AgentPresence struct {
 
 type CallAIDone struct {
 	AgentScore float64 `json:"agent_score,omitempty"`
+	AnalysisId string `json:"analysis_id,omitempty"`
 	CallId string `json:"call_id"`
+	ExternalRef string `json:"external_ref,omitempty"`
 	Sentiment string `json:"sentiment,omitempty"`
 	Status string `json:"status"`
 }
