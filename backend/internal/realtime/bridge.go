@@ -7,6 +7,7 @@ import (
 
 	"github.com/phucnad9121/kallo/backend/internal/ami"
 	"github.com/phucnad9121/kallo/backend/internal/contracts"
+	"github.com/phucnad9121/kallo/backend/internal/video"
 )
 
 // EventBridge chuyển sự kiện miền thành gói tin WebSocket đúng contracts/events.schema.json và đẩy vào Hub.
@@ -40,6 +41,14 @@ func (b *EventBridge) PublishPresence(tenantID string, p contracts.AgentPresence
 // PublishAIDone phát sự kiện call.ai_done đúng schema.
 func (b *EventBridge) PublishAIDone(tenantID string, d contracts.CallAIDone) error {
 	return b.publish(tenantID, "call.ai_done", d)
+}
+
+// PublishVideoUpdated phát video.updated. Cả tenant nhận được nên không kèm tên khách.
+func (b *EventBridge) PublishVideoUpdated(tenantID string, c video.Call) error {
+	return b.publish(tenantID, "video.updated", contracts.VideoUpdated{
+		CallId: c.ID, OwnerUserId: c.CreatedBy, Status: c.Status,
+		AgentPresent: c.AgentPresent(), GuestPresent: c.GuestPresent(),
+	})
 }
 
 func (b *EventBridge) publish(tenantID, eventType string, payload any) error {

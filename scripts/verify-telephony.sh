@@ -74,7 +74,7 @@ r=$(ast "dialplan show sub-record")
 ivr=$(ast "dialplan show ivr-main")
 grep -q "'_1XX'" <<<"$o" && grep -qF 'Dial(${DIAL_CONTACTS},${RING},b(sub-call-trace^s^1))' <<<"$o" && grep -q "'600'" <<<"$o" && grep -q 'Echo()' <<<"$o" \
   && grep -q "'1900'" <<<"$o" && grep -q 'MixMonitor(' <<<"$r" \
-  && grep -qF 'Background(${GREET})' <<<"$ivr" && grep -qF 'Queue(${QPREFIX}sales)' <<<"$ivr" && grep -q "'i'" <<<"$ivr"
+  && grep -qF 'Background(${GREET})' <<<"$ivr" && grep -Eq 'Queue\(\$\{QPREFIX\}sales[,)]' <<<"$ivr" && grep -q "'i'" <<<"$ivr"
 rc=$?; check B7 'from-internal có _1XX/600/1900; sub-record có MixMonitor; ivr-main có Background/Queue(${QPREFIX}sales)/i' $rc
 
 # B8: bắt tay WebSocket như trình duyệt (curl hết giờ là bình thường vì kết nối giữ mở)
