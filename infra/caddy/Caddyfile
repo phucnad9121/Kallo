@@ -26,6 +26,15 @@
 		}
 	}
 
+	# Báo hiệu gọi video (wss://<domain>/rtc). Chỉ mở đúng /rtc: /twirp là API quản trị phòng của
+	# LiveKit, không được chuyển ra ngoài. LiveKit chưa bật thì riêng đường này trả 502.
+	@livekit path /rtc /rtc/*
+	handle @livekit {
+		reverse_proxy livekit:7880 {
+			stream_close_delay 5s
+		}
+	}
+
 	# Dashboard (Vue) cho mọi đường dẫn còn lại.
 	handle {
 		reverse_proxy web:80
