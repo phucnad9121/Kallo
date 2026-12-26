@@ -25,3 +25,10 @@ room:
 
 logging:
   level: info
+
+# Báo backend khi có người vào, ra và khi phòng đóng. LiveKit ký từng lần gửi bằng khóa này;
+# đổi LIVEKIT_API_KEY trong .env thì phải đổi theo ở đây.
+webhook:
+  api_key: kallo
+  urls:
+    - http://backend:8080/api/v1/video/webhook

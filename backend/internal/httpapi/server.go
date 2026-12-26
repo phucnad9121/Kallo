@@ -15,6 +15,7 @@ import (
 	"github.com/phucnad9121/kallo/backend/internal/provisioning"
 	"github.com/phucnad9121/kallo/backend/internal/realtime"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
+	"github.com/phucnad9121/kallo/backend/internal/video"
 )
 
 type ctxKey string
@@ -52,6 +53,8 @@ type Server struct {
 	campaigns    campaign.Store
 	breaks       sync.Map // tenant/máy nhánh đang nghỉ: chiến dịch không đổ chuông
 	readiness    map[string]func(context.Context) error
+	video        *video.Service // nil = chưa bật gọi video
+	guestLimit   *loginLimiter
 }
 
 func NewServer(logger *slog.Logger, opts ...Option) *Server {
@@ -107,6 +110,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerTelecomRoutes()
 	s.registerIntegrationRoutes()
 	s.registerIntegrationExtensionRoutes()
+	s.registerVideoRoutes()
 	return s
 }
 

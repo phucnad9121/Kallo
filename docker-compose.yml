@@ -226,6 +226,13 @@ services:
       ALERT_TELEGRAM_BOT_TOKEN: ${ALERT_TELEGRAM_BOT_TOKEN:-}
       ALERT_TELEGRAM_CHAT_ID: ${ALERT_TELEGRAM_CHAT_ID:-}
       HEALTH_INTERVAL: ${HEALTH_INTERVAL:-10s}
+      # Gọi video: bí mật trống = tắt. Hai địa chỉ công khai để trống thì suy từ PUBLIC_BASE_URL.
+      LIVEKIT_URL: ${LIVEKIT_URL:-http://livekit:7880}
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-kallo}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      VIDEO_LINK_BASE_URL: ${VIDEO_LINK_BASE_URL:-}
+      VIDEO_MAX_ACTIVE: ${VIDEO_MAX_ACTIVE:-10}
       AMI_USER: kallo
       AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
       RECORDINGS_DIR: /var/spool/asterisk/recordings

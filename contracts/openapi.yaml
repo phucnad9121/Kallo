@@ -534,6 +534,8 @@ paths:
           description: Không tìm thấy, thuộc tenant khác, hoặc là cuộc của người khác khi vai trò là agent
         "410":
           description: Cuộc gọi đã kết thúc hoặc hết hạn
+        "409":
+          description: Người tạo đang ở trong một phòng video khác
         "429":
           description: Đã đủ số phòng đồng thời (VIDEO_MAX_ACTIVE)
         "503":
