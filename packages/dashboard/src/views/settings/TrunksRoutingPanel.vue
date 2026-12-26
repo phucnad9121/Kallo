@@ -1,112 +1,116 @@
 <template>
   <div class="space-y-6">
-    <PageHeader :title="pageTitle" icon="fa-solid fa-network-wired" />
+    <PageHeader :title="pageTitle" icon="fa-solid fa-network-wired">
+      <template v-if="auth.isAdmin && section !== 'routing'" #actions>
+        <BaseButton size="sm" icon="fa-solid fa-plus" @click="adding = true">{{ section === 'trunks' ? 'Thêm trunk' : 'Thêm đầu số' }}</BaseButton>
+      </template>
+    </PageHeader>
     <ReadOnlyNote />
 
+    <SidePanel v-model:open="adding" :title="section === 'trunks' ? 'Thêm SIP Trunk' : 'Thêm đầu số'" v-model:error="formError">
+      <form v-if="section === 'trunks'" class="space-y-3.5" @submit.prevent="addTrunk">
+        <BaseInput v-model="trunkForm.name" label="Tên Trunk" placeholder="viettel-sip" required />
+        <BaseSelect v-model="trunkForm.provider" label="Nhà cung cấp">
+          <option v-for="p in PROVIDERS" :key="p" :value="p">{{ p }}</option>
+        </BaseSelect>
+        <div class="grid grid-cols-3 gap-2">
+          <BaseInput v-model="trunkForm.host" label="IP / Host" placeholder="sip.nhamang.vn" class="col-span-2" required />
+          <BaseInput v-model="trunkForm.port" label="Cổng" type="number" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <BaseSelect v-model="trunkForm.auth_mode" label="Xác thực">
+            <option value="ip">IP Whitelist</option>
+            <option value="register">Tài khoản Register</option>
+          </BaseSelect>
+          <BaseInput v-model="trunkForm.codecs" label="Codec" />
+        </div>
+        <div v-if="trunkForm.auth_mode === 'register'" class="grid grid-cols-2 gap-2">
+          <BaseInput v-model="trunkForm.username" label="Tài khoản" autocomplete="off" required />
+          <BaseInput v-model="trunkForm.password" label="Mật khẩu" type="password" autocomplete="new-password" required />
+        </div>
+        <BaseButton type="submit" icon="fa-solid fa-plus" class="w-full">Lưu Trunk</BaseButton>
+      </form>
+      <form v-else class="space-y-3.5" @submit.prevent="addDid">
+        <BaseInput v-model="didForm.number" label="Đầu số" placeholder="19001234" required />
+        <BaseSelect v-model="didForm.kind" label="Loại">
+          <option value="hotline">1900 / 1800</option>
+          <option value="fixed">Số cố định</option>
+          <option value="mobile">Di động SIP</option>
+        </BaseSelect>
+        <BaseSelect v-model="didForm.trunk" label="SIP Trunk">
+          <option value="" disabled>{{ trunks.length || !loaded ? 'Chọn trunk' : 'Chưa có trunk' }}</option>
+          <option v-for="t in trunks" :key="t.name" :value="t.name">{{ t.name }}</option>
+        </BaseSelect>
+        <p v-if="loaded && !trunks.length" class="text-[13px] text-stone-600">Đầu số phải gắn với một trunk. <RouterLink to="/app/settings?tab=trunks" class="font-semibold text-accent-ink hover:underline">Thêm trunk trước</RouterLink></p>
+        <BaseButton type="submit" icon="fa-solid fa-plus" class="w-full" :disabled="!trunks.length">Thêm đầu số</BaseButton>
+      </form>
+    </SidePanel>
+
     <!-- SIP Trunks -->
-    <div v-if="section === 'trunks'" class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-      <BaseCard v-if="auth.isAdmin" class="lg:col-span-5" title="Thêm SIP Trunk" icon="fa-solid fa-tower-cell">
-        <form class="space-y-3.5" @submit.prevent="addTrunk">
-          <BaseInput v-model="trunkForm.name" label="Tên Trunk" placeholder="viettel-sip" required />
-          <BaseSelect v-model="trunkForm.provider" label="Nhà cung cấp">
-            <option v-for="p in PROVIDERS" :key="p" :value="p">{{ p }}</option>
-          </BaseSelect>
-          <div class="grid grid-cols-3 gap-2">
-            <BaseInput v-model="trunkForm.host" label="IP / Host" placeholder="sip.nhamang.vn" class="col-span-2" required />
-            <BaseInput v-model="trunkForm.port" label="Cổng" type="number" />
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <BaseSelect v-model="trunkForm.auth_mode" label="Xác thực">
-              <option value="ip">IP Whitelist</option>
-              <option value="register">Tài khoản Register</option>
-            </BaseSelect>
-            <BaseInput v-model="trunkForm.codecs" label="Codec" />
-          </div>
-          <div v-if="trunkForm.auth_mode === 'register'" class="grid grid-cols-2 gap-2">
-            <BaseInput v-model="trunkForm.username" label="Tài khoản" autocomplete="off" required />
-            <BaseInput v-model="trunkForm.password" label="Mật khẩu" type="password" autocomplete="new-password" required />
-          </div>
-          <BaseButton type="submit" icon="fa-solid fa-plus" class="w-full">Lưu Trunk</BaseButton>
-        </form>
-      </BaseCard>
-
-      <div class="space-y-5" :class="auth.isAdmin ? 'lg:col-span-7' : 'lg:col-span-12'">
-        <BaseCard title="Danh sách SIP Trunk" icon="fa-solid fa-list" no-padding>
-          <table v-if="trunks.length" class="w-full text-sm text-left">
-            <thead class="bg-[#FAFAF9] text-xs text-stone-500 uppercase border-b border-stone-100">
-              <tr>
-                <th class="px-5 py-3">Tên</th>
-                <th class="px-5 py-3">Host</th>
-                <th class="px-5 py-3">Xác thực</th>
-                <th class="px-5 py-3"></th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-stone-100">
-              <tr v-for="t in trunks" :key="t.name">
-                <td class="px-5 py-3 font-semibold text-stone-800">{{ t.name }} <span class="font-normal text-stone-400">{{ t.provider }}</span></td>
-                <td class="px-5 py-3 font-mono text-stone-700">{{ t.host }}:{{ t.port }}</td>
-                <td class="px-5 py-3"><BaseBadge tone="neutral">{{ t.auth_mode === 'ip' ? 'IP' : 'Register' }}</BaseBadge></td>
-                <td class="px-5 py-3 text-right">
-                  <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-trash" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/trunks/${t.name}`, `Xóa trunk ${t.name}?`, 'Trunk còn gắn với đầu số hoặc định tuyến ra thì phải gỡ ở đó trước.', 'Xóa trunk')" />
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <LoadState v-else-if="!loaded" :error="error" :loading="loading" @retry="load" />
-          <EmptyState v-else icon="fa-solid fa-tower-cell" title="Chưa có SIP Trunk" />
-        </BaseCard>
-        <BaseCard v-if="trunks.length" title="pjsip.conf sinh ra" icon="fa-solid fa-code">
-          <pre class="text-xs font-mono bg-stone-100 border border-stone-200 text-stone-700 p-4 rounded-2xl overflow-auto max-h-80">{{ preview.pjsip }}</pre>
-        </BaseCard>
-      </div>
-    </div>
-
-    <!-- Đầu số DID -->
-    <div v-else-if="section === 'dids'" class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-      <BaseCard v-if="auth.isAdmin" class="lg:col-span-4" title="Thêm đầu số" icon="fa-solid fa-hashtag">
-        <form class="space-y-3.5" @submit.prevent="addDid">
-          <BaseInput v-model="didForm.number" label="Đầu số" placeholder="19001234" required />
-          <BaseSelect v-model="didForm.kind" label="Loại">
-            <option value="hotline">1900 / 1800</option>
-            <option value="fixed">Số cố định</option>
-            <option value="mobile">Di động SIP</option>
-          </BaseSelect>
-          <BaseSelect v-model="didForm.trunk" label="SIP Trunk">
-            <option value="" disabled>{{ trunks.length || !loaded ? 'Chọn trunk' : 'Chưa có trunk' }}</option>
-            <option v-for="t in trunks" :key="t.name" :value="t.name">{{ t.name }}</option>
-          </BaseSelect>
-          <p v-if="loaded && !trunks.length" class="text-[13px] text-stone-600">Đầu số phải gắn với một trunk. <RouterLink to="/app/settings?tab=trunks" class="font-semibold text-accent-ink hover:underline">Thêm trunk trước</RouterLink></p>
-          <BaseButton type="submit" icon="fa-solid fa-plus" class="w-full" :disabled="!trunks.length">Thêm đầu số</BaseButton>
-        </form>
-      </BaseCard>
-
-      <BaseCard :class="auth.isAdmin ? 'lg:col-span-8' : 'lg:col-span-12'" title="Danh sách đầu số" icon="fa-solid fa-list" no-padding>
-        <table v-if="dids.length" class="w-full text-sm text-left">
+    <div v-if="section === 'trunks'" class="space-y-5">
+      <BaseCard title="Danh sách SIP Trunk" icon="fa-solid fa-list" no-padding>
+        <table v-if="trunks.length" class="w-full text-sm text-left">
           <thead class="bg-[#FAFAF9] text-xs text-stone-500 uppercase border-b border-stone-100">
             <tr>
-              <th class="px-5 py-3">Đầu số</th>
-              <th class="px-5 py-3">Loại</th>
-              <th class="px-5 py-3">Trunk</th>
-              <th class="px-5 py-3">Định tuyến vào</th>
+              <th class="px-5 py-3">Tên</th>
+              <th class="px-5 py-3">Host</th>
+              <th class="px-5 py-3">Xác thực</th>
               <th class="px-5 py-3"></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-stone-100">
-            <tr v-for="d in dids" :key="d.number">
-              <td class="px-5 py-3 font-mono font-bold text-stone-800">{{ d.number }}</td>
-              <td class="px-5 py-3"><BaseBadge tone="neutral">{{ KIND_LABEL[d.kind] }}</BaseBadge></td>
-              <td class="px-5 py-3 font-mono text-stone-600">{{ d.trunk }}</td>
-              <td class="px-5 py-3 text-stone-600">{{ inboundLabel(d.number) }}</td>
+            <tr v-for="t in trunks" :key="t.name">
+              <td class="px-5 py-3 font-semibold text-stone-800">{{ t.name }} <span class="font-normal text-stone-400">{{ t.provider }}</span></td>
+              <td class="px-5 py-3 font-mono text-stone-700">{{ t.host }}:{{ t.port }}</td>
+              <td class="px-5 py-3"><BaseBadge tone="neutral">{{ t.auth_mode === 'ip' ? 'IP' : 'Register' }}</BaseBadge></td>
               <td class="px-5 py-3 text-right">
-                <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-trash" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/dids/${d.number}`, `Xóa đầu số ${d.number}?`, 'Định tuyến vào của đầu số này cũng bị xóa. Khách gọi vào số này sẽ không gặp ai.', 'Xóa đầu số')" />
+                <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-trash" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/trunks/${t.name}`, `Xóa trunk ${t.name}?`, 'Trunk còn gắn với đầu số hoặc định tuyến ra thì phải gỡ ở đó trước.', 'Xóa trunk')" />
               </td>
             </tr>
           </tbody>
         </table>
         <LoadState v-else-if="!loaded" :error="error" :loading="loading" @retry="load" />
-        <EmptyState v-else icon="fa-solid fa-hashtag" :title="trunks.length ? 'Chưa có đầu số' : 'Cần thêm SIP Trunk trước'" />
+        <EmptyState v-else icon="fa-solid fa-tower-cell" title="Chưa có SIP Trunk" description="Trunk nối tổng đài với nhà mạng để gọi ra và nhận cuộc gọi từ số ngoài.">
+          <template v-if="auth.isAdmin" #action><BaseButton size="sm" icon="fa-solid fa-plus" @click="adding = true">Thêm trunk</BaseButton></template>
+        </EmptyState>
+      </BaseCard>
+      <BaseCard v-if="trunks.length" title="pjsip.conf sinh ra" icon="fa-solid fa-code">
+        <pre class="text-xs font-mono bg-stone-100 border border-stone-200 text-stone-700 p-4 rounded-2xl overflow-auto max-h-80">{{ preview.pjsip }}</pre>
       </BaseCard>
     </div>
+
+    <!-- Đầu số DID -->
+    <BaseCard v-else-if="section === 'dids'" title="Danh sách đầu số" icon="fa-solid fa-list" no-padding>
+      <table v-if="dids.length" class="w-full text-sm text-left">
+        <thead class="bg-[#FAFAF9] text-xs text-stone-500 uppercase border-b border-stone-100">
+          <tr>
+            <th class="px-5 py-3">Đầu số</th>
+            <th class="px-5 py-3">Loại</th>
+            <th class="px-5 py-3">Trunk</th>
+            <th class="px-5 py-3">Định tuyến vào</th>
+            <th class="px-5 py-3"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-stone-100">
+          <tr v-for="d in dids" :key="d.number">
+            <td class="px-5 py-3 font-mono font-bold text-stone-800">{{ d.number }}</td>
+            <td class="px-5 py-3"><BaseBadge tone="neutral">{{ KIND_LABEL[d.kind] }}</BaseBadge></td>
+            <td class="px-5 py-3 font-mono text-stone-600">{{ d.trunk }}</td>
+            <td class="px-5 py-3 text-stone-600">{{ inboundLabel(d.number) }}</td>
+            <td class="px-5 py-3 text-right">
+              <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-trash" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/dids/${d.number}`, `Xóa đầu số ${d.number}?`, 'Định tuyến vào của đầu số này cũng bị xóa. Khách gọi vào số này sẽ không gặp ai.', 'Xóa đầu số')" />
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <LoadState v-else-if="!loaded" :error="error" :loading="loading" @retry="load" />
+      <EmptyState v-else icon="fa-solid fa-hashtag" :title="trunks.length ? 'Chưa có đầu số' : 'Cần thêm SIP Trunk trước'">
+        <template v-if="auth.isAdmin" #action>
+          <BaseButton v-if="trunks.length" size="sm" icon="fa-solid fa-plus" @click="adding = true">Thêm đầu số</BaseButton>
+          <RouterLink v-else to="/app/settings?tab=trunks" class="text-sm font-semibold text-accent-ink hover:underline">Thêm trunk</RouterLink>
+        </template>
+      </EmptyState>
+    </BaseCard>
 
     <!-- Định tuyến vào / ra -->
     <BaseCard v-else-if="!loaded" title="Định tuyến" icon="fa-solid fa-route">
@@ -198,6 +202,7 @@ import BaseButton from '../../components/ui/BaseButton.vue';
 import BaseBadge from '../../components/ui/BaseBadge.vue';
 import BaseInput from '../../components/ui/BaseInput.vue';
 import BaseSelect from '../../components/ui/BaseSelect.vue';
+import SidePanel from '../../components/ui/SidePanel.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import LoadState from '../../components/ui/LoadState.vue';
 import { useLoad } from '../../composables/useLoad';
@@ -210,6 +215,9 @@ interface Outbound { id: string; prefix: string; trunk: string; caller_id: strin
 const props = defineProps<{ section: 'trunks' | 'dids' | 'routing' }>();
 const auth = useAuthStore();
 const toast = useToast();
+const adding = ref(false);
+const formError = ref('');
+watch(() => props.section, () => { adding.value = false; });
 
 const PROVIDERS = ['Viettel', 'VNPT', 'FPT Telecom', 'CMC Telecom', 'Khác'];
 const KIND_LABEL: Record<Did['kind'], string> = { hotline: '1900 / 1800', fixed: 'Cố định', mobile: 'Di động SIP' };
@@ -298,13 +306,15 @@ const { loading, loaded, error, load } = useLoad(async () => {
 });
 
 async function send(path: string, method: string, body?: object, ok?: string) {
+  formError.value = '';
   try {
     await apiFetch(path, { method, body: body ? JSON.stringify(body) : undefined });
     if (ok) toast.success(ok);
     await load();
     return true;
   } catch (e) {
-    toast.error(errMsg(e));
+    if (adding.value) formError.value = errMsg(e);
+    else toast.error(errMsg(e));
     return false;
   }
 }
@@ -313,10 +323,14 @@ async function addTrunk() {
   const body = { ...trunkForm, port: Number(trunkForm.port) || 5060 };
   if (await send('/pbx/trunks', 'POST', body, 'Đã lưu SIP Trunk')) {
     Object.assign(trunkForm, { name: '', host: '', username: '', password: '' });
+    adding.value = false;
   }
 }
 async function addDid() {
-  if (await send('/pbx/dids', 'POST', didForm, 'Đã thêm đầu số')) didForm.number = '';
+  if (await send('/pbx/dids', 'POST', didForm, 'Đã thêm đầu số')) {
+    didForm.number = '';
+    adding.value = false;
+  }
 }
 async function addInbound() {
   if (!inForm.target) return void toast.warning('Chọn đích chuyển cuộc gọi');
