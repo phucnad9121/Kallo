@@ -239,6 +239,21 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 - [x] **INT-6:** Ring group 7XX (`PUT/DELETE /api/v1/pbx/ring-groups/{số}`, ringall/hunt, DID định tuyến `ringgroup`) và tải lời chào IVR theo tenant (`PUT /api/v1/pbx/greeting`) → `node scripts/verify-callctl.mjs`. *(Chưa có TTS.)*
 - [x] **INT-7:** Hàng đợi webhook bền vững: bảng `webhook_deliveries`, nạp lại lần gửi đang chờ khi khởi động (giữ nguyên delivery id).
 
+## VID — Gọi video 1-1 (nhân viên và khách)
+Phạm vi, quyết định và quy tắc: phần "Gọi video 1-1" trong [PBX_CALL_CONTROLS](docs/PBX_CALL_CONTROLS.md). Làm đúng thứ tự; mục trước chưa đạt thì chưa làm mục sau.
+- [x] **VID-1:** `[thử]` LiveKit trong Compose (`--profile video`, 7880 chỉ ở `127.0.0.1`, `NODE_IP`, `auto_create: false`), khóa sinh bằng `make secrets` → hai tab Chrome trên một máy thấy và nghe nhau ở 720p bằng token tạo tay; tắt UDP vẫn chạy qua 7881/tcp; không bật profile thì hệ thống chạy như cũ. *(Kiểm tra: `node scripts/verify-video.mjs`, thêm `--tcp` để chặn UDP; máy dev đạt 1280×720 ~30 hình/giây ở cả hai đường bằng camera giả.)*
+- [x] **VID-2:** Hợp đồng: API `/api/v1/video/*` trong `openapi.yaml`, sự kiện `video.updated` trong `events.schema.json` → `make gen` chạy lại không có thay đổi lạ.
+- [ ] **VID-3:** Migration `video_calls` (có `tenant_id`), repository và logic chuyển trạng thái → test đủ mọi chuyển trạng thái, webhook trùng và sai thứ tự, tách tenant.
+- [ ] **VID-4:** Gói Go `internal/video`: ký token, gọi RoomService, kiểm chữ ký webhook, không thêm thư viện → test với server giả; LiveKit thật nhận token, tạo và xóa phòng được *(rủi ro cao)*.
+- [ ] **VID-5:** API tạo, danh sách, vào phòng, kết thúc, khách vào bằng mã mời, webhook; giới hạn tần suất và số phòng → test quyền từng vai trò, khác tenant bị từ chối, mã sai 404, hết hạn 410, vượt số phòng 429, thiếu cấu hình 503.
+- [ ] **VID-6:** Tác vụ nền: hết hạn link, giới hạn 120 phút, đối chiếu `ListRooms`; tạm dừng và mở lại queue/chiến dịch cho nhân viên → tắt LiveKit giữa cuộc thì cuộc được đóng trong 2 phút và nhân viên nhận lại cuộc gọi; người đã tự nghỉ vẫn giữ trạng thái nghỉ.
+- [ ] **VID-7:** Dashboard: trang danh sách, nút tạo cuộc gọi và sao chép link, phòng gọi (camera, micro, đổi thiết bị, kết thúc), báo khi khách đang chờ → dùng component `ui/` có sẵn; lỗi quyền, thiếu hoặc bận camera có thông báo riêng; `typecheck` và `build` đạt; các trang khác không tải `livekit-client`.
+- [ ] **VID-8:** Trang khách `/v` (không đăng nhập): nhập tên, xem trước camera, vào phòng; giao diện điện thoại → vào được chỉ với link; từ chối camera vẫn gọi được bằng tiếng; link hỏng hoặc hết hạn có thông báo rõ.
+- [ ] **VID-9:** Mở rộng `scripts/verify-video.mjs` qua API thật, chạy trọn luồng tạo, hai bên vào, kết thúc, có lịch sử → đạt; `verify-e2e.mjs` vẫn đạt khi LiveKit bật và khi LiveKit tắt.
+- [ ] **VID-10:** Triển khai staging: Caddy `/rtc*`, tường lửa 7881/tcp và 7882/udp, `NODE_IP` công khai → từ ngoài không vào được 7880 và `/twirp`; nhân viên trên máy tính gọi khách trên Android Chrome và iPhone Safari, qua Wi-Fi và 4G, mỗi tổ hợp 3 cuộc 10 phút có hình và tiếng hai chiều.
+- [ ] **VID-11:** Đo chất lượng và tải trên staging → mạng tải lên từ 3 Mbps nhận 1280×720 và ≥ 24 hình/giây (theo `getStats`); 10 phòng video cùng 5 cuộc thoại mà thoại không mất tiếng; ghi CPU, băng thông và ngưỡng vào `docs/ARCHITECTURE.md`, chỉnh `VIDEO_MAX_ACTIVE` theo số đo.
+- [ ] **VID-12:** TURN/TLS qua Coturn (`rtc.turn_servers`, overlay `docker-compose.network.yml`) cho mạng chặn cả 7882/udp lẫn 7881/tcp → chặn hai cổng đó ở máy khách mà cuộc gọi vẫn có hình và tiếng.
+
 ## Thứ tự gợi ý (nhiều làn chạy song song)
 - **Làn viễn thông:** `INF-1..3` → `TEL-1..9`. Đây là nền, vì `TEL-9` tạo dữ liệu mẫu cho khối adapter.
 - **Làn hợp đồng:** `CON-1..4`, làm song song ngay từ đầu vì không phụ thuộc Asterisk.
@@ -246,3 +261,4 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 - **Làn SDK:** bắt đầu sau `TEL-4` (đăng ký được).
 - **Làn Dashboard:** bắt đầu sau `CON-2`, chạy với dữ liệu giả.
 - **Thử nghiệm AI độc lập:** `AI-2` và `AI-4` làm được bất kỳ lúc nào khi có vài file ghi âm thật.
+- **Làn video:** `VID-1` trước để chứng minh đường truyền, rồi `VID-2..12` theo thứ tự.

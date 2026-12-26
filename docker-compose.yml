@@ -226,6 +226,13 @@ services:
       ALERT_TELEGRAM_BOT_TOKEN: ${ALERT_TELEGRAM_BOT_TOKEN:-}
       ALERT_TELEGRAM_CHAT_ID: ${ALERT_TELEGRAM_CHAT_ID:-}
       HEALTH_INTERVAL: ${HEALTH_INTERVAL:-10s}
+      # Gọi video: bí mật trống = tắt. Hai địa chỉ công khai để trống thì suy từ PUBLIC_BASE_URL.
+      LIVEKIT_URL: ${LIVEKIT_URL:-http://livekit:7880}
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-kallo}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      VIDEO_LINK_BASE_URL: ${VIDEO_LINK_BASE_URL:-}
+      VIDEO_MAX_ACTIVE: ${VIDEO_MAX_ACTIVE:-10}
       AMI_USER: kallo
       AMI_SECRET: ${AMI_SECRET:?thiếu AMI_SECRET trong .env}
       RECORDINGS_DIR: /var/spool/asterisk/recordings
@@ -334,6 +341,37 @@ services:
       # Chứng chỉ và khóa ACME: phải giữ qua các lần tạo lại container (tránh bị Let's Encrypt giới hạn).
       - caddy_data:/data
       - caddy_config:/config
+    networks:
+      - kallo-net
+
+  # ------------------------------------------------------- Gọi video 1-1 (LiveKit)
+  # Chỉ bật khi cần:  docker compose --profile video up -d livekit
+  livekit:
+    logging: *default-logging
+    image: livekit/livekit-server:v1.14.1
+    container_name: kallo-livekit
+    profiles: ["video"]
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ}
+      # Dạng "<khóa>: <bí mật>". Bí mật trống thì LiveKit tự dừng; không dùng ":?" vì sẽ chặn
+      # cả hệ thống khi máy chưa bật video.
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-kallo}: ${LIVEKIT_API_SECRET:-}"
+      # IP trình duyệt gửi hình và tiếng tới. Sai giá trị này: vào được phòng nhưng không có hình.
+      NODE_IP: ${LIVEKIT_NODE_IP:-127.0.0.1}
+    command: ["--config", "/etc/livekit.yaml"]
+    volumes:
+      - ./infra/livekit/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "127.0.0.1:7880:7880"   # API + WebSocket báo hiệu
+      - "7881:7881/tcp"         # Hình và tiếng khi UDP bị chặn
+      - "7882:7882/udp"         # Hình và tiếng (đường chính)
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:7880/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
     networks:
       - kallo-net
 
