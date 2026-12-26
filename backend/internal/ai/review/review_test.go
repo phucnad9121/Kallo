@@ -110,3 +110,13 @@ func TestInvalidPatches(t *testing.T) {
 		}
 	}
 }
+
+// Bản chữ gửi qua API có thể không có mốc giây: sửa một câu không được dính sang câu giống hệt.
+func TestEditOneOfTwoIdenticalSentences(t *testing.T) {
+	a := model.Analysis{Redacted: true, Findings: &model.Findings{}, Segments: []model.Segment{
+		{ID: "s1", Channel: "mixed", Text: "vâng"}, {ID: "s2", Channel: "mixed", Text: "vâng"}}}
+	a = apply(t, a, Patch{Segments: []SegmentPatch{{ID: "s2", Text: "không"}}})
+	if r := Present(a, nil, false); r.Segments[0].Text != "vâng" || r.Segments[1].Text != "không" {
+		t.Fatalf("got %+v", r.Segments)
+	}
+}

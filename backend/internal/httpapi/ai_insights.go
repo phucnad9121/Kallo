@@ -51,6 +51,8 @@ func (s *Server) writeAIError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "analysis not found")
 	case errors.Is(err, store.ErrBusy):
 		writeError(w, http.StatusConflict, "analysis is running")
+	case errors.Is(err, service.ErrInvalid):
+		writeError(w, http.StatusBadRequest, err.Error())
 	case errors.Is(err, service.ErrDisabled):
 		writeError(w, http.StatusForbidden, "ai analysis is turned off in the privacy settings")
 	case errors.Is(err, service.ErrNoAudio):

@@ -28,6 +28,7 @@ type Server struct {
 	logger       *slog.Logger
 	store        repository.Store
 	tokens       *auth.TokenManager
+	widgetTokens *auth.TokenManager // token của widget AI, khóa ký tách khỏi tokens
 	provisioner  *provisioning.PJSIPProvisioner
 	queueSyncer  QueueSyncer
 	queuePauser  QueuePauser
@@ -95,7 +96,10 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerCallRoutes()
 	s.registerStatsRoutes()
 	s.registerAgentStatusRoutes()
+	s.widgetTokens = s.tokens.Derive("ai-widget")
 	s.registerAIRoutes()
+	s.registerAIAnalysisRoutes()
+	s.registerAISettingRoutes()
 	s.registerBusinessHoursRoutes()
 	s.registerCallbackRoutes()
 	s.registerCampaignRoutes()
