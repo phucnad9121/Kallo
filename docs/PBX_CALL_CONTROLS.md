@@ -59,7 +59,7 @@ node scripts/verify-e2e.mjs
 Tham chiếu: [PJSIP DTMF](https://docs.asterisk.org/Latest_API/API_Documentation/Module_Configuration/res_pjsip/),
 [hangup causes](https://docs.asterisk.org/Configuration/Miscellaneous/Hangup-Cause-Mappings/).
 
-## Gọi video 1-1 — thiết kế (chưa triển khai)
+## Gọi video 1-1 — thiết kế
 
 Phần này là căn cứ để làm các hạng mục `VID` trong [ROADMAP](../ROADMAP.md). Muốn làm khác thì sửa ở đây trước, rồi mới sửa code.
 

@@ -1,0 +1,27 @@
+# livekit.yaml: cấu hình LiveKit, máy chủ chuyển tiếp hình và tiếng cho gọi video 1-1.
+# Asterisk vẫn lo toàn bộ phần thoại; hai bên không phụ thuộc nhau.
+# File này KHÔNG chứa bí mật: khóa API truyền qua LIVEKIT_KEYS, IP quảng bá qua NODE_IP
+# (docker-compose.yml). LiveKit từ chối khởi động nếu có tên tham số sai.
+
+# API quản lý phòng và WebSocket báo hiệu. Chỉ publish ở 127.0.0.1.
+port: 7880
+
+rtc:
+  # Mọi hình và tiếng UDP dồn vào một cổng, khỏi phải mở cả dải cổng như RTP của Asterisk.
+  udp_port: 7882
+  # Đường dự phòng khi mạng của khách chặn UDP.
+  tcp_port: 7881
+  # Không tự dò IP qua STUN: địa chỉ quảng bá luôn lấy từ NODE_IP.
+  use_external_ip: false
+
+room:
+  # Chỉ backend được tạo phòng: token còn hạn cũng không tự mở lại phòng đã kết thúc.
+  auto_create: false
+  # Gọi 1-1.
+  max_participants: 2
+  # Giây chờ trước khi đóng phòng chưa có ai vào / đã không còn ai.
+  empty_timeout: 300
+  departure_timeout: 60
+
+logging:
+  level: info
