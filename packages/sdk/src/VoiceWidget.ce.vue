@@ -30,7 +30,7 @@
         <span class="kallo-logo"><i class="fa-solid fa-headset"></i></span>
         <div>
           <div class="kallo-title">Kallo Webphone</div>
-          <div class="kallo-sub">WebRTC Softphone</div>
+          <div class="kallo-sub">Điện thoại web</div>
         </div>
       </div>
 
@@ -51,7 +51,7 @@
         <span class="kallo-ring-circle">
           <i class="fa-solid fa-phone-volume"></i>
         </span>
-        <div>
+        <div class="kallo-meta">
           <div class="kallo-popup-label">Cuộc gọi đến</div>
           <div class="kallo-popup-title">
             {{ incomingCall.remoteName || incomingCall.remoteNumber }}
@@ -110,16 +110,16 @@
     </div>
 
     <!-- Bàn phím & Điều khiển cuộc gọi -->
-    <div v-else class="kallo-section">
+    <div v-else-if="!incomingCall" class="kallo-section">
       <!-- Thẻ thông tin cuộc gọi đang diễn ra -->
       <div v-if="activeCall" class="kallo-active-card">
         <div class="kallo-active-top">
           <span class="kallo-active-avatar"><i class="fa-solid fa-user"></i></span>
-          <div class="kallo-active-meta">
+          <div class="kallo-meta">
             <div class="kallo-active-num">{{ activeCall.remoteNumber }}</div>
             <div class="kallo-active-state">
               <span>{{ callStateLabel }}</span>
-              <span v-if="activeCall.state === 'active'" class="kallo-timer"> · {{ formattedTimer }}</span>
+              <span v-if="activeCall.state === 'active'" class="kallo-timer">{{ formattedTimer }}</span>
             </div>
           </div>
         </div>
@@ -160,10 +160,10 @@
           <input
             v-model="transferTarget"
             class="kallo-input"
-            placeholder="Số máy nhận chuyển (vd: 102)"
+            placeholder="Chuyển tới số máy"
             @keyup.enter="doTransfer"
           />
-          <button type="button" class="kallo-btn primary" @click="doTransfer">
+          <button type="button" class="kallo-btn primary" title="Chuyển cuộc gọi" aria-label="Chuyển cuộc gọi" @click="doTransfer">
             <i class="fa-solid fa-paper-plane"></i>
           </button>
         </div>
@@ -175,7 +175,7 @@
       </div>
 
       <!-- Ô nhập số & Bàn phím số -->
-      <div class="kallo-dial-wrap">
+      <div v-if="!activeCall" class="kallo-dial-wrap">
         <input
           v-model="dialNumber"
           class="kallo-input dial-display"
@@ -236,7 +236,7 @@
         <p>Mẫu gần nhất: {{ new Date(mediaStats.sampledAt).toLocaleTimeString('vi-VN') }}</p>
       </details>
     </div>
-    <p v-if="transferMessage" role="status" aria-live="polite">{{ transferMessage }}</p>
+    <p v-if="transferMessage" class="kallo-note" role="status" aria-live="polite">{{ transferMessage }}</p>
     <div v-if="errorMsg" class="kallo-error" role="alert">
       <i class="fa-solid fa-circle-exclamation"></i>
       <span>{{ errorMsg }}</span>
@@ -548,9 +548,9 @@ defineExpose({ sdk });
 </script>
 
 <style>
-.kallo-audio-status { font-size: 12px; color: #475569; display: grid; gap: 8px; }
+.kallo-audio-status { font-size: 12px; color: #57534e; display: grid; gap: 8px; }
 .kallo-audio-status p { margin: 0; line-height: 1.5; }
-.kallo-audio-status details { border: 1px solid #e2e8f0; padding: 10px; border-radius: 12px; }
+.kallo-audio-status details { border: 1px solid #e7e5e4; padding: 10px; border-radius: 12px; }
 .kallo-audio-status summary { cursor: pointer; }
 :host {
   all: initial;
@@ -569,11 +569,13 @@ defineExpose({ sdk });
   display: block;
 }
 :host([inline]) .kallo-wrap {
+  max-height: none;
   width: 100%;
   max-width: 340px;
   margin: 0 auto;
 }
 * { box-sizing: border-box; }
+button, input { font-family: inherit; }
 
 /* Nút thu gọn nổi */
 .kallo-fab {
@@ -584,8 +586,8 @@ defineExpose({ sdk });
   border-radius: 999px;
   border: 1px solid #bbf7d0;
   background: #ffffff;
-  color: #0f172a;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.14);
+  color: #1c1917;
+  box-shadow: 0 12px 30px rgba(28, 25, 23, 0.14);
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
@@ -602,7 +604,7 @@ defineExpose({ sdk });
   width: 38px;
   height: 38px;
   border-radius: 999px;
-  background: linear-gradient(135deg, #16a34a, #15803d);
+  background: #16a34a;
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -615,13 +617,13 @@ defineExpose({ sdk });
   text-align: left;
   line-height: 1.2;
 }
-.kallo-fab-title { font-size: 13px; font-weight: 700; color: #0f172a; }
-.kallo-fab-sub { font-size: 11px; color: #64748b; }
+.kallo-fab-title { font-size: 13px; font-weight: 700; color: #1c1917; }
+.kallo-fab-sub { font-size: 11px; color: #78716c; }
 .kallo-dot {
   width: 9px;
   height: 9px;
   border-radius: 999px;
-  background: #cbd5e1;
+  background: #d6d3d1;
 }
 .dot-registered { background: #16a34a; box-shadow: 0 0 0 3px #dcfce7; }
 .dot-error { background: #dc2626; }
@@ -633,13 +635,16 @@ defineExpose({ sdk });
 
 /* Khung chính */
 .kallo-wrap {
-  width: 312px;
+  width: min(312px, calc(100vw - 24px));
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
   background: #ffffff;
-  color: #0f172a;
+  color: #1c1917;
   border-radius: 24px;
-  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.15);
-  overflow: hidden;
-  border: 1px solid #e2e8f0;
+  box-shadow: 0 18px 44px rgba(28, 25, 23, 0.15);
+  overflow: hidden auto;
+  scrollbar-width: thin;
+  border: 1px solid #e7e5e4;
 }
 .kallo-header {
   display: flex;
@@ -647,22 +652,25 @@ defineExpose({ sdk });
   align-items: center;
   padding: 14px 16px;
   background: #ffffff;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #f5f5f4;
 }
 .kallo-brand { display: flex; align-items: center; gap: 10px; }
 .kallo-logo {
   width: 34px;
   height: 34px;
   border-radius: 12px;
-  background: linear-gradient(135deg, #16a34a, #15803d);
+  background: #16a34a;
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 15px;
 }
-.kallo-title { font-size: 13px; font-weight: 800; color: #0f172a; line-height: 1.2; }
-.kallo-sub { font-size: 11px; color: #64748b; }
+.kallo-title { font-size: 13px; font-weight: 800; color: #1c1917; line-height: 1.2; }
+.kallo-sub { font-size: 11px; color: #78716c; }
+.kallo-badge, .kallo-btn { white-space: nowrap; }
+.kallo-meta { min-width: 0; overflow-wrap: anywhere; }
+.kallo-note { margin: 0; padding: 0 16px 14px; font-size: 12px; line-height: 1.5; color: #57534e; }
 .kallo-header-right { display: flex; align-items: center; gap: 6px; }
 .kallo-badge {
   display: inline-flex;
@@ -672,8 +680,8 @@ defineExpose({ sdk });
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
-  background: #f1f5f9;
-  color: #475569;
+  background: #f5f5f4;
+  color: #57534e;
 }
 .kallo-badge-dot { font-size: 6px; }
 .st-registered { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
@@ -682,9 +690,9 @@ defineExpose({ sdk });
   width: 28px;
   height: 28px;
   border-radius: 999px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #64748b;
+  border: 1px solid #e7e5e4;
+  background: #fafaf9;
+  color: #78716c;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -695,14 +703,14 @@ defineExpose({ sdk });
 .kallo-icon-btn:hover { background: #f0fdf4; border-color: #bbf7d0; color: #16a34a; }
 
 .kallo-section {
-  padding: 16px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 .kallo-row { display: flex; gap: 8px; }
 .kallo-field { flex: 1; display: flex; flex-direction: column; gap: 4px; }
-.kallo-label { font-size: 11px; font-weight: 600; color: #475569; }
+.kallo-label { font-size: 11px; font-weight: 600; color: #57534e; }
 .kallo-input-wrap { position: relative; }
 .kallo-input-ico {
   position: absolute;
@@ -710,15 +718,15 @@ defineExpose({ sdk });
   top: 50%;
   transform: translateY(-50%);
   font-size: 12px;
-  color: #94a3b8;
+  color: #a8a29e;
 }
 .kallo-input {
   width: 100%;
   padding: 9px 12px;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #0f172a;
+  border: 1px solid #e7e5e4;
+  background: #fafaf9;
+  color: #1c1917;
   font-size: 13px;
   transition: border-color 0.15s, background 0.15s;
 }
@@ -741,6 +749,7 @@ defineExpose({ sdk });
   padding: 11px 36px 11px 14px;
   border-radius: 14px;
 }
+.dial-display::placeholder { font-family: system-ui, sans-serif; font-size: 13px; font-weight: 400; letter-spacing: 0; }
 .kallo-clear-btn {
   position: absolute;
   right: 8px;
@@ -751,7 +760,7 @@ defineExpose({ sdk });
   border-radius: 999px;
   border: none;
   background: transparent;
-  color: #94a3b8;
+  color: #a8a29e;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -767,10 +776,10 @@ defineExpose({ sdk });
 }
 .kallo-key {
   padding: 9px 4px;
-  border: 1px solid #f1f5f9;
+  border: 1px solid #f5f5f4;
   border-radius: 14px;
-  background: #f8fafc;
-  color: #0f172a;
+  background: #fafaf9;
+  color: #1c1917;
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -786,7 +795,7 @@ defineExpose({ sdk });
 }
 .kallo-key:active { transform: scale(0.96); }
 .kallo-key-digit { font-size: 16px; font-weight: 700; line-height: 1.1; }
-.kallo-key-sub { font-size: 9px; font-weight: 600; color: #94a3b8; letter-spacing: 0.6px; margin-top: 1px; }
+.kallo-key-sub { font-size: 9px; font-weight: 600; color: #a8a29e; letter-spacing: 0.6px; margin-top: 1px; }
 
 /* Nút bấm dạng pill */
 .kallo-btn {
@@ -797,9 +806,9 @@ defineExpose({ sdk });
   gap: 7px;
   padding: 10px 14px;
   border-radius: 999px;
-  border: 1px solid #e2e8f0;
-  background: #f8fafc;
-  color: #334155;
+  border: 1px solid #e7e5e4;
+  background: #fafaf9;
+  color: #44403c;
   font-size: 13px;
   font-weight: 700;
   cursor: pointer;
@@ -809,7 +818,7 @@ defineExpose({ sdk });
 .kallo-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .kallo-btn-lg { padding: 11px 16px; }
 .kallo-btn.primary {
-  background: linear-gradient(135deg, #16a34a, #15803d);
+  background: #16a34a;
   border-color: #16a34a;
   color: #ffffff;
   box-shadow: 0 4px 14px rgba(22, 163, 74, 0.25);
@@ -825,8 +834,8 @@ defineExpose({ sdk });
   flex: 0 0 42px;
   padding: 0;
   background: #ffffff;
-  border-color: #e2e8f0;
-  color: #64748b;
+  border-color: #e7e5e4;
+  color: #78716c;
 }
 .kallo-btn.ghost-danger:hover {
   background: #fef2f2;
@@ -837,7 +846,7 @@ defineExpose({ sdk });
 /* Popup cuộc gọi đến */
 .kallo-popup {
   padding: 14px 16px;
-  background: linear-gradient(180deg, #f0fdf4, #ffffff);
+  background: #f0fdf4;
   border-bottom: 1px solid #bbf7d0;
   display: flex;
   flex-direction: column;
@@ -858,7 +867,7 @@ defineExpose({ sdk });
   flex-shrink: 0;
 }
 .kallo-popup-label { font-size: 11px; font-weight: 600; color: #16a34a; text-transform: uppercase; }
-.kallo-popup-title { font-size: 15px; font-weight: 800; color: #0f172a; }
+.kallo-popup-title { font-size: 15px; font-weight: 800; color: #1c1917; }
 
 /* Thẻ cuộc gọi đang diễn ra */
 .kallo-active-card {
@@ -872,6 +881,7 @@ defineExpose({ sdk });
 }
 .kallo-active-top { display: flex; align-items: center; gap: 10px; }
 .kallo-active-avatar {
+  flex-shrink: 0;
   width: 36px;
   height: 36px;
   border-radius: 999px;
@@ -883,8 +893,8 @@ defineExpose({ sdk });
   justify-content: center;
   font-size: 14px;
 }
-.kallo-active-num { font-size: 15px; font-weight: 800; font-family: ui-monospace, monospace; color: #0f172a; }
-.kallo-active-state { font-size: 11px; font-weight: 600; color: #15803d; }
+.kallo-active-num { font-size: 15px; font-weight: 800; font-family: ui-monospace, monospace; color: #1c1917; }
+.kallo-active-state { display: flex; gap: 8px; font-size: 11px; font-weight: 600; color: #15803d; }
 .kallo-timer { font-family: ui-monospace, monospace; }
 
 .kallo-controls {
@@ -897,7 +907,7 @@ defineExpose({ sdk });
   border-radius: 12px;
   border: 1px solid #dcfce7;
   background: #ffffff;
-  color: #334155;
+  color: #44403c;
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
