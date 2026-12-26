@@ -133,9 +133,9 @@ Danh sách các hạng mục cần hoàn thành theo từng khối chức năng 
 Lõi AI không gắn ngành nào; khác biệt giữa các web nằm trong *hồ sơ phân tích*. Không qua cổng thì không sang giai đoạn sau.
 - [x] **AI-8:** Lưu cài đặt quyền riêng tư vào Postgres; đọc lỗi thì không gửi dữ liệu ra ngoài → tắt AI, khởi động lại, vẫn tắt.
 - [x] **AI-9:** Sửa bộ che dữ liệu → giữ nguyên `6.500.000 đồng` và `09-01-2027`, vẫn che số điện thoại, CCCD, số thẻ.
-- [ ] **AI-10:** Gắn nhãn người nói theo chiều gọi, thêm `channel` (`caller`/`callee`) → đúng ở gọi vào, gọi ra, nội bộ và chiến dịch; cuộc gọi nội bộ không chấm điểm.
+- [x] **AI-10:** Gắn nhãn người nói theo chiều gọi, thêm `channel` (`caller`/`callee`) → đúng ở gọi vào, gọi ra, nội bộ và chiến dịch; cuộc gọi nội bộ không chấm điểm.
 - [ ] **AI-11:** Lưu đủ kết quả vào Postgres → tải lại trang vẫn bấm câu để tua được.
-- [ ] **AI-12:** Bảng `ai_jobs`, tiến trình `ai-worker`, thử lại có khoảng chờ, cắt đoạn ghi âm dài, bỏ im lặng nhưng giữ mốc giây gốc → tắt worker giữa chừng, bật lại, việc chạy tiếp và phần đã lưu không phải chép lời lại.
+- [x] **AI-12:** Bảng `ai_jobs`, tiến trình `ai-worker`, thử lại có khoảng chờ, cắt đoạn ghi âm dài, bỏ im lặng nhưng giữ mốc giây gốc → tắt worker giữa chừng, bật lại, việc chạy tiếp và phần đã lưu không phải chép lời lại.
 
 ### Kallo AI — Giai đoạn 1: Đo chất lượng
 - [ ] **AI-13:** Bộ 20 cuộc gọi mẫu (ngoài git) và script chấm → một lệnh ra tỷ lệ sai từ và số giá trị sai.

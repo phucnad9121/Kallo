@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/phucnad9121/kallo/backend/internal/ai"
+	"github.com/phucnad9121/kallo/backend/internal/ai/service"
 	"github.com/phucnad9121/kallo/backend/internal/auth"
 	"github.com/phucnad9121/kallo/backend/internal/domain"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
@@ -49,8 +49,8 @@ func TestPrivacySettings(t *testing.T) {
 	if blSync.puts["pbx/t1/rec_notice"] != "0" {
 		t.Fatalf("AstDB rec_notice chưa đồng bộ: %+v", blSync.puts)
 	}
-	if p := (privacyPolicy{srv.privacy}).AIPolicy("t1"); p != (ai.Policy{AIEnabled: false, RedactPII: true}) {
-		t.Fatalf("policy sai: %+v", p)
+	if err := (&service.Service{Privacy: srv.privacy}).CheckEnabled("t1"); !errors.Is(err, service.ErrDisabled) {
+		t.Fatalf("phải báo AI đã tắt, got %v", err)
 	}
 }
 
@@ -62,8 +62,8 @@ func (brokenPrivacyStore) GetPrivacy(string) (domain.PrivacySettings, error) {
 
 // Đọc cài đặt lỗi thì không được gửi dữ liệu ra ngoài.
 func TestAIPolicyFailsClosed(t *testing.T) {
-	if p := (privacyPolicy{brokenPrivacyStore{}}).AIPolicy("t1"); p.AIEnabled || !p.RedactPII {
-		t.Fatalf("phải tắt AI khi đọc cài đặt lỗi, got %+v", p)
+	if err := (&service.Service{Privacy: brokenPrivacyStore{}}).CheckEnabled("t1"); err == nil {
+		t.Fatal("phải chặn AI khi đọc cài đặt lỗi")
 	}
 }
 
@@ -83,7 +83,7 @@ func TestPrivacySurvivesRestart(t *testing.T) {
 
 	sync := &fakeBlacklistSyncer{}
 	second := NewServer(nil, WithTokenManager(tm), WithPrivacyStore(db), WithBlacklistSyncer(sync))
-	if p := (privacyPolicy{second.privacy}).AIPolicy("t1"); p.AIEnabled {
+	if err := (&service.Service{Privacy: second.privacy}).CheckEnabled("t1"); !errors.Is(err, service.ErrDisabled) {
 		t.Fatal("AI tự bật lại sau khi khởi động lại")
 	}
 	if err := second.SyncPrivacy(context.Background()); err != nil || sync.puts["pbx/t1/rec_notice"] != "0" {

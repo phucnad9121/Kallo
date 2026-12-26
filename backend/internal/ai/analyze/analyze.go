@@ -43,7 +43,7 @@ func (a Analyzer) Analyze(ctx context.Context, in Input) (Draft, []usage.Record,
 	for i, part := range parts {
 		p := Prompt{System: systemPrompt(in, i+1, len(parts)), User: transcriptPrompt(part), Schema: schema}
 		var lastErr error
-		for attempt := 0; attempt < 2; attempt++ {
+		for attempt := 0; attempt < 3; attempt++ {
 			res, err := a.LLM.Complete(ctx, p)
 			if err == nil {
 				used = append(used, a.Prices.Analysis(a.LLM.Model(), res.TokensIn, res.TokensOut))

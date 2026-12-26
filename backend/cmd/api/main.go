@@ -18,7 +18,10 @@ import (
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/phucnad9121/kallo/backend/internal/ai"
+	"github.com/phucnad9121/kallo/backend/internal/ai/model"
+	"github.com/phucnad9121/kallo/backend/internal/ai/service"
+	aistore "github.com/phucnad9121/kallo/backend/internal/ai/store"
+	aiworker "github.com/phucnad9121/kallo/backend/internal/ai/worker"
 	"github.com/phucnad9121/kallo/backend/internal/ami"
 	"github.com/phucnad9121/kallo/backend/internal/auth"
 	"github.com/phucnad9121/kallo/backend/internal/campaign"
@@ -53,7 +56,7 @@ func main() {
 	var (
 		store    repository.Store            = repository.NewMemoryStore()
 		integ    repository.IntegrationStore = repository.NewMemoryIntegrationStore()
-		insStore ai.InsightStore             = ai.NewMemoryInsightStore()
+		aiStore  aistore.Store               = aistore.NewMemory()
 		tenants  repository.TenantStore      = repository.NewMemoryTenantStore()
 		pbxCfg   repository.PBXConfigStore   = repository.NewMemoryPBXConfigStore()
 		blockDB  repository.BlacklistStore   // nil khi không có Postgres: chỉ giữ trong bộ nhớ
@@ -80,7 +83,7 @@ func main() {
 		}
 		pg := repository.NewPostgresStore(sqlDB)
 		store = pg
-		insStore = pg
+		aiStore = aistore.Postgres{DB: sqlDB}
 		integ = pg
 		tenants = pg
 		pbxCfg = pg
@@ -102,15 +105,23 @@ func main() {
 		})
 	}
 
-	// 2. Realtime Hub + Redis Presence + AI Worker
+	// 2. Realtime Hub + Redis Presence + Kallo AI
 	hub := realtime.NewHub()
 	bridge := realtime.NewEventBridge(hub)
 	kv := &realtime.RedisKV{Addr: cfg.RedisAddr, Password: cfg.RedisPassword}
 	presence := realtime.NewPresenceService(kv, bridge, 30*time.Second)
 
-	sttClient := ai.NewGroqSTTClient(cfg.GroqAPIKey)
-	llmClient := ai.NewLLMClient(cfg.LLMBaseURL, cfg.LLMAPIKey, cfg.LLMModel)
-	aiWorker := ai.NewWorker(insStore, ai.NewPipelineHandler(sttClient, llmClient))
+	aiSvc := &service.Service{
+		Store: aiStore, Privacy: privacy, RecordingsDir: cfg.RecordingsDir, UploadsDir: cfg.AIUploadsDir, Logger: logger,
+		AgentName: func(tenantID, agentID string) string {
+			for _, a := range store.ListAgents(tenantID) {
+				if agentID != "" && (a.Extension == agentID || a.ID == agentID) {
+					return a.Name
+				}
+			}
+			return ""
+		},
+	}
 	// Webhook gửi sang CRM: call.ended (kèm CDR + URL ghi âm) và call.ai_done (kết quả AI).
 	dispatcher := webhook.NewDispatcher(integ, logger)
 	if sqlDB != nil {
@@ -125,11 +136,13 @@ func main() {
 	var onAMIUp atomic.Value  // func(context.Context), gán sau khi dựng API: đẩy lại dữ liệu AstDB khi AMI nối lại
 	var dialer atomic.Pointer[campaign.Dialer] // chiến dịch gọi ra, gán sau khi dựng API
 	var callView atomic.Value // func(domain.CallLog) httpapi.CallView, gán sau khi dựng API
-	aiWorker.SetNotifier(aiDoneFanout{bridge: bridge, dispatcher: dispatcher, insights: insStore, store: store})
+	go aiSvc.Watch(ctx, func(tenantID string, res model.Result) { publishAIDone(bridge, dispatcher, store, tenantID, res) })
+	if sqlDB == nil {
+		// Không có Postgres thì không có hàng đợi chung với ai-worker: chạy ngay trong backend (chỉ khi dev).
+		go aiworker.New(cfg, aiStore, privacy, logger).Loop(ctx)
+	}
 
-	// AI chờ dịch vụ ngoài không được giữ vòng quét presence.
 	go runPeriodic(ctx, 10*time.Second, func(ctx context.Context) { presence.SweepExpired(ctx) })
-	go runPeriodic(ctx, 500*time.Millisecond, func(ctx context.Context) { aiWorker.ProcessNext(ctx) })
 
 	// 3. Kết nối AMI thật tới Asterisk (nếu có AMIAddr)
 	var amiCtrl *ami.Controller
@@ -190,8 +203,10 @@ func main() {
 							de.Payload = ended
 							_, saveErr := ingestor.SaveFromCallEnded(de.TenantID, ended)
 							logger.Info("voice call cdr", "tenant_id", de.TenantID, "linked_id", ended.LinkedId, "cdr_id", "call-"+ended.LinkedId, "stored", saveErr == nil)
-							_, _ = aiWorker.EnqueueFromCallEnded(de.TenantID, ended)
 							if cl, err := store.GetCallLogByLinkedID(de.TenantID, ended.LinkedId); err == nil {
+								if _, err := aiSvc.CallEnded(cl); err != nil {
+									logger.Error("queue ai analysis failed", "call_id", cl.ID, "error", err)
+								}
 								if view, ok := callView.Load().(func(domain.CallLog) httpapi.CallView); ok {
 									dispatcher.Publish(de.TenantID, webhook.EventCallEnded, view(cl))
 								}
@@ -234,7 +249,7 @@ func main() {
 		httpapi.WithTokenManager(auth.NewTokenManager(cfg.JWTSecret)),
 		httpapi.WithHub(hub),
 		httpapi.WithPresence(presence),
-		httpapi.WithAI(aiWorker, insStore),
+		httpapi.WithAI(aiSvc),
 		httpapi.WithIntegration(integ, dispatcher, recordingSignKey(cfg.JWTSecret), cfg.PublicBaseURL, cfg.RecordingURLTTL, cfg.WebhookAllowHTTP),
 		httpapi.WithProvisioner(&provisioning.PJSIPProvisioner{
 			OutPath:  cfg.PJSIPGeneratedOut,
@@ -374,25 +389,24 @@ func recordingSignKey(jwtSecret string) []byte {
 	return mac.Sum(nil)
 }
 
-// aiDoneFanout phát call.ai_done ra WebSocket như cũ, đồng thời gửi webhook kèm kết quả AI.
-type aiDoneFanout struct {
-	bridge     ai.DoneNotifier
-	dispatcher *webhook.Dispatcher
-	insights   ai.InsightStore
-	store      repository.Store
-}
-
-func (f aiDoneFanout) PublishAIDone(tenantID string, d contracts.CallAIDone) error {
-	err := f.bridge.PublishAIDone(tenantID, d)
-	payload := map[string]any{"call_id": d.CallId, "status": d.Status}
-	if cl, e := f.store.GetCallLog(d.CallId); e == nil {
-		payload["linked_id"] = cl.LinkedID
+// publishAIDone phát call.ai_done ra WebSocket và webhook. Thân webhook giữ các trường cũ, thêm phiên bản hợp
+// đồng và kết quả đã che số cá nhân.
+func publishAIDone(bridge *realtime.EventBridge, dispatcher *webhook.Dispatcher, st repository.Store, tenantID string, r model.Result) {
+	ev := contracts.CallAIDone{CallId: r.CallID, AnalysisId: r.AnalysisID, ExternalRef: r.ExternalRef, Status: r.Status, Sentiment: r.Sentiment}
+	if r.Score != nil {
+		ev.AgentScore = *r.Score
 	}
-	if ins, e := f.insights.Get(d.CallId); e == nil {
-		payload["insight"] = ins
+	_ = bridge.PublishAIDone(tenantID, ev)
+	payload := map[string]any{
+		"schema_version": r.SchemaVersion, "analysis_id": r.AnalysisID, "external_ref": r.ExternalRef, "status": r.Status, "insight": r,
 	}
-	f.dispatcher.Publish(tenantID, webhook.EventCallAIDone, payload)
-	return err
+	if r.CallID != "" {
+		payload["call_id"] = r.CallID
+		if cl, err := st.GetCallLog(r.CallID); err == nil {
+			payload["linked_id"] = cl.LinkedID
+		}
+	}
+	dispatcher.Publish(tenantID, webhook.EventCallAIDone, payload)
 }
 
 // alertNotifiers dựng các kênh cảnh báo đã cấu hình; không cấu hình thì chỉ ghi log.
