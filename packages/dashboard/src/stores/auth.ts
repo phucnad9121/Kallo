@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { api, isTokenExpired } from '../api/client';
+import { useNoteDrafts } from './noteDrafts';
 import { LINK_PREFIX } from '../views/video/video';
 
 export const useAuthStore = defineStore('auth', () => {
@@ -37,6 +38,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function logout() {
+    useNoteDrafts().clear();
     token.value = null;
     role.value = '';
     email.value = '';

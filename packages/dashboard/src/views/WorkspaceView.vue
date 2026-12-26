@@ -593,6 +593,7 @@ import { RouterLink } from 'vue-router';
 import { apiFetch, errorText } from '../api/client';
 import { agentName } from '../composables/useAgentNames';
 import { useAuthStore } from '../stores/auth';
+import { useNoteDrafts } from '../stores/noteDrafts';
 import { useSoftphoneStore } from '../stores/softphone';
 import { clock, dateTime } from '../components/ai/labels';
 import { dispositionLook, hasNumber, partyLabel } from '../components/ui/disposition';
@@ -667,7 +668,7 @@ const search = ref('');
 const tierFilter = ref('Tất cả');
 const showAddForm = ref(false);
 const newCust = reactive({ name: '', phone: '', company: '', tier: 'Mới' });
-const noteDraft = ref('');
+const drafts = useNoteDrafts();
 const customerCalls = ref<CallLog[]>([]);
 const pendingCallbacks = ref<CallbackItem[]>([]);
 
@@ -774,6 +775,11 @@ watch(activeRemoteNumber, (num) => {
   if (found) selectedId.value = found.id;
 });
 
+const noteDraft = computed({
+  get: () => drafts.byCustomer[selectedCustomer.value?.id || ''] || '',
+  set: (text: string) => { if (selectedCustomer.value) drafts.byCustomer[selectedCustomer.value.id] = text; },
+});
+
 function callerDisplayName(num: string) {
   const found = findByPhone(num);
   return found ? `${found.name} (${num})` : num;
@@ -813,6 +819,7 @@ async function removeCustomer(id: string) {
   try {
     await apiFetch(`/customers/${id}`, { method: 'DELETE' });
     customers.value = customers.value.filter((c) => c.id !== id);
+    delete drafts.byCustomer[id];
     selectedId.value = customers.value[0]?.id || '';
   } catch (e) {
     customerError.value = errorText(e);
@@ -833,7 +840,8 @@ async function addNote() {
   try {
     const note = await apiFetch<NoteItem>(`/customers/${customer.id}/notes`, { method: 'POST', body: JSON.stringify({ text }) });
     customer.notes.unshift(note);
-    noteDraft.value = '';
+    // Trong lúc chờ lưu có thể đã chuyển khách hoặc gõ tiếp: chỉ xóa đúng nội dung vừa lưu.
+    if (drafts.byCustomer[customer.id]?.trim() === text) delete drafts.byCustomer[customer.id];
   } catch (e) {
     customerError.value = errorText(e);
   } finally {
