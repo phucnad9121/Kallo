@@ -1,114 +1,69 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4">
     <PageHeader
       title="Lịch sử cuộc gọi"
-      subtitle="Xem lại, nghe ghi âm và kết quả phân tích của từng cuộc gọi"
+      subtitle="Bấm vào một cuộc để nghe ghi âm và xem tóm tắt"
       icon="fa-solid fa-clock-rotate-left"
     >
       <template #actions>
-        <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" @click="load">
-          Làm mới
-        </BaseButton>
+        <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" :loading="loading" @click="reload">Làm mới</BaseButton>
       </template>
     </PageHeader>
 
-    <!-- Bento KPI Strip -->
-    <div class="tile-grid xl:grid-cols-4">
-      <MetricTile hero :label="filtered ? 'Cuộc khớp bộ lọc' : 'Tổng cuộc gọi'" :value="counts.all" icon="fa-solid fa-clock-rotate-left" />
-      <MetricTile label="Đã nghe máy" :value="counts.ANSWERED" icon="fa-solid fa-phone-volume" />
-      <MetricTile label="Không nghe máy" :value="counts.NO_ANSWER" icon="fa-solid fa-phone-slash" />
-      <MetricTile label="Bận, cúp ngang, lỗi" :value="counts.other" icon="fa-solid fa-ban" />
+    <div class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2.5" role="search" aria-label="Lọc cuộc gọi">
+      <SegmentedControl class="col-span-2 justify-self-start" :model-value="preset" :options="PRESETS" @update:model-value="setPreset(String($event))" />
+      <label class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0 text-[13px] text-stone-600">Từ<input type="date" :class="FIELD" class="w-full sm:w-auto min-w-0" :value="from" :max="to || today()" @change="setDay('from', $event)" /></label>
+      <label class="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2 min-w-0 text-[13px] text-stone-600">đến<input type="date" :class="FIELD" class="w-full sm:w-auto min-w-0" :value="to" :min="from" :max="today()" @change="setDay('to', $event)" /></label>
+      <input v-model="caller" type="search" inputmode="tel" aria-label="Số gọi" placeholder="Số gọi" :class="FIELD" class="w-full sm:w-32 min-w-0" @input="typed" />
+      <input v-model="callee" type="search" inputmode="tel" aria-label="Số nhận" placeholder="Số nhận" :class="FIELD" class="w-full sm:w-32 min-w-0" @input="typed" />
+      <BaseButton v-if="hasFilter" variant="ghost" size="sm" icon="fa-solid fa-xmark" @click="clearAll">Xóa bộ lọc</BaseButton>
     </div>
 
-    <!-- Filter Card -->
-    <BaseCard title="Bộ lọc tìm kiếm" icon="fa-solid fa-filter">
-      <template #actions>
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button
-            v-for="tab in statusTabs"
-            :key="tab.value"
-            type="button"
-            @click="selectDisposition(tab.value)"
-            class="px-3 py-1.5 rounded-full text-xs font-semibold transition border"
-            :class="
-              disposition === tab.value
-                ? 'bg-accent text-white border-accent'
-                : 'bg-white text-stone-600 border-stone-200 hover:border-stone-400 hover:text-accent-ink'
-            "
-          >
-            {{ tab.label }}
-          </button>
-        </div>
-      </template>
+    <SegmentedControl :model-value="status" :options="statusTabs" @update:model-value="go({ status: String($event) })" />
 
-      <form @submit.prevent="applyFilter" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12 items-end">
-        <BaseInput
-          v-model="caller"
-          label="Số gọi"
-          placeholder="101"
-          icon="fa-solid fa-phone"
-          class="lg:col-span-3"
-        />
-        <BaseInput
-          v-model="callee"
-          label="Số nhận"
-          placeholder="102"
-          icon="fa-solid fa-headset"
-          class="lg:col-span-3"
-        />
-        <BaseSelect v-model="disposition" label="Trạng thái" icon="fa-solid fa-signal" class="lg:col-span-3">
-          <option value="">Tất cả trạng thái</option>
-          <option v-for="(l, k) in DISPOSITION" :key="k" :value="k">{{ l.label }}</option>
-        </BaseSelect>
-        <div class="lg:col-span-3 flex items-center gap-2">
-          <BaseButton type="submit" icon="fa-solid fa-magnifying-glass" class="flex-1">Lọc dữ liệu</BaseButton>
-          <BaseButton
-            v-if="caller || callee || disposition"
-            variant="ghost"
-            icon="fa-solid fa-xmark"
-            @click="resetFilter"
-          >
-            Xóa
-          </BaseButton>
-        </div>
-      </form>
-    </BaseCard>
-
-    <BaseCard title="Danh sách cuộc gọi" :subtitle="`Trang ${page} / ${totalPages}`" icon="fa-solid fa-table-list" no-padding>
-      <table v-if="items.length" class="w-full text-sm text-left">
+    <BaseCard no-padding class="!h-auto">
+      <LoadState v-if="!loaded" :error="error" :loading="loading" @retry="load" />
+      <table v-else-if="items.length" class="w-full text-sm text-left transition-opacity" :class="{ 'opacity-60': loading }" :aria-busy="loading">
         <thead class="bg-stone-50/80 text-stone-500 text-xs border-b border-stone-100">
           <tr>
-            <th class="px-4 sm:px-6 py-3.5 font-semibold">Cuộc gọi</th>
-            <th class="hidden xl:table-cell px-3 py-3.5 font-semibold">Thời gian</th>
-            <th class="hidden sm:table-cell px-3 py-3.5 font-semibold">Trạng thái</th>
-            <th class="hidden sm:table-cell px-3 py-3.5 font-semibold text-right">Thời lượng</th>
-            <th class="px-4 sm:px-6 py-3.5 font-semibold text-right">Chi tiết</th>
+            <th class="px-4 sm:px-6 py-2.5 font-semibold">Cuộc gọi</th>
+            <th class="hidden xl:table-cell px-3 py-2.5 font-semibold">Thời gian</th>
+            <th class="hidden sm:table-cell px-3 py-2.5 font-semibold">Trạng thái</th>
+            <th class="hidden sm:table-cell px-3 py-2.5 font-semibold text-right">Thời lượng</th>
+            <th class="px-4 sm:px-6 py-2.5 font-semibold text-right">Chi tiết</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-stone-100">
-          <tr v-for="c in items" :key="c.id" class="hover:bg-stone-50/70 transition">
-            <td class="px-4 sm:px-6 py-3.5">
-              <div class="flex flex-wrap items-center gap-x-2 font-mono text-stone-800">
+          <tr
+            v-for="c in items"
+            :key="c.id"
+            class="cursor-pointer transition"
+            :class="open?.id === c.id ? 'bg-accent-soft' : 'hover:bg-stone-50/70'"
+            @click="open = c"
+          >
+            <td class="px-4 sm:px-6 py-2">
+              <button type="button" class="flex flex-wrap items-center gap-x-2 font-mono text-stone-800 text-left rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" :aria-label="`Xem nhanh cuộc ${partyLabel(c.caller)} gọi ${partyLabel(c.callee)}`">
                 <span class="font-bold">{{ partyLabel(c.caller) }}</span>
-                <i class="fa-solid fa-arrow-right text-[10px] text-stone-400" aria-label="gọi tới"></i>
+                <i class="fa-solid fa-arrow-right text-[10px] text-stone-400"></i>
                 <span>{{ partyLabel(c.callee) }}</span>
-              </div>
+              </button>
               <div class="xl:hidden mt-0.5 text-xs text-stone-500">{{ dateTime(c.ended_at) }}</div>
               <div class="sm:hidden mt-1.5 flex items-center gap-2">
                 <BaseBadge :tone="look(c.disposition).tone" :icon="look(c.disposition).icon">{{ look(c.disposition).label }}</BaseBadge>
                 <span class="font-mono text-xs text-stone-600">{{ clock(c.duration) }}</span>
               </div>
             </td>
-            <td class="hidden xl:table-cell px-3 py-3.5 text-[13px] text-stone-600 whitespace-nowrap">{{ dateTime(c.ended_at) }}</td>
-            <td class="hidden sm:table-cell px-3 py-3.5">
+            <td class="hidden xl:table-cell px-3 py-2 text-[13px] text-stone-600 whitespace-nowrap">{{ dateTime(c.ended_at) }}</td>
+            <td class="hidden sm:table-cell px-3 py-2">
               <BaseBadge :tone="look(c.disposition).tone" :icon="look(c.disposition).icon">{{ look(c.disposition).label }}</BaseBadge>
             </td>
-            <td class="hidden sm:table-cell px-3 py-3.5 font-mono text-[13px] text-stone-600 text-right">{{ clock(c.duration) }}</td>
-            <td class="px-4 sm:px-6 py-3.5 text-right">
+            <td class="hidden sm:table-cell px-3 py-2 font-mono text-[13px] text-stone-600 text-right">{{ clock(c.duration) }}</td>
+            <td class="px-4 sm:px-6 py-2 text-right">
               <RouterLink
                 :to="'/app/calls/' + c.id"
-                :aria-label="`Xem và nghe cuộc ${c.caller} gọi ${c.callee}`"
-                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-stone-100 hover:bg-accent text-stone-800 hover:text-white text-xs font-semibold whitespace-nowrap transition"
+                :aria-label="`Mở trang chi tiết cuộc ${partyLabel(c.caller)} gọi ${partyLabel(c.callee)}`"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-stone-100 hover:bg-accent text-stone-800 hover:text-white text-xs font-semibold whitespace-nowrap transition"
+                @click.stop
               >
                 <i class="fa-solid fa-circle-play"></i>
                 <span class="hidden sm:inline">Xem &amp; nghe</span>
@@ -120,51 +75,58 @@
       <EmptyState
         v-else
         icon="fa-solid fa-phone-slash"
-        title="Không có cuộc gọi phù hợp"
-        description="Thử xóa bộ lọc hoặc thực hiện cuộc gọi mới để thấy bản ghi tại đây."
-      />
+        :title="hasFilter ? 'Không có cuộc gọi phù hợp' : 'Chưa có cuộc gọi nào'"
+        :description="hasFilter ? 'Thử khoảng ngày rộng hơn hoặc bỏ bớt điều kiện.' : 'Cuộc gọi sẽ hiện tại đây ngay sau khi kết thúc.'"
+      >
+        <template v-if="hasFilter" #action>
+          <BaseButton variant="secondary" size="sm" icon="fa-solid fa-xmark" @click="clearAll">Xóa bộ lọc</BaseButton>
+        </template>
+      </EmptyState>
     </BaseCard>
 
-    <div class="flex items-center justify-between text-sm">
-      <BaseButton
-        variant="secondary"
-        size="sm"
-        icon="fa-solid fa-chevron-left"
-        :disabled="page <= 1"
-        @click="goPage(page - 1)"
-      >
-        Trước
-      </BaseButton>
-      <span class="px-4 py-1.5 whitespace-nowrap rounded-full bg-white border border-stone-200 text-stone-600 text-xs font-semibold">
-        Trang {{ page }} / {{ totalPages }}
-      </span>
-      <BaseButton
-        variant="secondary"
-        size="sm"
-        icon="fa-solid fa-chevron-right"
-        :disabled="page >= totalPages"
-        @click="goPage(page + 1)"
-      >
-        Sau
-      </BaseButton>
-    </div>
+    <nav v-if="loaded && total" aria-label="Phân trang" class="flex flex-wrap items-center justify-between gap-3 text-[13px] text-stone-600">
+      <label class="flex items-center gap-2">
+        Hiện
+        <select :class="FIELD" class="!py-1.5" :value="size" @change="go({ size: ($event.target as HTMLSelectElement).value })">
+          <option v-for="n in SIZES" :key="n" :value="n">{{ n }}</option>
+        </select>
+        trên {{ total.toLocaleString('vi-VN') }} cuộc
+      </label>
+      <div class="flex items-center gap-2">
+        <IconButton icon="fa-solid fa-chevron-left" label="Trang trước" :disabled="page <= 1" class="disabled:opacity-40" @click="go({ page: String(page - 1) })" />
+        <span>Trang</span>
+        <input type="number" min="1" :max="totalPages" :value="page" aria-label="Đi tới trang" :class="FIELD" class="w-20 !py-1.5 text-center" @change="jump" />
+        <span>/ {{ totalPages.toLocaleString('vi-VN') }}</span>
+        <IconButton icon="fa-solid fa-chevron-right" label="Trang sau" :disabled="page >= totalPages" class="disabled:opacity-40" @click="go({ page: String(page + 1) })" />
+      </div>
+    </nav>
+
+    <CallQuickView v-if="open" :call="open" @close="open = null" />
   </div>
 </template>
 
+<script lang="ts">
+// Nhớ vị trí cuộn để bấm Quay lại từ trang chi tiết là về đúng dòng đang xem.
+let leftAt = { path: '', y: 0 };
+</script>
+
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { RouterLink, onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
 import { apiFetch } from '../api/client';
-import { clock, dateTime } from '../components/ai/labels';
+import { useLoad } from '../composables/useLoad';
+import { daysAgo, localDay, toQuery } from '../components/ai/filter';
+import { FIELD, clock, dateTime } from '../components/ai/labels';
 import { DISPOSITION, dispositionLook as look, partyLabel } from '../components/ui/disposition';
+import CallQuickView from '../components/CallQuickView.vue';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
-import BaseInput from '../components/ui/BaseInput.vue';
-import BaseSelect from '../components/ui/BaseSelect.vue';
-import MetricTile from '../components/ui/MetricTile.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
+import IconButton from '../components/ui/IconButton.vue';
+import LoadState from '../components/ui/LoadState.vue';
+import SegmentedControl from '../components/ui/SegmentedControl.vue';
 
 interface CallLog {
   id: string;
@@ -174,82 +136,130 @@ interface CallLog {
   duration: number;
   ended_at: string;
 }
+type CallPage = { items: CallLog[]; total: number };
+// Bộ lọc và số trang nằm trên thanh địa chỉ: gửi link được, bấm Back là về đúng chỗ.
+type Change = Partial<Record<'from' | 'to' | 'caller' | 'callee' | 'status' | 'page' | 'size', string>>;
 
-const statusTabs = [{ label: 'Tất cả', value: '' }, ...Object.entries(DISPOSITION).map(([value, l]) => ({ label: l.label, value }))];
-
-const items = ref<CallLog[]>([]);
-const total = ref(0);
-const page = ref(1);
-const pageSize = 15;
-const caller = ref('');
-const callee = ref('');
-const disposition = ref('');
-
-const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
-const filtered = computed(() => !!(caller.value.trim() || callee.value.trim()));
-// Số liệu tính trên toàn bộ cuộc gọi theo số đang lọc, không phải riêng trang đang xem.
-const counts = ref({ all: 0, ANSWERED: 0, NO_ANSWER: 0, other: 0 });
+const SIZES = [15, 50, 100];
+const PRESETS = [{ label: 'Tất cả', value: 'all' }, { label: 'Hôm nay', value: '1' }, { label: '7 ngày', value: '7' }, { label: '30 ngày', value: '30' }];
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const today = () => localDay(new Date());
 
 const route = useRoute();
-let seq = 0;
+const router = useRouter();
+const str = (k: string) => (typeof route.query[k] === 'string' ? (route.query[k] as string) : '');
+const from = computed(() => (DAY.test(str('from')) ? str('from') : ''));
+const to = computed(() => (DAY.test(str('to')) ? str('to') : ''));
+const status = computed(() => (DISPOSITION[str('status')] ? str('status') : ''));
+const size = computed(() => (SIZES.includes(Number(str('size'))) ? Number(str('size')) : SIZES[0]));
+const page = computed(() => Math.max(1, Math.floor(Number(str('page'))) || 1));
+const hasFilter = computed(() => !!(from.value || to.value || status.value || str('caller') || str('callee')));
+const preset = computed(() => {
+  if (!from.value && !to.value) return 'all';
+  if (to.value && to.value !== today()) return '';
+  return PRESETS.find((p) => p.value !== 'all' && daysAgo(Number(p.value) - 1) === from.value)?.value ?? '';
+});
 
-type CallPage = { items: CallLog[]; total: number };
+const caller = ref('');
+const callee = ref('');
+const items = ref<CallLog[]>([]);
+const total = ref(0);
+const open = ref<CallLog | null>(null);
+const counts = ref<Record<string, number>>({});
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / size.value)));
+const statusTabs = computed(() => [{ label: 'Tất cả', value: '' }, ...Object.entries(DISPOSITION).map(([value, l]) => ({ label: l.label, value }))]
+  .map((t) => ({ ...t, label: counts.value[t.value] === undefined ? t.label : `${t.label} ${counts.value[t.value].toLocaleString('vi-VN')}` })));
+
+// Đổi điều kiện thì về trang 1; giá trị rỗng nghĩa là bỏ điều kiện đó.
+function go(change: Change, replace = false) {
+  const query: Record<string, string> = {};
+  for (const [k, v] of Object.entries({ ...route.query, q: '', page: '', ...change })) if (typeof v === 'string' && v) query[k] = v;
+  if (query.page === '1') delete query.page;
+  void router[replace ? 'replace' : 'push']({ query });
+}
+function setPreset(v: string) {
+  go(v === 'all' ? { from: '', to: '' } : { from: daysAgo(Number(v) - 1), to: today() });
+}
+function setDay(key: 'from' | 'to', e: Event) {
+  go({ [key]: (e.target as HTMLInputElement).value });
+}
+function clearAll() {
+  go({ from: '', to: '', caller: '', callee: '', status: '' });
+}
+function jump(e: Event) {
+  const el = e.target as HTMLInputElement;
+  const n = Math.min(totalPages.value, Math.max(1, Math.floor(Number(el.value)) || page.value));
+  el.value = String(n);
+  if (n !== page.value) go({ page: String(n) });
+}
+
+// Gõ xong 300 ms thì tự lọc. Dùng replace để mỗi phím không thành một bước Back.
+let typing: ReturnType<typeof setTimeout> | undefined;
+function typed() {
+  clearTimeout(typing);
+  typing = setTimeout(() => go({ caller: caller.value.trim(), callee: callee.value.trim() }, true), 300);
+}
+
 function query(extra: Record<string, string>) {
+  const range = from.value || to.value ? toQuery({ from: from.value || '2000-01-01', to: to.value || today() }) : {};
   const qs = new URLSearchParams(extra);
-  if (caller.value.trim()) qs.set('caller', caller.value.trim());
-  if (callee.value.trim()) qs.set('callee', callee.value.trim());
+  for (const [k, v] of Object.entries({ ...range, caller: str('caller'), callee: str('callee') })) if (v) qs.set(k, v);
   return apiFetch<CallPage>(`/calls?${qs.toString()}`);
 }
 
-async function load() {
+// Số trên từng trạng thái chỉ phụ thuộc ngày và số điện thoại: lật trang hay đổi trạng thái thì không đếm lại.
+let countedFor = '';
+async function loadCounts() {
+  const key = [from.value, to.value, str('caller'), str('callee')].join('|');
+  if (key === countedFor) return;
+  countedFor = key;
+  counts.value = {};
+  try {
+    const got = await Promise.all(['', ...Object.keys(DISPOSITION)].map(async (d) => [d, (await query({ page_size: '1', ...(d ? { disposition: d } : {}) })).total || 0] as const));
+    if (key === countedFor) counts.value = Object.fromEntries(got);
+  } catch {
+    if (key === countedFor) countedFor = ''; // thiếu số đếm thì nhãn không kèm số, lần tải sau đếm lại
+  }
+}
+
+let seq = 0;
+const { loading, loaded, error, load } = useLoad(async () => {
   const mine = ++seq;
-  const base: Record<string, string> = { page: String(page.value), page_size: String(pageSize) };
-  if (disposition.value) base.disposition = disposition.value;
-  const count = (d: string) => query({ page_size: '1', ...(d ? { disposition: d } : {}) }).then((r) => r.total || 0);
-  const [res, all, answered, noAnswer] = await Promise.all([query(base), count(''), count('ANSWERED'), count('NO_ANSWER')]);
+  const [res] = await Promise.all([
+    query({ page: String(page.value), page_size: String(size.value), ...(status.value ? { disposition: status.value } : {}) }),
+    loadCounts(),
+  ]);
   if (mine !== seq) return;
   items.value = res.items || [];
   total.value = res.total || 0;
-  counts.value = { all, ANSWERED: answered, NO_ANSWER: noAnswer, other: all - answered - noAnswer };
+  if (page.value > totalPages.value) go({ page: String(totalPages.value) }, true);
+});
+function reload() {
+  countedFor = '';
+  void load();
 }
 
 // Ô tìm kiếm trên thanh đầu mở trang này với ?q=số: tìm theo số gọi, không có thì theo số nhận.
 async function searchNumber(q: string) {
-  disposition.value = '';
-  page.value = 1;
-  caller.value = q;
-  callee.value = '';
+  const asCaller = await apiFetch<CallPage>(`/calls?page_size=1&caller=${encodeURIComponent(q)}`).catch(() => null);
+  if (str('q') !== q) return;
+  void router.replace({ query: asCaller && !asCaller.total ? { callee: q } : { caller: q } });
+}
+
+let restored = false;
+watch(() => (route.name === 'calls' ? route.fullPath : null), async (path) => {
+  if (path === null) return;
+  if (str('q')) return searchNumber(str('q'));
+  if (document.activeElement?.getAttribute('aria-label') !== 'Số gọi') caller.value = str('caller');
+  if (document.activeElement?.getAttribute('aria-label') !== 'Số nhận') callee.value = str('callee');
   await load();
-  if (total.value || caller.value !== q) return;
-  caller.value = '';
-  callee.value = q;
-  await load();
-}
-
-function applyFilter() {
-  page.value = 1;
-  void load();
-}
-
-function selectDisposition(val: string) {
-  disposition.value = val;
-  applyFilter();
-}
-
-function resetFilter() {
-  caller.value = '';
-  callee.value = '';
-  disposition.value = '';
-  applyFilter();
-}
-
-function goPage(p: number) {
-  page.value = p;
-  void load();
-}
-
-watch(() => (route.name === 'calls' ? String(route.query.q || '') : null), (q) => {
-  if (q === null) return;
-  void (q ? searchNumber(q) : load());
+  if (!restored && leftAt.path === path) {
+    await nextTick();
+    window.scrollTo(0, leftAt.y);
+  }
+  restored = true;
 }, { immediate: true });
+
+onBeforeRouteLeave(() => { leftAt = { path: route.fullPath, y: window.scrollY }; });
+onUnmounted(() => clearTimeout(typing));
 </script>

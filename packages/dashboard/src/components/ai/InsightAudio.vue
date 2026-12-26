@@ -1,5 +1,5 @@
 <template>
-  <BaseCard title="Ghi âm" subtitle="Bấm vào câu thoại hoặc mốc giây để nghe đúng đoạn đó" icon="fa-solid fa-volume-high">
+  <BaseCard title="Ghi âm" :subtitle="subtitle" icon="fa-solid fa-volume-high">
     <template v-if="url" #actions>
       <SegmentedControl :model-value="rate" :options="RATES" @update:model-value="setRate(Number($event))" />
     </template>
@@ -22,7 +22,7 @@ import { fetchAudio } from '../../api/ai';
 import BaseCard from '../ui/BaseCard.vue';
 import SegmentedControl from '../ui/SegmentedControl.vue';
 
-const props = defineProps<{ path: string }>();
+const props = withDefaults(defineProps<{ path: string; subtitle?: string }>(), { subtitle: 'Bấm vào câu thoại hoặc mốc giây để nghe đúng đoạn đó' });
 defineEmits<{ time: [sec: number] }>();
 
 const RATES = [1, 1.25, 1.5, 2].map((v) => ({ label: `${v}x`, value: v }));
