@@ -35,6 +35,7 @@
 import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { aiApi, aiErrorMessage, type AIReport } from '../api/ai';
+import { agentName } from '../composables/useAgentNames';
 import InsightList from '../components/ai/InsightList.vue';
 import InsightReport from '../components/ai/InsightReport.vue';
 import { ANY_ALERT, daysAgo, localDay, readFilter, toQuery, type InsightFilter } from '../components/ai/filter';
@@ -79,7 +80,7 @@ const chips = computed(() => {
   const out: { key: string; label: string; clear: Change }[] = [];
   const add = (key: keyof InsightFilter, label: string, clear: Change = { [key]: '' }) => f[key] && out.push({ key, label, clear });
   add('status', statusLook(f.status!).label);
-  add('agent_id', `Nhân viên ${f.agent_id}`);
+  add('agent_id', agentName(f.agent_id));
   add('sentiment', `Khách ${sentimentLook(f.sentiment).label.toLowerCase()}`);
   add('topic', `Chủ đề: ${f.topic}`);
   add('alert', f.alert === ANY_ALERT ? 'Có cảnh báo' : `Cảnh báo: ${names.value[`a:${f.alert}`] ?? f.alert}`);

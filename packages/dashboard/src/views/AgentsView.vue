@@ -10,10 +10,10 @@
       </template>
     </PageHeader>
 
-    <div class="grid gap-4 sm:grid-cols-3">
+    <div class="tile-grid sm:grid-cols-3">
       <MetricTile hero label="Tổng nhân viên" :value="items.length" icon="fa-solid fa-users" />
-      <MetricTile label="Agent" :value="countRole('agent')" icon="fa-solid fa-headset" />
-      <MetricTile label="Supervisor" :value="countRole('supervisor')" icon="fa-solid fa-user-shield" />
+      <MetricTile label="Nghe gọi" :value="countRole('agent')" icon="fa-solid fa-headset" />
+      <MetricTile label="Giám sát" :value="countRole('supervisor')" icon="fa-solid fa-user-shield" />
     </div>
 
     <div
@@ -24,7 +24,7 @@
       <span>{{ error }}</span>
     </div>
 
-    <div class="grid gap-6 lg:grid-cols-12 items-start">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
       <div class="lg:col-span-4">
         <BaseCard title="Thêm nhân viên" icon="fa-solid fa-user-plus">
           <form @submit.prevent="onCreate" class="space-y-4">
@@ -49,14 +49,14 @@
               required
             />
             <BaseSelect v-model="form.role" label="Vai trò" icon="fa-solid fa-user-tag">
-              <option value="agent">Agent (nghe gọi)</option>
-              <option value="supervisor">Supervisor (giám sát)</option>
+              <option value="agent">Nghe gọi (Agent)</option>
+              <option value="supervisor">Giám sát (Supervisor)</option>
             </BaseSelect>
             <BaseSelect v-model="form.extension" label="Máy nhánh" icon="fa-solid fa-phone">
               <option value="" disabled>Chọn máy nhánh còn trống</option>
               <option v-for="n in freeExtensions" :key="n" :value="n">{{ n }}</option>
             </BaseSelect>
-            <p v-if="!freeExtensions.length" class="text-[11px] text-stone-500">
+            <p v-if="!freeExtensions.length" class="text-xs text-stone-500">
               <i class="fa-solid fa-circle-info mr-1"></i>
               Mọi máy nhánh đã có người dùng. Tạo thêm ở tab Máy nhánh.
             </p>
@@ -74,68 +74,46 @@
           icon="fa-solid fa-list"
           no-padding
         >
-          <div v-if="items.length" class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
-              <thead class="bg-stone-50/80 text-stone-500 text-xs uppercase border-b border-stone-100">
-                <tr>
-                  <th class="px-6 py-3.5">Nhân viên</th>
-                  <th class="px-6 py-3.5">Vai trò</th>
-                  <th class="px-6 py-3.5">Máy nhánh</th>
-                  <th class="px-6 py-3.5 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-stone-100">
-                <tr v-for="a in items" :key="a.id" class="hover:bg-stone-50/70 transition">
-                  <td class="px-6 py-3.5">
-                    <div class="flex items-center gap-2.5">
-                      <span class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 text-xs font-bold flex items-center justify-center shrink-0">
-                        {{ initials(a.name) }}
-                      </span>
-                      <div class="min-w-0">
-                        <BaseInput v-if="editingId === a.id" v-model="edit.name" placeholder="Họ tên" />
-                        <div v-else class="text-stone-800 font-semibold truncate">{{ a.name }}</div>
-                        <div class="text-[11px] text-stone-400 truncate">{{ a.email }}</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="px-6 py-3.5">
-                    <BaseBadge :tone="a.role === 'supervisor' ? 'info' : 'neutral'" :icon="a.role === 'supervisor' ? 'fa-solid fa-user-shield' : 'fa-solid fa-headset'">
-                      {{ a.role === 'supervisor' ? 'Supervisor' : 'Agent' }}
-                    </BaseBadge>
-                  </td>
-                  <td class="px-6 py-3.5">
-                    <BaseSelect v-if="editingId === a.id" v-model="edit.extension" icon="fa-solid fa-phone">
-                      <option v-for="n in extensionChoices(a)" :key="n" :value="n">{{ n }}</option>
-                    </BaseSelect>
-                    <span
-                      v-else
-                      class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F5F5F4] text-stone-800 font-mono font-bold text-xs"
-                    >
-                      <i class="fa-solid fa-phone text-[10px]"></i>
-                      {{ a.extension }}
-                    </span>
-                  </td>
-                  <td class="px-6 py-3.5">
-                    <div class="flex justify-end gap-2">
-                      <template v-if="editingId === a.id">
-                        <BaseButton size="sm" icon="fa-solid fa-check" :loading="saving" @click="onSave(a)">Lưu</BaseButton>
-                        <BaseButton size="sm" variant="secondary" icon="fa-solid fa-xmark" @click="editingId = ''">Hủy</BaseButton>
-                      </template>
-                      <template v-else>
-                        <BaseButton size="sm" variant="secondary" icon="fa-solid fa-pen" @click="startEdit(a)">Sửa</BaseButton>
-                        <BaseButton size="sm" variant="danger" icon="fa-solid fa-trash" @click="onDelete(a)">Xóa</BaseButton>
-                      </template>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <ul v-if="items.length" class="divide-y divide-stone-100">
+            <li v-for="a in items" :key="a.id" class="px-4 sm:px-6 py-3.5 hover:bg-stone-50/70 transition">
+              <form v-if="editingId === a.id" class="flex flex-wrap items-end gap-3" @submit.prevent="onSave(a)">
+                <BaseInput v-model="edit.name" label="Họ tên" class="flex-1 min-w-[180px]" required />
+                <BaseSelect v-model="edit.extension" label="Máy nhánh" icon="fa-solid fa-phone" class="w-36">
+                  <option v-for="n in extensionChoices(a)" :key="n" :value="n">{{ n }}</option>
+                </BaseSelect>
+                <div class="flex gap-2">
+                  <BaseButton type="submit" size="sm" icon="fa-solid fa-check" :loading="saving">Lưu</BaseButton>
+                  <BaseButton size="sm" variant="secondary" @click="editingId = ''">Hủy</BaseButton>
+                </div>
+              </form>
+              <div v-else class="flex flex-wrap items-center gap-x-4 gap-y-2.5">
+                <div class="flex flex-1 basis-56 items-center gap-3 min-w-0">
+                  <span class="w-9 h-9 rounded-full bg-stone-100 text-stone-600 text-xs font-bold flex items-center justify-center shrink-0">
+                    {{ initials(a.name) }}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="text-sm text-stone-800 font-semibold break-words">{{ a.name }}</div>
+                    <div class="text-xs text-stone-500 [overflow-wrap:anywhere]">{{ a.email }}</div>
+                  </div>
+                </div>
+                <BaseBadge :tone="a.role === 'supervisor' ? 'info' : 'neutral'" :icon="a.role === 'supervisor' ? 'fa-solid fa-user-shield' : 'fa-solid fa-headset'">
+                  {{ a.role === 'supervisor' ? 'Giám sát' : 'Nghe gọi' }}
+                </BaseBadge>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-stone-100 text-stone-800 font-mono font-bold text-xs">
+                  <i class="fa-solid fa-phone text-[10px]"></i>{{ a.extension }}
+                </span>
+                <div class="flex gap-1.5 ml-auto">
+                  <IconButton icon="fa-solid fa-pen" :label="`Sửa ${a.name}`" @click="startEdit(a)" />
+                  <IconButton danger icon="fa-solid fa-trash" :label="`Xóa ${a.name}`" @click="onDelete(a)" />
+                </div>
+              </div>
+            </li>
+          </ul>
           <EmptyState
             v-else
             icon="fa-solid fa-user-slash"
             title="Chưa có nhân viên nào"
-            description="Tạo tài khoản ở khung bên trái. Agent chưa được gán máy nhánh sẽ không kết nối được Webphone."
+            description="Tạo tài khoản ở khung Thêm nhân viên. Người chưa có máy nhánh sẽ không nghe gọi được."
           />
         </BaseCard>
       </div>
@@ -152,6 +130,7 @@ import BaseButton from '../components/ui/BaseButton.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
 import BaseInput from '../components/ui/BaseInput.vue';
 import BaseSelect from '../components/ui/BaseSelect.vue';
+import IconButton from '../components/ui/IconButton.vue';
 import MetricTile from '../components/ui/MetricTile.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 

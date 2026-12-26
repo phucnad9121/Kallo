@@ -6,28 +6,28 @@
       icon="fa-solid fa-business-time"
     />
 
-    <div class="grid gap-6 lg:grid-cols-12 items-start">
-      <BaseCard class="lg:col-span-7" title="Cấu hình khung giờ (Business Hours)" icon="fa-solid fa-clock">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+      <BaseCard class="lg:col-span-7" title="Khung giờ làm việc" icon="fa-solid fa-clock">
         <form @submit.prevent="onSave" class="space-y-4">
-          <div class="flex items-center justify-between p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80">
+          <div class="flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80">
             <div>
               <div class="text-xs font-semibold text-stone-800">Kích hoạt kiểm tra giờ làm việc</div>
               <div class="text-[11px] text-stone-500">Ngoài khung giờ sẽ tự động chuyển vào hộp thư thoại</div>
             </div>
-            <input v-model="form.enabled" type="checkbox" class="w-4 h-4 accent-accent" />
+            <input v-model="form.enabled" type="checkbox" class="w-5 h-5 shrink-0 accent-accent" aria-label="Kích hoạt kiểm tra giờ làm việc" />
           </div>
 
-          <div class="grid gap-4 sm:grid-cols-3">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <BaseSelect v-model="form.days" label="Ngày làm việc">
-              <option value="mon-fri">Thứ 2 – Thứ 6 (mon-fri)</option>
-              <option value="mon-sat">Thứ 2 – Thứ 7 (mon-sat)</option>
-              <option value="mon-sun">Cả tuần (mon-sun)</option>
+              <option value="mon-fri">Thứ 2 – Thứ 6</option>
+              <option value="mon-sat">Thứ 2 – Thứ 7</option>
+              <option value="mon-sun">Cả tuần</option>
             </BaseSelect>
             <BaseInput v-model="form.start_time" label="Giờ bắt đầu" placeholder="08:00" icon="fa-regular fa-clock" required />
             <BaseInput v-model="form.end_time" label="Giờ kết thúc" placeholder="18:00" icon="fa-regular fa-clock" required />
           </div>
 
-          <BaseInput v-model="form.voicemail_box" label="Hộp thư thoại đích (Voicemail Box)" placeholder="1900@default" icon="fa-solid fa-voicemail" />
+          <BaseInput v-model="form.voicemail_box" label="Hộp thư thoại nhận tin nhắn" placeholder="1900@default" icon="fa-solid fa-voicemail" />
           <BaseInput v-model="form.after_hours_msg" label="Lời nhắn thông báo ngoài giờ" icon="fa-solid fa-comment-dots" />
 
           <div class="flex flex-wrap items-center gap-3 pt-1">
@@ -45,15 +45,12 @@
         <div class="space-y-3 text-xs text-stone-600">
           <div class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 space-y-1">
             <div class="font-semibold text-stone-800">Đầu số Voicemail nội bộ</div>
-            <div class="font-mono text-stone-500">1901 → [voicemail-after-hours] → {{ form.voicemail_box }}</div>
+            <div class="font-mono text-stone-500">Bấm 1901 để nghe hộp thư {{ form.voicemail_box }}</div>
           </div>
           <div class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 space-y-1">
-            <div class="font-semibold text-stone-800">Biểu thức Asterisk GotoIfTime</div>
-            <div class="font-mono text-stone-700">GotoIfTime({{ form.start_time }}-{{ form.end_time }},{{ form.days }},*,*?open)</div>
+            <div class="font-semibold text-stone-800">Điều kiện tổng đài đang dùng</div>
+            <div class="font-mono text-stone-700 break-all">GotoIfTime({{ form.start_time }}-{{ form.end_time }},{{ form.days }},*,*?open)</div>
           </div>
-          <p class="text-[11px] text-stone-400 leading-relaxed">
-            Cấu hình này đồng bộ trực tiếp với API <span class="font-mono">/api/v1/pbx/business-hours</span> trên Backend Go.
-          </p>
         </div>
       </BaseCard>
     </div>

@@ -21,6 +21,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { agentName } from '../composables/useAgentNames';
 import InsightPanel from '../components/ai/InsightPanel.vue';
 import { dateTime, sourceLabel } from '../components/ai/labels';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -34,7 +35,7 @@ const a = computed(() => panel.value?.analysis ?? null);
 const subtitle = computed(() => {
   if (!a.value) return props.callId ? `Mã cuộc gọi ${props.callId}` : '';
   const parts = [dateTime(a.value.occurred_at), sourceLabel(a.value.source)];
-  if (a.value.agent_id) parts.push(`nhân viên ${a.value.agent_id}`);
+  if (a.value.agent_id) parts.push(agentName(a.value.agent_id));
   if (a.value.external_ref) parts.push(`mã ngoài ${a.value.external_ref}`);
   return parts.join(', ');
 });

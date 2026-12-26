@@ -4,14 +4,14 @@
       <i class="fa-solid fa-triangle-exclamation text-amber-600 mr-2"></i>Khoảng thời gian này có nhiều hơn {{ report.max_considered.toLocaleString('vi-VN') }} cuộc, số liệu chỉ tính phần mới nhất. Hãy chọn khoảng ngắn hơn.
     </p>
 
-    <div class="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="tile-grid xl:grid-cols-4">
       <button v-for="t in tiles" :key="t.label" type="button" class="text-left rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click="$emit('drill', t.filter)">
         <MetricTile :label="t.label" :value="t.value" :hint="t.hint" :icon="t.icon" :hero="t.hero" class="hover:border-stone-400" />
       </button>
     </div>
 
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <ChartContainer class="lg:col-span-8" title="Cuộc gọi đã phân tích theo ngày" subtitle="Bấm vào cột để xem các cuộc trong ngày" icon="fa-solid fa-chart-column" :empty="!report.days.length" empty-icon="fa-solid fa-chart-column">
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-12">
+      <ChartContainer class="xl:col-span-8" title="Cuộc gọi đã phân tích theo ngày" subtitle="Bấm vào cột để xem các cuộc trong ngày" icon="fa-solid fa-chart-column" :empty="!report.days.length" empty-icon="fa-solid fa-chart-column">
         <template #legend>
           <span class="inline-flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-stone-400"></span>Không có cảnh báo</span>
           <span class="inline-flex items-center gap-2"><span class="w-3 h-3 rounded-sm bg-amber-600"></span>Có cảnh báo</span>
@@ -19,7 +19,7 @@
         <DailyCallsChart :days="days" @pick="$emit('drill', { from: $event, to: $event, status: 'done' })" />
       </ChartContainer>
 
-      <BaseCard class="lg:col-span-4" title="Cảm xúc khách" icon="fa-solid fa-face-smile">
+      <BaseCard class="xl:col-span-4" title="Cảm xúc khách" icon="fa-solid fa-face-smile">
         <ul class="space-y-3">
           <li v-for="s in sentiments" :key="s.key">
             <button type="button" class="w-full flex items-center justify-between rounded-xl border border-stone-200 px-4 py-3 text-sm hover:border-stone-400 disabled:opacity-60" :disabled="!s.count" @click="$emit('drill', { sentiment: s.key })">
@@ -30,16 +30,16 @@
         </ul>
       </BaseCard>
 
-      <BaseCard class="lg:col-span-6" title="Khách hay hỏi về" icon="fa-solid fa-tags">
+      <BaseCard class="xl:col-span-6" title="Khách hay hỏi về" icon="fa-solid fa-tags">
         <RankedBars v-if="report.topics.length" :rows="report.topics" @pick="$emit('drill', { topic: $event })" />
         <EmptyState v-else icon="fa-solid fa-tags" title="Chưa có chủ đề" />
       </BaseCard>
-      <BaseCard class="lg:col-span-6" title="Cảnh báo thường gặp" icon="fa-solid fa-triangle-exclamation">
+      <BaseCard class="xl:col-span-6" title="Cảnh báo thường gặp" icon="fa-solid fa-triangle-exclamation">
         <RankedBars v-if="report.alerts.length" :rows="report.alerts" tone="warning" @pick="$emit('drill', { alert: $event })" />
         <EmptyState v-else icon="fa-solid fa-circle-check" title="Không có cảnh báo nào" />
       </BaseCard>
 
-      <BaseCard class="lg:col-span-7" title="Kết quả theo tiêu chí" subtitle="Tiêu chí hay chưa đạt nhất nằm trên cùng" icon="fa-solid fa-clipboard-check">
+      <BaseCard class="xl:col-span-7" title="Kết quả theo tiêu chí" subtitle="Tiêu chí hay chưa đạt nhất nằm trên cùng" icon="fa-solid fa-clipboard-check">
         <div v-if="report.criteria.length" class="overflow-x-auto">
           <table class="w-full text-sm text-left">
             <thead class="text-xs text-stone-500">
@@ -59,7 +59,7 @@
         <EmptyState v-else icon="fa-solid fa-clipboard-check" title="Chưa có kết quả chấm" />
       </BaseCard>
 
-      <BaseCard class="lg:col-span-5" title="Theo nhân viên" subtitle="Điểm AI chỉ để tham khảo" icon="fa-solid fa-headset">
+      <BaseCard class="xl:col-span-5" title="Theo nhân viên" subtitle="Điểm AI chỉ để tham khảo" icon="fa-solid fa-headset">
         <div v-if="report.agents.length" class="overflow-x-auto">
           <table class="w-full text-sm text-left">
             <thead class="text-xs text-stone-500">
@@ -68,7 +68,7 @@
             <tbody>
               <tr v-for="g in report.agents" :key="g.agent_id" class="border-t border-stone-100">
                 <td class="py-2.5">
-                  <button v-if="g.agent_id" type="button" class="font-medium text-stone-900 underline decoration-stone-300 underline-offset-4 hover:text-accent-ink" @click="$emit('drill', { agent_id: g.agent_id, status: 'done' })">{{ g.agent_id }}</button>
+                  <button v-if="g.agent_id" type="button" class="text-left font-medium text-stone-900 underline decoration-stone-300 underline-offset-4 hover:text-accent-ink" @click="$emit('drill', { agent_id: g.agent_id, status: 'done' })">{{ agentName(g.agent_id) }}</button>
                   <span v-else class="text-stone-500">Chưa rõ</span>
                 </td>
                 <td class="py-2.5 pl-3 text-right font-mono">{{ g.total }}</td>
@@ -90,6 +90,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { AIReport, ReportDay } from '../../api/ai';
+import { agentName } from '../../composables/useAgentNames';
 import BaseBadge from '../ui/BaseBadge.vue';
 import BaseCard from '../ui/BaseCard.vue';
 import ChartContainer from '../ui/ChartContainer.vue';

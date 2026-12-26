@@ -1,8 +1,8 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      title="Lịch sử cuộc gọi (CDR)"
-      :subtitle="`Tổng cộng ${total} cuộc gọi đã được ghi nhận trong hệ thống`"
+      title="Lịch sử cuộc gọi"
+      subtitle="Xem lại, nghe ghi âm và kết quả phân tích của từng cuộc gọi"
       icon="fa-solid fa-clock-rotate-left"
     >
       <template #actions>
@@ -13,28 +13,11 @@
     </PageHeader>
 
     <!-- Bento KPI Strip -->
-    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <MetricTile
-        hero
-        label="Tổng cuộc gọi"
-        :value="total"
-        icon="fa-solid fa-clock-rotate-left"
-      />
-      <MetricTile
-        label="Đã nghe máy"
-        :value="answeredOnPage"
-        icon="fa-solid fa-phone-volume"
-      />
-      <MetricTile
-        label="Nhỡ / Bận / Hủy"
-        :value="missedOnPage"
-        icon="fa-solid fa-phone-slash"
-      />
-      <MetricTile
-        label="Thời lượng TB"
-        :value="`${avgDurationOnPage}s`"
-        icon="fa-solid fa-stopwatch"
-      />
+    <div class="tile-grid xl:grid-cols-4">
+      <MetricTile hero :label="filtered ? 'Cuộc khớp bộ lọc' : 'Tổng cuộc gọi'" :value="counts.all" icon="fa-solid fa-clock-rotate-left" />
+      <MetricTile label="Đã nghe máy" :value="counts.ANSWERED" icon="fa-solid fa-phone-volume" />
+      <MetricTile label="Không nghe máy" :value="counts.NO_ANSWER" icon="fa-solid fa-phone-slash" />
+      <MetricTile label="Bận, cúp ngang, lỗi" :value="counts.other" icon="fa-solid fa-ban" />
     </div>
 
     <!-- Filter Card -->
@@ -46,7 +29,7 @@
             :key="tab.value"
             type="button"
             @click="selectDisposition(tab.value)"
-            class="px-3 py-1 rounded-full text-xs font-semibold transition border"
+            class="px-3 py-1.5 rounded-full text-xs font-semibold transition border"
             :class="
               disposition === tab.value
                 ? 'bg-accent text-white border-accent'
@@ -58,27 +41,24 @@
         </div>
       </template>
 
-      <form @submit.prevent="applyFilter" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-12 items-end">
+      <form @submit.prevent="applyFilter" class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12 items-end">
         <BaseInput
           v-model="caller"
-          label="Số gọi (Caller)"
+          label="Số gọi"
           placeholder="101"
           icon="fa-solid fa-phone"
           class="lg:col-span-3"
         />
         <BaseInput
           v-model="callee"
-          label="Số nhận (Callee)"
+          label="Số nhận"
           placeholder="102"
           icon="fa-solid fa-headset"
           class="lg:col-span-3"
         />
         <BaseSelect v-model="disposition" label="Trạng thái" icon="fa-solid fa-signal" class="lg:col-span-3">
           <option value="">Tất cả trạng thái</option>
-          <option value="ANSWERED">ANSWERED</option>
-          <option value="NO_ANSWER">NO_ANSWER</option>
-          <option value="BUSY">BUSY</option>
-          <option value="ABANDONED">ABANDONED</option>
+          <option v-for="(l, k) in DISPOSITION" :key="k" :value="k">{{ l.label }}</option>
         </BaseSelect>
         <div class="lg:col-span-3 flex items-center gap-2">
           <BaseButton type="submit" icon="fa-solid fa-magnifying-glass" class="flex-1">Lọc dữ liệu</BaseButton>
@@ -94,58 +74,54 @@
       </form>
     </BaseCard>
 
-    <!-- CDR Table -->
     <BaseCard title="Danh sách cuộc gọi" :subtitle="`Trang ${page} / ${totalPages}`" icon="fa-solid fa-table-list" no-padding>
-      <div v-if="items.length" class="overflow-x-auto">
-        <table class="w-full text-sm text-left">
-          <thead class="bg-stone-50/80 text-stone-500 text-xs uppercase border-b border-stone-100">
-            <tr>
-              <th class="px-6 py-3.5">Thời gian</th>
-              <th class="px-6 py-3.5">Người gọi</th>
-              <th class="px-6 py-3.5">Người nhận</th>
-              <th class="px-6 py-3.5">Trạng thái</th>
-              <th class="px-6 py-3.5">Thời lượng</th>
-              <th class="px-6 py-3.5 text-right">Ghi âm & AI</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-stone-100">
-            <tr v-for="c in items" :key="c.id" class="hover:bg-stone-50/70 transition">
-              <td class="px-6 py-3.5 text-xs text-stone-500 whitespace-nowrap">
-                <i class="fa-regular fa-clock mr-1.5 text-stone-400"></i>{{ formatDate(c.ended_at) }}
-              </td>
-              <td class="px-6 py-3.5">
-                <span class="font-mono font-bold text-stone-800">{{ c.caller }}</span>
-              </td>
-              <td class="px-6 py-3.5">
-                <span class="inline-flex items-center gap-1.5 font-mono text-stone-700">
-                  <i class="fa-solid fa-arrow-right text-[10px] text-stone-400"></i>
-                  {{ c.callee }}
-                </span>
-              </td>
-              <td class="px-6 py-3.5">
-                <BaseBadge :tone="badgeTone(c.disposition)" :icon="badgeIcon(c.disposition)">
-                  {{ c.disposition }}
-                </BaseBadge>
-              </td>
-              <td class="px-6 py-3.5 font-mono text-xs text-stone-600">{{ formatDuration(c.duration) }}</td>
-              <td class="px-6 py-3.5 text-right">
-                <RouterLink
-                  :to="'/app/calls/' + c.id"
-                  class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-stone-100 hover:bg-accent text-stone-800 hover:text-white text-xs font-semibold transition"
-                >
-                  <i class="fa-solid fa-circle-play"></i>
-                  <span>Xem & Nghe</span>
-                </RouterLink>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <table v-if="items.length" class="w-full text-sm text-left">
+        <thead class="bg-stone-50/80 text-stone-500 text-xs border-b border-stone-100">
+          <tr>
+            <th class="px-4 sm:px-6 py-3.5 font-semibold">Cuộc gọi</th>
+            <th class="hidden xl:table-cell px-3 py-3.5 font-semibold">Thời gian</th>
+            <th class="hidden sm:table-cell px-3 py-3.5 font-semibold">Trạng thái</th>
+            <th class="hidden sm:table-cell px-3 py-3.5 font-semibold text-right">Thời lượng</th>
+            <th class="px-4 sm:px-6 py-3.5 font-semibold text-right">Chi tiết</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-stone-100">
+          <tr v-for="c in items" :key="c.id" class="hover:bg-stone-50/70 transition">
+            <td class="px-4 sm:px-6 py-3.5">
+              <div class="flex flex-wrap items-center gap-x-2 font-mono text-stone-800">
+                <span class="font-bold">{{ c.caller }}</span>
+                <i class="fa-solid fa-arrow-right text-[10px] text-stone-400" aria-label="gọi tới"></i>
+                <span>{{ c.callee }}</span>
+              </div>
+              <div class="xl:hidden mt-0.5 text-xs text-stone-500">{{ dateTime(c.ended_at) }}</div>
+              <div class="sm:hidden mt-1.5 flex items-center gap-2">
+                <BaseBadge :tone="look(c.disposition).tone" :icon="look(c.disposition).icon">{{ look(c.disposition).label }}</BaseBadge>
+                <span class="font-mono text-xs text-stone-600">{{ clock(c.duration) }}</span>
+              </div>
+            </td>
+            <td class="hidden xl:table-cell px-3 py-3.5 text-[13px] text-stone-600 whitespace-nowrap">{{ dateTime(c.ended_at) }}</td>
+            <td class="hidden sm:table-cell px-3 py-3.5">
+              <BaseBadge :tone="look(c.disposition).tone" :icon="look(c.disposition).icon">{{ look(c.disposition).label }}</BaseBadge>
+            </td>
+            <td class="hidden sm:table-cell px-3 py-3.5 font-mono text-[13px] text-stone-600 text-right">{{ clock(c.duration) }}</td>
+            <td class="px-4 sm:px-6 py-3.5 text-right">
+              <RouterLink
+                :to="'/app/calls/' + c.id"
+                :aria-label="`Xem và nghe cuộc ${c.caller} gọi ${c.callee}`"
+                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-stone-100 hover:bg-accent text-stone-800 hover:text-white text-xs font-semibold whitespace-nowrap transition"
+              >
+                <i class="fa-solid fa-circle-play"></i>
+                <span class="hidden sm:inline">Xem &amp; nghe</span>
+              </RouterLink>
+            </td>
+          </tr>
+        </tbody>
+      </table>
       <EmptyState
         v-else
         icon="fa-solid fa-phone-slash"
         title="Không có cuộc gọi phù hợp"
-        description="Thử xóa bộ lọc hoặc thực hiện cuộc gọi mới để xem bản ghi CDR tại đây."
+        description="Thử xóa bộ lọc hoặc thực hiện cuộc gọi mới để thấy bản ghi tại đây."
       />
     </BaseCard>
 
@@ -157,9 +133,9 @@
         :disabled="page <= 1"
         @click="goPage(page - 1)"
       >
-        Trang trước
+        Trước
       </BaseButton>
-      <span class="px-4 py-1.5 rounded-full bg-white border border-stone-200 text-stone-600 text-xs font-semibold">
+      <span class="px-4 py-1.5 whitespace-nowrap rounded-full bg-white border border-stone-200 text-stone-600 text-xs font-semibold">
         Trang {{ page }} / {{ totalPages }}
       </span>
       <BaseButton
@@ -169,16 +145,18 @@
         :disabled="page >= totalPages"
         @click="goPage(page + 1)"
       >
-        Trang sau
+        Sau
       </BaseButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { RouterLink } from 'vue-router';
+import { computed, ref, watch } from 'vue';
+import { RouterLink, useRoute } from 'vue-router';
 import { apiFetch } from '../api/client';
+import { clock, dateTime } from '../components/ai/labels';
+import { DISPOSITION, dispositionLook as look } from '../components/ui/disposition';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -197,13 +175,7 @@ interface CallLog {
   ended_at: string;
 }
 
-const statusTabs = [
-  { label: 'Tất cả', value: '' },
-  { label: 'Nghe máy', value: 'ANSWERED' },
-  { label: 'Không nghe', value: 'NO_ANSWER' },
-  { label: 'Bận', value: 'BUSY' },
-  { label: 'Cúp ngang', value: 'ABANDONED' },
-];
+const statusTabs = [{ label: 'Tất cả', value: '' }, ...Object.entries(DISPOSITION).map(([value, l]) => ({ label: l.label, value }))];
 
 const items = ref<CallLog[]>([]);
 const total = ref(0);
@@ -214,22 +186,44 @@ const callee = ref('');
 const disposition = ref('');
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)));
-const answeredOnPage = computed(() => items.value.filter((c) => c.disposition === 'ANSWERED').length);
-const missedOnPage = computed(() => items.value.length - answeredOnPage.value);
-const avgDurationOnPage = computed(() => {
-  if (!items.value.length) return 0;
-  const sum = items.value.reduce((s, c) => s + (c.duration || 0), 0);
-  return Math.round(sum / items.value.length);
-});
+const filtered = computed(() => !!(caller.value.trim() || callee.value.trim()));
+// Số liệu tính trên toàn bộ cuộc gọi theo số đang lọc, không phải riêng trang đang xem.
+const counts = ref({ all: 0, ANSWERED: 0, NO_ANSWER: 0, other: 0 });
 
-async function load() {
-  const qs = new URLSearchParams({ page: String(page.value), page_size: String(pageSize) });
+const route = useRoute();
+let seq = 0;
+
+type CallPage = { items: CallLog[]; total: number };
+function query(extra: Record<string, string>) {
+  const qs = new URLSearchParams(extra);
   if (caller.value.trim()) qs.set('caller', caller.value.trim());
   if (callee.value.trim()) qs.set('callee', callee.value.trim());
-  if (disposition.value) qs.set('disposition', disposition.value);
-  const res = await apiFetch<{ items: CallLog[]; total: number }>(`/calls?${qs.toString()}`);
+  return apiFetch<CallPage>(`/calls?${qs.toString()}`);
+}
+
+async function load() {
+  const mine = ++seq;
+  const base: Record<string, string> = { page: String(page.value), page_size: String(pageSize) };
+  if (disposition.value) base.disposition = disposition.value;
+  const count = (d: string) => query({ page_size: '1', ...(d ? { disposition: d } : {}) }).then((r) => r.total || 0);
+  const [res, all, answered, noAnswer] = await Promise.all([query(base), count(''), count('ANSWERED'), count('NO_ANSWER')]);
+  if (mine !== seq) return;
   items.value = res.items || [];
   total.value = res.total || 0;
+  counts.value = { all, ANSWERED: answered, NO_ANSWER: noAnswer, other: all - answered - noAnswer };
+}
+
+// Ô tìm kiếm trên thanh đầu mở trang này với ?q=số: tìm theo số gọi, không có thì theo số nhận.
+async function searchNumber(q: string) {
+  disposition.value = '';
+  page.value = 1;
+  caller.value = q;
+  callee.value = '';
+  await load();
+  if (total.value || caller.value !== q) return;
+  caller.value = '';
+  callee.value = q;
+  await load();
 }
 
 function applyFilter() {
@@ -254,28 +248,8 @@ function goPage(p: number) {
   void load();
 }
 
-function formatDate(s: string) {
-  return s ? new Date(s).toLocaleString('vi-VN') : '-';
-}
-
-function formatDuration(sec: number) {
-  const s = Math.max(0, Math.round(sec || 0));
-  const m = Math.floor(s / 60);
-  const rem = s % 60;
-  return m > 0 ? `${m}m ${String(rem).padStart(2, '0')}s` : `${rem}s`;
-}
-
-function badgeTone(d: string): 'success' | 'danger' | 'warning' {
-  if (d === 'ANSWERED') return 'success';
-  if (d === 'BUSY' || d === 'ABANDONED') return 'danger';
-  return 'warning';
-}
-
-function badgeIcon(d: string): string {
-  if (d === 'ANSWERED') return 'fa-solid fa-circle-check';
-  if (d === 'BUSY' || d === 'ABANDONED') return 'fa-solid fa-phone-slash';
-  return 'fa-solid fa-clock';
-}
-
-onMounted(load);
+watch(() => (route.name === 'calls' ? String(route.query.q || '') : null), (q) => {
+  if (q === null) return;
+  void (q ? searchNumber(q) : load());
+}, { immediate: true });
 </script>

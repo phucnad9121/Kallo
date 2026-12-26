@@ -6,7 +6,7 @@
         <p class="text-xs font-semibold text-stone-500 mb-2">Nhân viên nhận cuộc gọi</p>
         <div class="flex flex-wrap gap-2">
           <button v-for="e in extensions" :key="e.number" type="button" :class="chip(form.agents.includes(e.number))" :aria-pressed="form.agents.includes(e.number)" @click="toggle(form.agents, e.number)">
-            {{ e.number }}<span v-if="e.display_name && e.display_name !== e.number" class="opacity-70"> {{ e.display_name }}</span>
+            {{ e.number }}<span v-if="e.display_name && e.display_name !== e.number" class="opacity-70 ml-1.5 text-left">{{ e.display_name }}</span>
           </button>
         </div>
         <p v-if="!extensions.length" class="text-sm text-stone-400">Chưa có máy nhánh nào.</p>
@@ -17,7 +17,7 @@
           <button v-for="[d, label] in WEEKDAYS" :key="d" type="button" :class="chip(form.weekdays.includes(d))" :aria-pressed="form.weekdays.includes(d)" @click="toggle(form.weekdays, d)">{{ label }}</button>
         </div>
       </div>
-      <div class="grid gap-3 grid-cols-2 lg:grid-cols-5">
+      <div class="grid gap-3 grid-cols-2 sm:grid-cols-3 2xl:grid-cols-5">
         <BaseInput v-model="form.start_time" type="time" label="Gọi từ" required />
         <BaseInput v-model="form.end_time" type="time" label="Đến" required />
         <BaseInput v-model="form.max_attempts" type="number" label="Số lần thử" required />

@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <PageHeader title="Lời chào IVR" icon="fa-solid fa-sitemap" subtitle="Lời chào phát khi khách gọi vào tổng đài trong giờ làm việc (bấm phím 1 vào hàng đợi sales)." />
-    <div class="grid gap-6 lg:grid-cols-2 items-start">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
       <BaseCard title="Lời chào hiện tại" icon="fa-solid fa-volume-high">
         <div class="space-y-4">
           <div class="flex items-center gap-3">

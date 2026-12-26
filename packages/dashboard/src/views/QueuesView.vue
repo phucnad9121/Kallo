@@ -1,8 +1,8 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      title="Quản lý Hàng đợi (Queues)"
-      subtitle="Phân phối cuộc gọi thông minh và đồng bộ thành viên động sang Asterisk"
+      title="Hàng đợi"
+      subtitle="Gom máy nhánh thành nhóm để cuộc gọi vào được chia cho người đang rảnh"
       icon="fa-solid fa-users-line"
     >
       <template #actions>
@@ -13,7 +13,7 @@
     </PageHeader>
 
     <!-- Bento KPI Strip -->
-    <div class="grid gap-4 sm:grid-cols-3">
+    <div class="tile-grid sm:grid-cols-3">
       <MetricTile
         hero
         label="Tổng số hàng đợi"
@@ -21,14 +21,14 @@
         icon="fa-solid fa-layer-group"
       />
       <MetricTile
-        label="Tổng lượt gán Agent"
+        label="Lượt gán máy nhánh"
         :value="totalMembers"
         icon="fa-solid fa-headset"
       />
       <MetricTile
-        label="Chiến lược mặc định"
-        value="leastrecent"
-        icon="fa-solid fa-shuffle"
+        label="Chưa có người trực"
+        :value="emptyQueues"
+        icon="fa-solid fa-user-slash"
       />
     </div>
 
@@ -41,7 +41,7 @@
     </div>
 
     <!-- Bento 12-Col Layout -->
-    <div class="grid gap-6 lg:grid-cols-12 items-start">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
       <div class="lg:col-span-4">
         <BaseCard
           title="Tạo hàng đợi mới"
@@ -56,9 +56,9 @@
               required
             />
             <BaseSelect v-model="strategy" label="Chiến lược đổ chuông" icon="fa-solid fa-shuffle">
-              <option value="leastrecent">leastrecent — rảnh lâu nhất</option>
-              <option value="ringall">ringall — đổ chuông tất cả</option>
-              <option value="rrmemory">rrmemory — xoay vòng đều</option>
+              <option value="leastrecent">Rảnh lâu nhất</option>
+              <option value="ringall">Đổ chuông tất cả</option>
+              <option value="rrmemory">Xoay vòng đều</option>
             </BaseSelect>
             <BaseButton type="submit" icon="fa-solid fa-circle-plus" class="w-full">
               Tạo hàng đợi
@@ -68,12 +68,12 @@
       </div>
 
       <div class="lg:col-span-8">
-        <div v-if="queues.length" class="grid gap-5 md:grid-cols-2">
+        <div v-if="queues.length" class="grid grid-cols-1 gap-5 md:grid-cols-2">
           <BaseCard
             v-for="q in queues"
             :key="q.id"
             :title="q.name"
-            :subtitle="`Chiến lược: ${q.strategy}`"
+            :subtitle="`Đổ chuông: ${STRATEGY[q.strategy] || q.strategy}`"
             icon="fa-solid fa-layer-group"
           >
             <template #actions>
@@ -90,11 +90,11 @@
                   class="inline-flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-full bg-stone-100 border border-stone-200 text-xs font-mono font-semibold text-stone-800"
                 >
                   <i class="fa-solid fa-headset text-[11px]"></i>
-                  <span>PJSIP/{{ m }}</span>
+                  <span>Máy {{ m }}</span>
                   <button
                     type="button"
                     @click="onRemoveMember(q.id, m)"
-                    class="w-5 h-5 rounded-full hover:bg-red-100 text-stone-400 hover:text-red-600 flex items-center justify-center transition"
+                    class="w-6 h-6 rounded-full hover:bg-red-100 text-stone-400 hover:text-red-600 flex items-center justify-center transition"
                     title="Xóa thành viên"
                   >
                     <i class="fa-solid fa-xmark text-[10px]"></i>
@@ -108,9 +108,9 @@
               <form @submit.prevent="onAddMember(q.id)" class="flex gap-2 pt-3 border-t border-stone-100">
                 <BaseInput
                   v-model="memberInputs[q.id]"
-                  placeholder="Số máy nhánh (vd: 101)"
+                  placeholder="Máy nhánh"
                   icon="fa-solid fa-phone"
-                  class="flex-1"
+                  class="flex-1 min-w-0"
                 />
                 <BaseButton type="submit" size="sm" icon="fa-solid fa-user-plus">Thêm</BaseButton>
               </form>
@@ -122,7 +122,7 @@
           <EmptyState
             icon="fa-solid fa-users-slash"
             title="Chưa có hàng đợi nào"
-            description="Tạo hàng đợi đầu tiên (ví dụ sales hoặc support) ở khung bên trái để gom các máy nhánh vào trực chung."
+            description="Tạo hàng đợi đầu tiên (ví dụ sales hoặc support) ở khung Tạo hàng đợi mới để gom các máy nhánh vào trực chung."
           />
         </BaseCard>
       </div>
@@ -155,6 +155,8 @@ const strategy = ref('leastrecent');
 const memberInputs = reactive<Record<string, string>>({});
 const error = ref('');
 
+const STRATEGY: Record<string, string> = { leastrecent: 'rảnh lâu nhất', ringall: 'tất cả cùng lúc', rrmemory: 'xoay vòng đều' };
+const emptyQueues = computed(() => queues.value.filter((q) => !q.members?.length).length);
 const totalMembers = computed(() =>
   queues.value.reduce((sum, q) => sum + (q.members?.length || 0), 0)
 );

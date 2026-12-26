@@ -1,5 +1,5 @@
 <template>
-  <div class="grid gap-3 sm:grid-cols-2">
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
     <BaseSelect v-if="room.microphones.value.length" label="Micro" icon="fa-solid fa-microphone" :model-value="room.local.microphone.device" @update:model-value="room.chooseDevice('microphone', $event)">
       <option v-for="(d, i) in room.microphones.value" :key="d.deviceId" :value="d.deviceId">{{ d.label || `Micro ${i + 1}` }}</option>
     </BaseSelect>

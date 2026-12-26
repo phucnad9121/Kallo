@@ -9,7 +9,7 @@
     <p v-else-if="!settings || !privacy" class="text-sm text-stone-500" role="status"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Đang tải...</p>
 
     <template v-else>
-      <div class="grid gap-6 lg:grid-cols-2">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <BaseCard title="Quyền riêng tư" icon="fa-solid fa-user-shield">
           <ul class="divide-y divide-stone-100 -my-4">
             <li v-for="o in OPTIONS" :key="o.key">

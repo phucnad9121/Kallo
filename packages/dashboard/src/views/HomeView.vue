@@ -7,21 +7,24 @@
     </PageHeader>
 
     <!-- Hàng trạng thái nhanh -->
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <div v-for="t in statusTiles" :key="t.label" class="flex items-center gap-4 rounded-2xl border border-stone-200/85 bg-white p-5 shadow-[var(--kallo-shadow-card)]">
-        <span class="w-12 h-12 rounded-full bg-accent-soft text-accent-ink flex items-center justify-center shrink-0">
+    <div class="tile-grid xl:grid-cols-4">
+      <div v-for="t in statusTiles" :key="t.label" class="flex items-center gap-4 rounded-2xl border border-stone-200/85 bg-white p-4 sm:p-5 shadow-[var(--kallo-shadow-card)]">
+        <span class="hidden sm:flex w-11 h-11 rounded-full bg-accent-soft text-accent-ink items-center justify-center shrink-0">
           <i :class="t.icon"></i>
         </span>
         <div class="min-w-0">
-          <div class="text-xs font-bold uppercase tracking-wider text-stone-700">{{ t.label }}</div>
-          <div class="text-[13px] text-stone-500 truncate">{{ t.value }}</div>
+          <div class="text-[13px] font-medium text-stone-500">{{ t.label }}</div>
+          <div class="text-2xl font-bold font-mono text-stone-900 leading-tight">{{ t.value }}</div>
+          <div class="text-xs text-stone-500">{{ t.note }}</div>
         </div>
       </div>
     </div>
 
-    <div class="grid gap-5 lg:grid-cols-12 items-start">
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
       <!-- Lưu lượng cuộc gọi hôm nay theo giờ -->
       <BaseCard class="lg:col-span-8" title="Lưu lượng cuộc gọi hôm nay" icon="fa-solid fa-chart-column">
+        <EmptyState v-if="!todayCalls.length" icon="fa-solid fa-chart-column" title="Hôm nay chưa có cuộc gọi nào" description="Biểu đồ theo giờ sẽ hiện ngay khi có cuộc gọi đầu tiên." />
+        <template v-else>
         <div class="flex flex-wrap gap-4 text-xs text-stone-500 mb-4">
           <span v-for="d in directions" :key="d.key" class="inline-flex items-center gap-1.5">
             <span class="w-3 h-3 rounded-sm" :class="d.color"></span>{{ d.label }}
@@ -41,6 +44,7 @@
             <div class="text-xs text-stone-500">{{ d.label }}</div>
           </div>
         </div>
+        </template>
       </BaseCard>
 
       <!-- Dịch vụ hệ thống -->
@@ -60,7 +64,7 @@
 
       <!-- Truy cập nhanh -->
       <BaseCard class="lg:col-span-12" title="Truy cập nhanh" icon="fa-solid fa-bolt">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="grid grid-cols-1 min-[480px]:grid-cols-2 xl:grid-cols-4 gap-3">
           <RouterLink
             v-for="q in quickLinks"
             :key="q.to"
@@ -68,7 +72,7 @@
             class="group flex items-center gap-3 rounded-xl border border-stone-200/80 p-3 hover:border-accent transition"
           >
             <span class="w-8 h-8 rounded-lg bg-stone-100 text-stone-600 flex items-center justify-center shrink-0 text-xs"><i :class="q.icon"></i></span>
-            <span class="text-[13px] font-semibold text-stone-800 group-hover:text-accent-ink truncate">{{ q.title }}</span>
+            <span class="text-[13px] font-semibold text-stone-800 group-hover:text-accent-ink">{{ q.title }}</span>
           </RouterLink>
         </div>
       </BaseCard>
@@ -85,6 +89,7 @@ import { api, apiFetch } from '../api/client';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
+import EmptyState from '../components/ui/EmptyState.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
 
 type Dir = 'inbound' | 'outbound' | 'internal';
@@ -99,16 +104,17 @@ const extCount = ref(0);
 const queueCount = ref(0);
 const callTotal = ref(0);
 const apiOk = ref(false);
+const todayTotal = ref(0);
 const todayCalls = ref<CallLog[]>([]);
 
 const liveCalls = computed(() => Object.keys(rt.activeCalls).length);
 const onlineAgents = computed(() => Object.values(rt.agents).filter((a) => a.status !== 'offline').length);
 
 const statusTiles = computed(() => [
-  { label: 'Máy nhánh', value: `${onlineAgents.value} trực tuyến / ${extCount.value} đã tạo`, icon: 'fa-solid fa-phone' },
-  { label: 'Hàng đợi', value: `${queueCount.value} hàng đợi đang cấu hình`, icon: 'fa-solid fa-users-line' },
-  { label: 'Cuộc gọi hôm nay', value: `${todayCalls.value.length} cuộc / ${callTotal.value} tổng CDR`, icon: 'fa-solid fa-phone-volume' },
-  { label: 'Đang diễn ra', value: `${liveCalls.value} cuộc gọi`, icon: 'fa-solid fa-headset' },
+  { label: 'Máy nhánh', value: extCount.value, note: `${onlineAgents.value} đang trực tuyến`, icon: 'fa-solid fa-phone' },
+  { label: 'Hàng đợi', value: queueCount.value, note: 'đang cấu hình', icon: 'fa-solid fa-users-line' },
+  { label: 'Cuộc gọi hôm nay', value: todayTotal.value, note: `${callTotal.value} cuộc từ trước tới nay`, icon: 'fa-solid fa-phone-volume' },
+  { label: 'Đang diễn ra', value: liveCalls.value, note: 'cuộc gọi lúc này', icon: 'fa-solid fa-headset' },
 ]);
 
 const directions: { key: Dir; label: string; color: string }[] = [
@@ -153,18 +159,23 @@ const quickLinks = [
 ];
 
 async function loadSummary() {
-  const [exts, queues, calls, health] = await Promise.all([
+  const midnight = new Date();
+  midnight.setHours(0, 0, 0, 0);
+  const none = { items: [] as CallLog[], total: 0 };
+  const since = encodeURIComponent(midnight.toISOString());
+  const [exts, queues, all, today, health] = await Promise.all([
     api.listExtensions<unknown[]>().catch(() => []),
     api.listQueues<unknown[]>().catch(() => []),
-    apiFetch<{ items: CallLog[]; total: number }>('/calls?page=1&page_size=500').catch(() => ({ items: [], total: 0 })),
+    apiFetch<typeof none>('/calls?page_size=1').catch(() => none),
+    apiFetch<typeof none>(`/calls?page_size=200&since=${since}`).catch(() => none),
     apiFetch<{ status: string }>('/health').catch(() => ({ status: 'down' })),
   ]);
   extCount.value = exts?.length || 0;
   queueCount.value = queues?.length || 0;
-  callTotal.value = calls?.total || 0;
+  callTotal.value = all?.total || 0;
+  todayTotal.value = today?.total || 0;
   apiOk.value = health.status === 'ok';
-  const today = new Date().toDateString();
-  todayCalls.value = (calls?.items || []).filter((c) => new Date(c.ended_at).toDateString() === today);
+  todayCalls.value = today?.items || [];
 }
 
 onMounted(() => {

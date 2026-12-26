@@ -13,7 +13,7 @@
             <BaseButton v-else size="sm" variant="secondary" icon="fa-solid fa-pen" @click="open(k)">{{ k.outcome ? 'Sửa' : 'Ghi kết quả' }}</BaseButton>
           </div>
         </div>
-        <form v-if="editing === k.id" class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end" @submit.prevent="save(k)">
+        <form v-if="editing === k.id" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end" @submit.prevent="save(k)">
           <BaseSelect v-model="form.outcome" label="Kết quả">
             <option v-for="(label, v) in OUTCOME" :key="v" :value="v">{{ label }}</option>
           </BaseSelect>

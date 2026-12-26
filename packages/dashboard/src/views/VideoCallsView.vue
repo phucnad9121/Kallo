@@ -7,31 +7,23 @@
     </PageHeader>
 
     <BaseCard no-padding>
-      <div v-if="calls.length" class="overflow-x-auto">
-        <table class="w-full text-sm">
-          <thead class="text-left text-xs text-stone-500 border-b border-stone-100">
-            <tr><th class="px-6 py-3 font-medium">Khách</th><th class="px-4 py-3 font-medium">Trạng thái</th><th class="px-4 py-3 font-medium">Tạo lúc</th><th class="px-4 py-3 font-medium">Thời lượng</th><th class="px-6 py-3"></th></tr>
-          </thead>
-          <tbody class="divide-y divide-stone-100">
-            <tr v-for="c in calls" :key="c.id" :data-call="c.id">
-              <td class="px-6 py-3 font-medium text-stone-800">{{ c.guest_name || 'Chưa vào' }}</td>
-              <td class="px-4 py-3">
-                <BaseBadge :tone="STATUS[c.status].tone">{{ isLive(c) && c.guest_present && !c.agent_present ? 'Khách đang chờ' : STATUS[c.status].label }}</BaseBadge>
-                <div v-if="c.end_reason" class="text-xs text-stone-500 mt-1">{{ END_REASON[c.end_reason] }}</div>
-              </td>
-              <td class="px-4 py-3 text-stone-600 whitespace-nowrap">{{ new Date(c.created_at).toLocaleString('vi-VN') }}</td>
-              <td class="px-4 py-3 text-stone-600">{{ c.duration ? clock(c.duration) : '' }}</td>
-              <td class="px-6 py-3">
-                <div v-if="isLive(c)" class="flex justify-end gap-2">
-                  <BaseButton v-if="getLink(c.id)" size="sm" variant="ghost" icon="fa-solid fa-copy" @click="copy(c.id)">Link</BaseButton>
-                  <BaseButton v-if="c.created_by === auth.userId" size="sm" variant="secondary" icon="fa-solid fa-video" @click="open(c.id)">Vào phòng</BaseButton>
-                  <BaseButton size="sm" variant="danger" icon="fa-solid fa-phone-slash" @click="end(c)">{{ confirming === c.id ? 'Bấm lần nữa để kết thúc' : 'Kết thúc' }}</BaseButton>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <ul v-if="calls.length" class="divide-y divide-stone-100 text-sm">
+        <li v-for="c in calls" :key="c.id" :data-call="c.id" class="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 sm:px-6 py-3.5">
+          <div class="flex-1 basis-48 min-w-0">
+            <div class="font-semibold text-stone-800 break-words">{{ c.guest_name || 'Khách chưa vào' }}</div>
+            <div class="text-xs text-stone-500">{{ dateTime(c.created_at) }}{{ c.duration ? `, dài ${clock(c.duration)}` : '' }}</div>
+          </div>
+          <div class="basis-40">
+            <BaseBadge :tone="STATUS[c.status].tone">{{ isLive(c) && c.guest_present && !c.agent_present ? 'Khách đang chờ' : STATUS[c.status].label }}</BaseBadge>
+            <div v-if="c.end_reason" class="text-xs text-stone-500 mt-1">{{ END_REASON[c.end_reason] }}</div>
+          </div>
+          <div v-if="isLive(c)" class="flex flex-wrap gap-2">
+            <BaseButton v-if="getLink(c.id)" size="sm" variant="ghost" icon="fa-solid fa-copy" @click="copy(c.id)">Link</BaseButton>
+            <BaseButton v-if="c.created_by === auth.userId" size="sm" variant="secondary" icon="fa-solid fa-video" @click="open(c.id)">Vào phòng</BaseButton>
+            <BaseButton size="sm" variant="danger" icon="fa-solid fa-phone-slash" @click="end(c)">{{ confirming === c.id ? 'Bấm lần nữa để kết thúc' : 'Kết thúc' }}</BaseButton>
+          </div>
+        </li>
+      </ul>
       <EmptyState v-else-if="error" icon="fa-solid fa-triangle-exclamation" title="Không tải được danh sách" :description="error" />
       <EmptyState v-else-if="loaded" icon="fa-solid fa-video" title="Chưa có cuộc gọi video nào" description="Bấm Tạo cuộc gọi để lấy link gửi cho khách." />
       <div v-if="pages > 1" class="flex items-center justify-end gap-2 px-6 py-3 border-t border-stone-100 text-sm text-stone-500">
@@ -50,6 +42,7 @@ import { apiFetch } from '../api/client';
 import { useAuthStore } from '../stores/auth';
 import { useRealtimeStore } from '../stores/realtime';
 import { useToast } from '../composables/useToast';
+import { dateTime } from '../components/ai/labels';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
