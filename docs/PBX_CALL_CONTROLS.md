@@ -83,6 +83,7 @@ Phần này là căn cứ để làm các hạng mục `VID` trong [ROADMAP](../
 | 7880/tcp | API và WebSocket báo hiệu | Không, bind `127.0.0.1`. Caddy chỉ chuyển `/rtc*` tới đây, tuyệt đối không chuyển `/twirp` |
 | 7882/udp | Hình và tiếng (đường chính, `rtc.udp_port`) | Có: compose, `ufw` và `DOCKER-USER` trong `scripts/firewall-setup.sh` |
 | 7881/tcp | Hình và tiếng khi mạng khách chặn UDP | Có, như trên |
+| 5349/tcp | TURN/TLS qua Coturn khi hai cổng trên đều bị chặn; cần `docker-compose.network.yml` | Có, dùng chung với thoại |
 - `NODE_IP`: IP công khai của máy chủ khi chạy thật, `127.0.0.1` khi thử trên một máy. Sai giá trị này thì vào được phòng nhưng không có hình và tiếng.
 - Trình duyệt chỉ cấp camera trên HTTPS hoặc `localhost`; thử bằng điện thoại phải dùng tên miền có chứng chỉ.
 
