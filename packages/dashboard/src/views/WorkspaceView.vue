@@ -578,6 +578,7 @@ import { useAuthStore } from '../stores/auth';
 import { useSoftphoneStore } from '../stores/softphone';
 import { useCustomersStore, type Customer, type NoteItem } from '../stores/customers';
 import { clock, dateTime } from '../components/ai/labels';
+import { matches, phoneForms } from '../components/search';
 import { dispositionLook, hasNumber, partyLabel } from '../components/ui/disposition';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -728,15 +729,9 @@ async function importBrowserCustomers() {
 }
 
 const filteredCustomers = computed(() => {
-  const q = search.value.trim().toLowerCase();
   return customers.value.filter((c) => {
     const matchTier = tierFilter.value === 'Tất cả' || c.tier === tierFilter.value;
-    const matchQ =
-      !q ||
-      c.name.toLowerCase().includes(q) ||
-      c.phone.toLowerCase().includes(q) ||
-      c.company.toLowerCase().includes(q);
-    return matchTier && matchQ;
+    return matchTier && matches(search.value, [c.name, c.company, c.email], [c.phone]);
   });
 });
 
@@ -858,12 +853,12 @@ function pressKey(d: string) {
 // Cuộc gọi đến và gọi đi của khách đang chọn; tải lại khi đổi khách hoặc khi một cuộc vừa kết thúc.
 async function loadCustomerCalls() {
   const phone = selectedCustomer.value?.phone;
-  const get = (side: string) => apiFetch<{ items: CallLog[] }>(`/calls?page_size=10&${side}=${encodeURIComponent(phone!)}`)
+  const get = (side: string, num: string) => apiFetch<{ items: CallLog[] }>(`/calls?page_size=10&${side}=${encodeURIComponent(num)}`)
     .then((r) => r.items || []);
   let rows: CallLog[] = [];
   let failed = '';
   try {
-    if (phone) rows = (await Promise.all([get('caller'), get('callee')])).flat();
+    if (phone) rows = (await Promise.all(phoneForms(phone).flatMap((n) => [get('caller', n), get('callee', n)]))).flat();
   } catch (e) {
     failed = errorText(e);
   }

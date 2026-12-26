@@ -43,6 +43,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
 import type { Profile, ProfileItem } from '../../api/ai';
+import { fold } from '../search';
 import BaseButton from '../ui/BaseButton.vue';
 import BaseInput from '../ui/BaseInput.vue';
 import { AREA, FIELD } from './labels';
@@ -66,7 +67,7 @@ const problem = ref('');
 
 // Mã ổn định để báo cáo cũ và mới cộng chung được; mục đã có thì giữ mã dù đổi tên.
 function slug(text: string, taken: string[], fallback: string): string {
-  const ascii = text.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[̀-ͯ]/g, '');
+  const ascii = fold(text);
   let base = ascii.replace(/[^a-z0-9]+/g, '_').replace(/^[^a-z]+|_+$/g, '').slice(0, 34) || fallback;
   for (let i = 2, first = base; taken.includes(base); i++) base = `${first}_${i}`;
   return base;
