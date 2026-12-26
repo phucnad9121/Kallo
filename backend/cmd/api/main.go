@@ -57,6 +57,7 @@ func main() {
 		pbxCfg   repository.PBXConfigStore   = repository.NewMemoryPBXConfigStore()
 		blockDB  repository.BlacklistStore   // nil khi không có Postgres: chỉ giữ trong bộ nhớ
 		campDB   campaign.Store              = campaign.NewMemoryStore()
+		privacy  repository.PrivacyStore     = repository.NewMemoryPrivacyStore()
 		sqlDB    *sql.DB
 	)
 	if cfg.DatabaseURL != "" {
@@ -82,6 +83,7 @@ func main() {
 		tenants = pg
 		pbxCfg = pg
 		blockDB = pg
+		privacy = pg
 		campDB = campaign.PGStore{DB: sqlDB}
 		logger.Info("postgres connected and migrated")
 	}
@@ -238,6 +240,7 @@ func main() {
 		// queues.conf phụ đặt cạnh file máy nhánh (cùng volume pjsip_generated).
 		httpapi.WithPBXConfigStore(pbxCfg),
 		httpapi.WithBlacklistStore(blockDB),
+		httpapi.WithPrivacyStore(privacy),
 		httpapi.WithCampaigns(campDB),
 		httpapi.WithGreetingsDir(cfg.GreetingsDir),
 		httpapi.WithTenants(tenants, &provisioning.QueueProvisioner{
@@ -283,15 +286,18 @@ func main() {
 	} else {
 		logger.Info("blacklist loaded", "count", n)
 	}
-	syncBlacklist := func(ctx context.Context) {
+	syncAstDB := func(ctx context.Context) {
 		sctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
 		if err := apiSrv.SyncBlacklist(sctx); err != nil {
 			logger.Warn("sync blacklist to astdb failed", "error", err)
 		}
+		if err := apiSrv.SyncPrivacy(sctx); err != nil {
+			logger.Warn("sync privacy to astdb failed", "error", err)
+		}
 	}
-	onAMIUp.Store(syncBlacklist)
-	go syncBlacklist(ctx)
+	onAMIUp.Store(syncAstDB)
+	go syncAstDB(ctx)
 	if amiCtrl != nil {
 		// AstDB mất khi container Asterisk được tạo lại: đẩy lại thời gian đổ chuông.
 		logger.Info("ring timeouts synced to astdb", "count", apiSrv.SyncRingTimeouts(ctx))
