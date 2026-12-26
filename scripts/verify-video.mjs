@@ -28,17 +28,14 @@ const web = env.WEB_BASE || 'http://localhost:5173';
 const shots = process.argv.find((a) => a.startsWith('--shots='))?.slice(8);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Docker Desktop trên Windows: wslrelay đứng trước localhost thỉnh thoảng giữ request cả phút không đưa
-// tới nginx. Trang vẫn là localhost (để được dùng camera), nhưng kết nối đi thẳng qua IP của máy.
+// IP của máy trong mạng, dùng cho các bài TCP/TURN trên Windows (xem startLiveKit).
 const { hostname, port } = new URL(web);
 const lanIp = process.platform === 'win32' && hostname === 'localhost' && port
   && Object.values(os.networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal)?.address;
-const direct = lanIp ? `http://${lanIp}:${port}` : web;
-const bypassRelay = lanIp ? [`--host-resolver-rules=MAP localhost:${port} ${lanIp}:${port}`] : [];
 
 let token = '';
 async function api(method, url, body, auth = true) {
-  const request = () => fetch(`${direct}/api/v1${url}`, {
+  const request = () => fetch(`${web}/api/v1${url}`, {
     method, headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: `Bearer ${token}` } : {}) },
     body: body && JSON.stringify(body),
   });
@@ -101,8 +98,7 @@ const checkCamera = () => { if (cameraCrashed) throw new Error('Camera giả c�
 
 async function openChrome(profile) {
   cameraCrashed = false;
-  const child = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    ...bypassRelay, ...(turnOnly ? ['--ignore-certificate-errors'] : []), '--disable-gpu', '--no-first-run', '--mute-audio', '--enable-logging=stderr', '--use-fake-device-for-media-stream=fps=30',
+  const child = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, ...(turnOnly ? ['--ignore-certificate-errors'] : []), '--disable-gpu', '--no-first-run', '--mute-audio', '--enable-logging=stderr', '--use-fake-device-for-media-stream=fps=30',
     '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling',
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', 'about:blank'],
   { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -340,7 +336,7 @@ async function main() {
       assert(lost.status === 'ended' && lost.end_reason === 'server_lost', JSON.stringify(lost));
       const seconds = Math.round((Date.now() - t0) / 1000);
       await queuePaused(false, 5);
-      assert.equal((await fetch(`${direct}/api/v1/video/calls`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })).status, 503);
+      assert.equal((await fetch(`${web}/api/v1/video/calls`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })).status, 503);
       await staff.sees('Mất kết nối', 60);
       await guest.sees('Mất kết nối', 60);
       ok(`Máy chủ video chết: sau ${seconds} giây cuộc được đóng, queue mở lại, API trả 503, hai bên được báo`);
