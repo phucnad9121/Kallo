@@ -56,10 +56,16 @@ type Config struct {
 	AlertTelegramBot  string        // token bot Telegram nhận cảnh báo
 	AlertTelegramChat string        // chat_id Telegram nhận cảnh báo
 	HealthInterval    time.Duration // chu kỳ giám sát sức khỏe nền
+	LiveKitURL        string        // API nội bộ của LiveKit; trống = tắt gọi video
+	LiveKitPublicURL  string        // địa chỉ WebSocket LiveKit trả cho trình duyệt
+	LiveKitKey        string
+	LiveKitSecret     string
+	VideoLinkBase     string // gốc của link mời khách
+	VideoMaxActive    int    // số phòng video đồng thời tối đa
 }
 
 func Load() Config {
-	return Config{
+	c := Config{
 		AsteriskWSAddr:    envOr("ASTERISK_WS_ADDR", "asterisk:8088"),
 		TURNHealthAddr:    envOr("TURN_HEALTH_ADDR", "coturn:3478"),
 		HTTPAddr:          envOr("HTTP_ADDR", ":8080"),
@@ -103,8 +109,35 @@ func Load() Config {
 		AlertTelegramBot:  os.Getenv("ALERT_TELEGRAM_BOT_TOKEN"),
 		AlertTelegramChat: os.Getenv("ALERT_TELEGRAM_CHAT_ID"),
 		HealthInterval:    secondsOr("HEALTH_INTERVAL", 10*time.Second),
+		LiveKitURL:        os.Getenv("LIVEKIT_URL"),
+		LiveKitPublicURL:  os.Getenv("LIVEKIT_PUBLIC_URL"),
+		LiveKitKey:        envOr("LIVEKIT_API_KEY", "kallo"),
+		LiveKitSecret:     os.Getenv("LIVEKIT_API_SECRET"),
+		VideoLinkBase:     strings.TrimRight(os.Getenv("VIDEO_LINK_BASE_URL"), "/"),
+		VideoMaxActive:    10,
 	}
+	if n, err := strconv.Atoi(os.Getenv("VIDEO_MAX_ACTIVE")); err == nil && n > 0 {
+		c.VideoMaxActive = n
+	}
+	// Bỏ trống hai địa chỉ công khai thì suy từ PUBLIC_BASE_URL (Caddy phục vụ chung một tên miền).
+	host, https := strings.CutPrefix(strings.TrimRight(c.PublicBaseURL, "/"), "https://")
+	if c.LiveKitPublicURL == "" {
+		c.LiveKitPublicURL = "ws://localhost:7880"
+		if https {
+			c.LiveKitPublicURL = "wss://" + host
+		}
+	}
+	if c.VideoLinkBase == "" {
+		c.VideoLinkBase = "http://localhost:5173"
+		if https {
+			c.VideoLinkBase = "https://" + host
+		}
+	}
+	return c
 }
+
+// VideoEnabled: gọi video chỉ bật khi có cả địa chỉ và bí mật LiveKit.
+func (c Config) VideoEnabled() bool { return c.LiveKitURL != "" && c.LiveKitSecret != "" }
 
 // weakMarkers: chuỗi thường gặp trong mật khẩu mẫu/dev, gặp là coi như chưa đổi.
 var weakMarkers = []string{"doi_", "change", "dev-only", "admin123", "password", "secret", "123456"}
@@ -143,6 +176,9 @@ func (c Config) Validate() error {
 			pw, _ := u.User.Password()
 			errs = append(errs, checkSecret("POSTGRES_PASSWORD", pw, 16))
 		}
+	}
+	if c.VideoEnabled() {
+		errs = append(errs, checkSecret("LIVEKIT_API_SECRET", c.LiveKitSecret, 32))
 	}
 	errs = append(errs, c.validateVoiceNetwork())
 	return errors.Join(errs...)

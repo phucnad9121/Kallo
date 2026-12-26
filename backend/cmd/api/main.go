@@ -36,6 +36,7 @@ import (
 	"github.com/phucnad9121/kallo/backend/internal/realtime"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
 	"github.com/phucnad9121/kallo/backend/internal/tenancy"
+	"github.com/phucnad9121/kallo/backend/internal/video"
 	"github.com/phucnad9121/kallo/backend/internal/webhook"
 )
 
@@ -61,6 +62,7 @@ func main() {
 		blockDB  repository.BlacklistStore   // nil khi không có Postgres: chỉ giữ trong bộ nhớ
 		campDB   campaign.Store              = campaign.NewMemoryStore()
 		privacy  repository.PrivacyStore     = repository.NewMemoryPrivacyStore()
+		videoDB  video.Store                 = video.NewMemoryStore()
 		sqlDB    *sql.DB
 	)
 	if cfg.DatabaseURL != "" {
@@ -88,6 +90,7 @@ func main() {
 		blockDB = pg
 		privacy = pg
 		campDB = campaign.PGStore{DB: sqlDB}
+		videoDB = video.PGStore{DB: sqlDB}
 		logger.Info("postgres connected and migrated")
 	}
 
@@ -278,6 +281,17 @@ func main() {
 		if err := amiCtrl.DBDelTree(ctx, "kallo/auth"); err != nil {
 			logger.Warn("revoke old voice tokens failed", "error", err)
 		}
+	}
+
+	// Gọi video: LiveKit hỏng không ảnh hưởng phần thoại nên không nằm trong /ready.
+	if cfg.VideoEnabled() {
+		videoSvc := &video.Service{
+			Store: videoDB, Rooms: video.NewLiveKit(cfg.LiveKitURL, cfg.LiveKitKey, cfg.LiveKitSecret),
+			PublicURL: cfg.LiveKitPublicURL, LinkBase: cfg.VideoLinkBase, MaxActive: cfg.VideoMaxActive,
+			Logger: logger, Now: time.Now,
+		}
+		opts = append(opts, httpapi.WithVideo(videoSvc))
+		go runPeriodic(ctx, video.SweepInterval, videoSvc.Sweep)
 	}
 
 	// Giám sát nền: báo ngay khi Asterisk/AMI/Postgres/Redis mất kết nối và khi hồi phục.
