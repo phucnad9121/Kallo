@@ -22,6 +22,7 @@
 <script setup lang="ts">
 import { nextTick, onUnmounted, ref, watch } from 'vue';
 import { useConfirm, type ConfirmRequest } from '../../composables/useConfirm';
+import { useSoftphoneStore } from '../../stores/softphone';
 import BaseButton from './BaseButton.vue';
 
 const { current, settle } = useConfirm();
@@ -34,5 +35,8 @@ watch(current, async (request) => {
   await nextTick();
   if (!box.value?.open) box.value?.showModal();
 });
+// Hộp này che cả trang: có cuộc gọi đến thì hủy câu hỏi để nhân viên nghe máy được.
+const sp = useSoftphoneStore();
+watch(() => sp.incomingCall, (call) => { if (call) settle(false); });
 onUnmounted(() => settle(false));
 </script>

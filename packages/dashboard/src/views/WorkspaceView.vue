@@ -668,6 +668,14 @@ watch([() => sp.isOnline, () => sp.activeCall?.id], ([online, call], [, before])
   showTransfer.value = false;
 });
 
+// Mở thẳng hồ sơ một khách từ ô tìm nhanh.
+watch(() => route.query.customer, (id) => {
+  if (typeof id !== 'string' || !id || route.name !== 'workspace') return;
+  selectedId.value = id;
+  directory.value = 'customers';
+  void router.replace({ query: { ...route.query, customer: undefined } });
+}, { immediate: true, flush: 'post' });
+
 // Nút "Gọi nhanh" trên thanh đầu: mở bàn phím, đặt con trỏ vào ô số rồi bỏ tham số để bấm lần sau vẫn chạy.
 watch(() => route.query.dial, async (dial) => {
   if (!dial || route.name !== 'workspace') return;
