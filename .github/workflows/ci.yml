@@ -40,7 +40,7 @@ jobs:
         working-directory: backend
 
   frontend:
-    name: SDK và Dashboard
+    name: SDK, widget AI và Dashboard
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -51,6 +51,7 @@ jobs:
           cache-dependency-path: |
             packages/sdk/package-lock.json
             packages/dashboard/package-lock.json
+            packages/ai-widget/package-lock.json
       - run: npm ci
         working-directory: packages/sdk
       - run: npm ci
@@ -59,4 +60,6 @@ jobs:
         working-directory: packages/sdk
       - run: npm run typecheck && npm run build
         working-directory: packages/dashboard
+      - run: npm ci && npm run typecheck && npm test
+        working-directory: packages/ai-widget
       - run: node --test packages/dashboard/tests/*.test.mjs scripts/verify-network.test.mjs scripts/pilot-report.test.mjs
