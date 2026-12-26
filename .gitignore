@@ -11,6 +11,9 @@ backups/
 !infra/asterisk/sounds/*.wav
 *.mp3
 
+# Cuộc gọi thật dùng để chấm AI: có dữ liệu khách hàng, không bao giờ commit
+samples/private/
+
 # Frontend / build
 node_modules/
 dist/
