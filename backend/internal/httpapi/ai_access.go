@@ -81,5 +81,5 @@ func (s *Server) handleCreateWidgetToken(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusInternalServerError, "sign token failed")
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"token": widgetTokenPrefix + tok, "analysis_id": a.ID, "expires_at": expires})
+	writeJSON(w, http.StatusCreated, map[string]any{"token": widgetTokenPrefix + tok, "analysis_id": a.ID, "can_edit": req.CanEdit, "expires_at": expires})
 }
