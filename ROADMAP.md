@@ -121,13 +121,42 @@ Danh sách các hạng mục cần hoàn thành theo từng khối chức năng 
 - [x] **RT-4:** Agent đổi trạng thái (sẵn sàng, nghỉ) và đồng bộ tạm dừng queue → trạng thái đổi ở cả hai nơi.
 
 ## AI — Pipeline AI
-- [x] **AI-1:** Hàng đợi `asynq`: đưa việc khi có `CallEnded` đủ dài, trạng thái `pending/processing/done/failed`, có retry → worker nhận được việc (chưa gọi AI).
+- [x] **AI-1:** Hàng đợi việc (bản đầu nằm trong bộ nhớ, thay bằng bảng `ai_jobs` ở `AI-12`): đưa việc khi có `CallEnded` đủ dài, trạng thái `pending/processing/done/failed`, có retry → worker nhận được việc (chưa gọi AI).
 - [x] **AI-2:** `[thử]` STT với Groq Whisper trên 3–5 file thật (tiếng Việt, 8 kHz) → ghi lại chất lượng, giới hạn dung lượng, định dạng cần.
 - [x] **AI-3:** STT thật: đổi định dạng nếu cần, lưu transcript có mốc thời gian → một cuộc gọi thật ra transcript đọc được.
 - [x] **AI-4:** `[thử]` Soạn prompt và schema JSON cho phân tích, chạy trên 5 transcript → chọn được prompt ổn định.
 - [x] **AI-5:** LLM thật: kiểm tra JSON, thử lại một lần, lưu `call_ai_insights` → mỗi cuộc gọi có hàng kết quả đúng schema.
 - [x] **AI-6:** Sự kiện `call.ai_done` và API "phân tích lại" → bấm lại thì chạy lại.
 - [x] **AI-7:** *(nên có)* Ghép transcript hai chiều theo mốc thời gian, gắn nhãn Agent/Khách → đọc đúng người nói.
+
+### Kallo AI — Giai đoạn 0: Sửa nền
+Lõi AI không gắn ngành nào; khác biệt giữa các web nằm trong *hồ sơ phân tích*. Không qua cổng thì không sang giai đoạn sau.
+- [ ] **AI-8:** Lưu cài đặt quyền riêng tư vào Postgres; đọc lỗi thì không gửi dữ liệu ra ngoài → tắt AI, khởi động lại, vẫn tắt.
+- [ ] **AI-9:** Sửa bộ che dữ liệu → giữ nguyên `6.500.000 đồng` và `09-01-2027`, vẫn che số điện thoại, CCCD, số thẻ.
+- [ ] **AI-10:** Gắn nhãn người nói theo chiều gọi, thêm `channel` (`caller`/`callee`) → đúng ở gọi vào, gọi ra, nội bộ và chiến dịch; cuộc gọi nội bộ không chấm điểm.
+- [ ] **AI-11:** Lưu đủ kết quả vào Postgres → tải lại trang vẫn bấm câu để tua được.
+- [ ] **AI-12:** Bảng `ai_jobs`, tiến trình `ai-worker`, thử lại có khoảng chờ, cắt đoạn ghi âm dài, bỏ im lặng nhưng giữ mốc giây gốc → tắt worker giữa chừng, bật lại, việc chạy tiếp và phần đã lưu không phải chép lời lại.
+
+### Kallo AI — Giai đoạn 1: Đo chất lượng
+- [ ] **AI-13:** Bộ 20 cuộc gọi mẫu (ngoài git) và script chấm → một lệnh ra tỷ lệ sai từ và số giá trị sai.
+- [ ] **AI-14:** So ít nhất 3 lựa chọn speech-to-text, có và không có từ vựng → bảng kết quả kèm chi phí.
+- [ ] **AI-15:** So LLM trên cùng bản chữ → chọn model theo số liệu.
+
+### Kallo AI — Giai đoạn 2: Phân tích có bằng chứng
+- [ ] **AI-16:** Hồ sơ phân tích và hồ sơ chung mặc định → đổi hồ sơ là đổi kết quả, không sửa code.
+- [ ] **AI-17:** Dữ liệu quan trọng và quy tắc cảnh báo; số cá nhân mặc định trả bản che → không có số sai nào thiếu cảnh báo trong bộ mẫu.
+- [ ] **AI-18:** Tóm tắt, việc cần làm, chấm điểm, cảnh báo cảm xúc kèm bằng chứng → câu trích không tồn tại thì bị loại.
+- [ ] **AI-19:** Màn hình xem, sửa và xác nhận trên Dashboard → chạy lại không mất bản sửa.
+
+### Kallo AI — Giai đoạn 3: Mở cho mọi web
+- [ ] **AI-20:** API gửi file và API key đọc kết quả → một script ngoài Kallo gửi file và nhận kết quả.
+- [ ] **AI-21:** Widget `<kallo-insight>` → chạy trong trang HTML trống và trong trang CRM demo.
+- [ ] **AI-22:** Webhook có `schema_version`, tài liệu trong `openapi.yaml` → `make gen` không có thay đổi lạ.
+
+### Kallo AI — Giai đoạn 4: Báo cáo và chạy thử
+- [ ] **AI-23:** Báo cáo tổng hợp → số liệu khớp khi đếm lại từ danh sách cuộc gọi.
+- [ ] **AI-24:** Hạn mức chi phí theo doanh nghiệp → vượt hạn mức thì dừng và báo rõ.
+- [ ] **AI-25:** Chạy thử nhóm 3–5 người trong 3–5 ngày làm việc → ghi lại tỷ lệ kết quả phải sửa.
 
 ## SDK — Webphone SDK
 - [x] **SDK-1:** Khung package và build IIFE ra một file → nhúng một thẻ `<script>` vào trang trống không lỗi.
