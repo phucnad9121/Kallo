@@ -63,6 +63,7 @@ func main() {
 		campDB   campaign.Store              = campaign.NewMemoryStore()
 		privacy  repository.PrivacyStore     = repository.NewMemoryPrivacyStore()
 		videoDB  video.Store                 = video.NewMemoryStore()
+		custDB   repository.CustomerStore    = repository.NewMemoryCustomerStore()
 		sqlDB    *sql.DB
 	)
 	if cfg.DatabaseURL != "" {
@@ -88,6 +89,7 @@ func main() {
 		tenants = pg
 		pbxCfg = pg
 		blockDB = pg
+		custDB = pg
 		privacy = pg
 		campDB = campaign.PGStore{DB: sqlDB}
 		videoDB = video.PGStore{DB: sqlDB}
@@ -258,6 +260,7 @@ func main() {
 		// queues.conf phụ đặt cạnh file máy nhánh (cùng volume pjsip_generated).
 		httpapi.WithPBXConfigStore(pbxCfg),
 		httpapi.WithBlacklistStore(blockDB),
+		httpapi.WithCustomers(custDB),
 		httpapi.WithPrivacyStore(privacy),
 		httpapi.WithCampaigns(campDB),
 		httpapi.WithGreetingsDir(cfg.GreetingsDir),

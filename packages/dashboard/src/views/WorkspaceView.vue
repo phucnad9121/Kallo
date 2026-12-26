@@ -51,9 +51,14 @@
           <option value="Thân thiết">Thân thiết</option>
           <option value="VIP">VIP</option>
         </BaseSelect>
-        <BaseButton type="submit" icon="fa-solid fa-check">Lưu khách hàng</BaseButton>
+        <BaseButton type="submit" icon="fa-solid fa-check" :loading="savingCustomer">Lưu khách hàng</BaseButton>
       </form>
     </BaseCard>
+
+    <div v-if="customerError" role="alert" class="shrink-0 flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 p-3 rounded-2xl">
+      <i class="fa-solid fa-circle-exclamation"></i>
+      <span>{{ customerError }}</span>
+    </div>
 
     <!-- Hai cột phụ cố định, ưu tiên chiều rộng cho hồ sơ ở giữa. -->
     <div class="workspace-columns grid grid-cols-1 gap-4 items-start lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px] 2xl:grid-cols-[270px_minmax(0,1fr)_320px]">
@@ -119,10 +124,10 @@
           </div>
 
           <EmptyState
-            v-if="!filteredCustomers.length"
+            v-if="!filteredCustomers.length && !customersLoading"
             icon="fa-solid fa-address-book"
-            title="Không tìm thấy khách hàng"
-            description="Thử từ khóa khác hoặc bấm Thêm khách hàng."
+            :title="customers.length ? 'Không tìm thấy khách hàng' : 'Danh bạ đang trống'"
+            :description="customers.length ? 'Thử từ khóa khác hoặc bấm Thêm khách hàng.' : 'Bấm Thêm khách hàng để tạo hồ sơ đầu tiên.'"
           />
         </div>
       </aside>
@@ -175,9 +180,14 @@
                 </div>
               </div>
 
-              <BaseButton icon="fa-solid fa-phone" size="sm" :disabled="!!sp.activeCall || !!sp.incomingCall" @click="callNumber(selectedCustomer.phone)">
-                Gọi khách hàng
-              </BaseButton>
+              <div class="flex flex-wrap items-center gap-2">
+                <BaseButton v-if="auth.role !== 'agent'" variant="ghost" icon="fa-solid fa-trash" size="sm" @click="removeCustomer(selectedCustomer.id)">
+                  {{ confirmDelete === selectedCustomer.id ? 'Bấm lần nữa để xóa' : 'Xóa' }}
+                </BaseButton>
+                <BaseButton icon="fa-solid fa-phone" size="sm" :disabled="!!sp.activeCall || !!sp.incomingCall" @click="callNumber(selectedCustomer.phone)">
+                  Gọi khách hàng
+                </BaseButton>
+              </div>
             </div>
           </div>
 
@@ -210,19 +220,19 @@
                   class="w-full resize-y bg-stone-50 border border-stone-200 rounded-2xl px-3.5 py-3 text-sm text-stone-800 focus:outline-none focus:bg-white focus:border-stone-500"
                 ></textarea>
                 <div class="flex justify-end">
-                  <BaseButton type="submit" size="sm" icon="fa-solid fa-check" :disabled="!noteDraft.trim()">Lưu ghi chú</BaseButton>
+                  <BaseButton type="submit" size="sm" icon="fa-solid fa-check" :disabled="!noteDraft.trim()" :loading="savingNote">Lưu ghi chú</BaseButton>
                 </div>
               </form>
 
               <div v-if="selectedCustomer.notes.length" class="workspace-record-list space-y-2 max-h-72 overflow-auto pr-1 border-t border-stone-100 pt-3">
                 <div
-                  v-for="(n, idx) in selectedCustomer.notes"
-                  :key="idx"
+                  v-for="n in selectedCustomer.notes"
+                  :key="n.id"
                   class="p-3 rounded-2xl bg-stone-50 border border-stone-100 text-xs space-y-1"
                 >
-                  <div class="text-stone-700 leading-relaxed">{{ n.text }}</div>
+                  <div class="text-stone-700 leading-relaxed whitespace-pre-line break-words">{{ n.text }}</div>
                   <div class="text-[10px] text-stone-400">
-                    <i class="fa-regular fa-clock mr-1"></i>{{ n.at }}
+                    <i class="fa-regular fa-clock mr-1"></i>{{ dateTime(n.created_at) }}, {{ noteAuthor(n.created_by) }}
                   </div>
                 </div>
               </div>
@@ -580,7 +590,9 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { apiFetch } from '../api/client';
+import { apiFetch, errorText } from '../api/client';
+import { agentName } from '../composables/useAgentNames';
+import { useAuthStore } from '../stores/auth';
 import { useSoftphoneStore } from '../stores/softphone';
 import { clock, dateTime } from '../components/ai/labels';
 import { dispositionLook, hasNumber, partyLabel } from '../components/ui/disposition';
@@ -593,8 +605,10 @@ import EmptyState from '../components/ui/EmptyState.vue';
 import AudioStatusPanel from '../components/AudioStatusPanel.vue';
 
 interface NoteItem {
+  id: string;
   text: string;
-  at: string;
+  created_by: string;
+  created_at: string;
 }
 
 interface Customer {
@@ -625,36 +639,6 @@ interface CallbackItem {
   status: string;
 }
 
-const DEFAULT_CUSTOMERS: Customer[] = [
-  {
-    id: 'KH01',
-    name: 'Nguyễn Minh Quân',
-    phone: '101',
-    company: 'Công ty Cổ phần TechViet',
-    email: 'quan.nguyen@techviet.vn',
-    tier: 'VIP',
-    notes: [{ text: 'Quan tâm gói tổng đài 20 máy nhánh kèm AI tóm tắt cuộc gọi.', at: 'Hôm nay' }],
-  },
-  {
-    id: 'KH02',
-    name: 'Trần Thu Hà',
-    phone: '102',
-    company: 'Hệ thống Nha khoa An Tâm',
-    email: 'ha.tran@antam.vn',
-    tier: 'Thân thiết',
-    notes: [{ text: 'Đang dùng gói cơ bản, cần tư vấn nâng cấp phân phối hàng đợi.', at: 'Hôm nay' }],
-  },
-  {
-    id: 'KH03',
-    name: 'Phạm Quốc Bảo',
-    phone: '104',
-    company: 'Logistics Minh Phát',
-    email: 'bao.pham@minhphat.vn',
-    tier: 'Mới',
-    notes: [{ text: 'Yêu cầu tích hợp đầu số 1900 và kết nối CRM nội bộ.', at: 'Hôm qua' }],
-  },
-];
-
 const keypad = [
   { d: '1', s: '' },
   { d: '2', s: 'ABC' },
@@ -671,15 +655,20 @@ const keypad = [
 ];
 
 const sp = useSoftphoneStore();
-const savedCust = localStorage.getItem('kallo_crm_customers');
-const customers = ref<Customer[]>(savedCust ? JSON.parse(savedCust) : DEFAULT_CUSTOMERS);
-const selectedId = ref<string>(customers.value[0]?.id || '');
+const auth = useAuthStore();
+const customers = ref<Customer[]>([]);
+const customersLoading = ref(true);
+const customerError = ref('');
+const savingCustomer = ref(false);
+const savingNote = ref(false);
+const confirmDelete = ref('');
+const selectedId = ref('');
 const search = ref('');
 const tierFilter = ref('Tất cả');
 const showAddForm = ref(false);
 const newCust = reactive({ name: '', phone: '', company: '', tier: 'Mới' });
 const noteDraft = ref('');
-const recentCalls = ref<CallLog[]>([]);
+const customerCalls = ref<CallLog[]>([]);
 const pendingCallbacks = ref<CallbackItem[]>([]);
 
 const extInput = ref(sp.extension || '101');
@@ -701,8 +690,54 @@ watch([() => sp.isOnline, () => sp.activeCall?.id], () => {
   showTransfer.value = false;
 });
 
-function persistCustomers() {
-  localStorage.setItem('kallo_crm_customers', JSON.stringify(customers.value));
+// Danh bạ lưu số dạng 0xxx; tổng đài có thể báo số gọi đến dạng 84xxx hoặc +84xxx.
+const samePhone = (a: string, b: string) => a.replace(/^\+?84(?=\d{9,10}$)/, '0') === b.replace(/^\+?84(?=\d{9,10}$)/, '0');
+const findByPhone = (num: string) => customers.value.find((c) => samePhone(c.phone, num));
+
+// Ghi chú lưu mã tài khoản user-x của nhân viên agent-x. Nhân viên thường không xem được danh sách tên.
+function noteAuthor(userId: string) {
+  if (userId === auth.userId) return 'Bạn';
+  if (userId === 'user-admin') return 'Quản trị viên';
+  const name = agentName(userId.replace(/^user-/, 'agent-'));
+  return name.startsWith('agent-') ? 'Đồng nghiệp' : name;
+}
+
+async function loadCustomers() {
+  customerError.value = '';
+  try {
+    await importBrowserCustomers();
+    customers.value = (await apiFetch<Customer[]>('/customers')) || [];
+    selectedId.value ||= customers.value[0]?.id || '';
+  } catch (e) {
+    customerError.value = errorText(e);
+  } finally {
+    customersLoading.value = false;
+  }
+}
+
+// Bản cũ lưu khách trong trình duyệt: chuyển một lần lên danh bạ chung, bỏ 3 khách mẫu KH01 đến KH03.
+// Dữ liệu cũ được đổi tên khóa chứ không xóa.
+async function importBrowserCustomers() {
+  const KEY = 'kallo_crm_customers';
+  const raw = localStorage.getItem(KEY);
+  if (!raw) return;
+  type Old = Partial<Omit<Customer, 'notes'>> & { notes?: { text: string; at: string }[] };
+  let old: Old[] = [];
+  try { old = JSON.parse(raw); } catch { /* dữ liệu hỏng: bỏ qua */ }
+  for (const c of Array.isArray(old) ? [...old].reverse() : []) {
+    if (/^KH0[123]$/.test(c.id || '')) continue;
+    try {
+      const { id } = await apiFetch<Customer>('/customers', { method: 'POST', body: JSON.stringify({ name: c.name, phone: c.phone, company: c.company, email: c.email, tier: c.tier }) });
+      for (const n of [...(c.notes || [])].reverse()) {
+        await apiFetch(`/customers/${id}/notes`, { method: 'POST', body: JSON.stringify({ text: `${n.text} (${n.at})` }) });
+      }
+    } catch (e) {
+      // Trùng số hoặc số sai thì bỏ qua khách đó; lỗi khác thì giữ nguyên để lần sau thử lại.
+      if (!/^HTTP 4(00|09)/.test((e as Error).message)) throw e;
+    }
+  }
+  localStorage.setItem(`${KEY}_old`, raw);
+  localStorage.removeItem(KEY);
 }
 
 const filteredCustomers = computed(() => {
@@ -722,11 +757,6 @@ const selectedCustomer = computed(
   () => customers.value.find((c) => c.id === selectedId.value) || customers.value[0] || null
 );
 
-const customerCalls = computed(() => {
-  const p = selectedCustomer.value?.phone;
-  if (!p) return [];
-  return recentCalls.value.filter((c) => c.caller === p || c.callee === p).slice(0, 6);
-});
 
 const activeRemoteNumber = computed(
   () => sp.incomingCall?.remoteNumber || sp.activeCall?.remoteNumber || ''
@@ -735,17 +765,17 @@ const activeRemoteNumber = computed(
 const unknownCallerNumber = computed(() => {
   const num = activeRemoteNumber.value;
   if (!num) return '';
-  return customers.value.some((c) => c.phone === num) ? '' : num;
+  return !hasNumber(num) || customersLoading.value || findByPhone(num) ? '' : num;
 });
 
 watch(activeRemoteNumber, (num) => {
   if (!num) return;
-  const found = customers.value.find((c) => c.phone === num);
+  const found = findByPhone(num);
   if (found) selectedId.value = found.id;
 });
 
 function callerDisplayName(num: string) {
-  const found = customers.value.find((c) => c.phone === num);
+  const found = findByPhone(num);
   return found ? `${found.name} (${num})` : num;
 }
 
@@ -757,24 +787,36 @@ function initials(name: string) {
     .join('');
 }
 
-function addCustomer() {
-  const item: Customer = {
-    id: 'KH' + String(Date.now()).slice(-4),
-    name: newCust.name.trim(),
-    phone: newCust.phone.trim(),
-    company: newCust.company.trim(),
-    email: '',
-    tier: newCust.tier,
-    notes: [],
-  };
-  customers.value.unshift(item);
-  selectedId.value = item.id;
-  persistCustomers();
-  newCust.name = '';
-  newCust.phone = '';
-  newCust.company = '';
-  newCust.tier = 'Mới';
-  showAddForm.value = false;
+async function addCustomer() {
+  savingCustomer.value = true;
+  customerError.value = '';
+  try {
+    const item = await apiFetch<Customer>('/customers', { method: 'POST', body: JSON.stringify(newCust) });
+    customers.value.unshift(item);
+    selectedId.value = item.id;
+    Object.assign(newCust, { name: '', phone: '', company: '', tier: 'Mới' });
+    showAddForm.value = false;
+  } catch (e) {
+    customerError.value = errorText(e);
+  } finally {
+    savingCustomer.value = false;
+  }
+}
+
+async function removeCustomer(id: string) {
+  if (confirmDelete.value !== id) {
+    confirmDelete.value = id;
+    return;
+  }
+  confirmDelete.value = '';
+  customerError.value = '';
+  try {
+    await apiFetch(`/customers/${id}`, { method: 'DELETE' });
+    customers.value = customers.value.filter((c) => c.id !== id);
+    selectedId.value = customers.value[0]?.id || '';
+  } catch (e) {
+    customerError.value = errorText(e);
+  }
 }
 
 function prefillNewCustomer(phone: string) {
@@ -782,15 +824,21 @@ function prefillNewCustomer(phone: string) {
   showAddForm.value = true;
 }
 
-function addNote() {
+async function addNote() {
   const text = noteDraft.value.trim();
-  if (!text || !selectedCustomer.value) return;
-  selectedCustomer.value.notes.unshift({
-    text,
-    at: new Date().toLocaleString('vi-VN'),
-  });
-  persistCustomers();
-  noteDraft.value = '';
+  const customer = selectedCustomer.value;
+  if (!text || !customer) return;
+  savingNote.value = true;
+  customerError.value = '';
+  try {
+    const note = await apiFetch<NoteItem>(`/customers/${customer.id}/notes`, { method: 'POST', body: JSON.stringify({ text }) });
+    customer.notes.unshift(note);
+    noteDraft.value = '';
+  } catch (e) {
+    customerError.value = errorText(e);
+  } finally {
+    savingNote.value = false;
+  }
 }
 
 async function onConnectSoftphone() {
@@ -826,9 +874,15 @@ function pressKey(d: string) {
 }
 
 
-async function loadRecentCalls() {
-  const res = await apiFetch<{ items: CallLog[] }>('/calls?page=1&page_size=30').catch(() => ({ items: [] }));
-  recentCalls.value = res.items || [];
+// Cuộc gọi đến và gọi đi của khách đang chọn; tải lại khi đổi khách hoặc khi một cuộc vừa kết thúc.
+async function loadCustomerCalls() {
+  const phone = selectedCustomer.value?.phone;
+  const get = (side: string) => apiFetch<{ items: CallLog[] }>(`/calls?page_size=10&${side}=${encodeURIComponent(phone!)}`)
+    .then((r) => r.items || []).catch(() => []);
+  const rows = phone ? (await Promise.all([get('caller'), get('callee')])).flat() : [];
+  if (phone !== selectedCustomer.value?.phone) return;
+  customerCalls.value = [...new Map(rows.map((c) => [c.id, c])).values()]
+    .sort((a, b) => b.ended_at.localeCompare(a.ended_at)).slice(0, 10);
 }
 
 async function loadCallbacks() {
@@ -840,8 +894,17 @@ async function completeCallback(callId: string) {
   await loadCallbacks();
 }
 
+watch(() => selectedCustomer.value?.id, () => {
+  confirmDelete.value = '';
+  void loadCustomerCalls();
+});
+// Tổng đài ghi nhật ký sau khi cuộc gọi kết thúc nên chờ một chút.
+watch(() => sp.activeCall?.id, (now, before) => {
+  if (before && !now) setTimeout(() => { void loadCustomerCalls(); void loadCallbacks(); }, 2000);
+});
+
 onMounted(() => {
-  void loadRecentCalls();
+  void loadCustomers();
   void loadCallbacks();
 });
 </script>

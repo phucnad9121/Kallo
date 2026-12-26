@@ -3,7 +3,7 @@ package httpapi
 import (
 	"net/http"
 	"sort"
-	"sync"
+	"strings"
 	"time"
 
 	"github.com/phucnad9121/kallo/backend/internal/domain"
@@ -21,33 +21,13 @@ type CallbackItem struct {
 	CompletedAt *time.Time `json:"completed_at,omitempty"`
 }
 
-type callbackRecord struct {
-	by string
-	at time.Time
-}
-
-type callbackStore struct {
-	mu   sync.RWMutex
-	done map[string]callbackRecord
-}
-
-func newCallbackStore() *callbackStore {
-	return &callbackStore{done: make(map[string]callbackRecord)}
-}
-
-func (c *callbackStore) markDone(tenantID, callID, userID string) callbackRecord {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	rec := callbackRecord{by: userID, at: time.Now().UTC()}
-	c.done[tenantID+":"+callID] = rec
-	return rec
-}
-
-func (c *callbackStore) getDone(tenantID, callID string) (callbackRecord, bool) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	rec, ok := c.done[tenantID+":"+callID]
-	return rec, ok
+// hasCallerNumber: Asterisk ghi "<unknown>" hoặc "anonymous" khi máy gọi giấu số.
+func hasCallerNumber(n string) bool {
+	switch strings.ToLower(n) {
+	case "", "<unknown>", "unknown", "anonymous":
+		return false
+	}
+	return true
 }
 
 func (s *Server) registerCallbackRoutes() {
@@ -60,9 +40,19 @@ func (s *Server) handleListCallbacks(w http.ResponseWriter, r *http.Request) {
 	statusFilter := r.URL.Query().Get("status")
 	calls, _ := s.store.ListCallLogs(domain.CallFilter{TenantID: c.TenantID, Page: 1, PageSize: 200})
 
+	ids := make([]string, 0, len(calls))
+	for _, call := range calls {
+		ids = append(ids, call.ID)
+	}
+	done, err := s.customers.ListCallbackDone(c.TenantID, ids)
+	if err != nil {
+		s.customerError(w, err)
+		return
+	}
+
 	out := make([]CallbackItem, 0)
 	for _, call := range calls {
-		if call.Disposition == "ANSWERED" {
+		if call.Disposition == "ANSWERED" || !hasCallerNumber(call.Caller) {
 			continue
 		}
 		item := CallbackItem{
@@ -73,10 +63,10 @@ func (s *Server) handleListCallbacks(w http.ResponseWriter, r *http.Request) {
 			MissedAt:    call.EndedAt,
 			Status:      "pending",
 		}
-		if rec, ok := s.cbStore.getDone(c.TenantID, call.ID); ok {
+		if rec, ok := done[call.ID]; ok {
 			item.Status = "completed"
-			item.CompletedBy = rec.by
-			at := rec.at
+			item.CompletedBy = rec.By
+			at := rec.At
 			item.CompletedAt = &at
 		}
 		if statusFilter != "" && item.Status != statusFilter {
@@ -95,11 +85,15 @@ func (s *Server) handleCompleteCallback(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusBadRequest, "missing callback id")
 		return
 	}
-	rec := s.cbStore.markDone(c.TenantID, callID, c.Sub)
+	rec := domain.CallbackDone{By: c.Sub, At: time.Now().UTC()}
+	if err := s.customers.SaveCallbackDone(c.TenantID, callID, rec); err != nil {
+		s.customerError(w, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"call_id":      callID,
 		"status":       "completed",
-		"completed_by": rec.by,
-		"completed_at": rec.at,
+		"completed_by": rec.By,
+		"completed_at": rec.At,
 	})
 }

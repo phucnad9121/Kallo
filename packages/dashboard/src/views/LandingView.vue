@@ -1086,17 +1086,15 @@ const sdkCodeTabs: { id: 'html' | 'js' | 'events'; label: string }[] = [
 ];
 
 const sdkCodeMap: Record<'html' | 'js' | 'events', string> = {
-  html: `<script src="https://cdn.kallo.vn/voice-sdk.iife.js"><\/script>
+  html: `<script src="${location.origin}/sdk/voice-sdk.iife.js"><\/script>
 
 <voice-widget
-  token="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-  theme="light">
+  token-url="https://crm.cua-ban.vn/kallo/voice-token"
+  token="JWT_PHIEN_DANG_NHAP">
 </voice-widget>`,
   js: `const { VoiceSDK } = window.KalloVoiceSDK;
 
-const phone = new VoiceSDK({
-  token: await fetchVoiceToken(),
-});
+const phone = new VoiceSDK({ tokenProvider: fetchVoiceToken });
 
 await phone.register();
 await phone.call('0909123456');

@@ -65,7 +65,7 @@ Tài liệu hướng dẫn trình diễn hệ thống Kallo từ đầu đến c
 3. **Nhúng Webphone SDK & Screen Pop (CRM Demo):**
    - Mở 2 tab http://localhost:3000/demo/crm-demo.html: Tab A đăng nhập `101`, Tab B đăng nhập `102`.
    - Từ Tab A bấm nút **Gọi nhanh** sang `102`.
-   - Tab B lập tức đổ chuông + bật **Screen Pop** hiển thị hồ sơ khách hàng *Nguyễn Minh Quân (VIP)*.
+   - Tab B lập tức đổ chuông + bật **Screen Pop** hiển thị hồ sơ khách (thêm trước khách có số trùng máy gọi ở **Bàn làm việc > Thêm khách hàng**).
    - Nhấc máy, nói 10–15 giây tiếng Việt (có thể thử Giữ máy / Tắt mic), sau đó cúp máy.
 4. **IVR & Hàng đợi (Queue):** gọi `1900` → nghe lời chào → bấm phím `1` để rẽ vào hàng đợi `sales`.
 5. **Giám sát Realtime:** mở mục **Giám sát** trên Dashboard, đổi trạng thái agent (`Sẵn sàng` / `Nghỉ`), thấy cập nhật tức thì qua WebSocket + đồng bộ `QueuePause` trên Asterisk.

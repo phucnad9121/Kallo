@@ -39,7 +39,7 @@ type Server struct {
 	loginLimit   *loginLimiter
 	bhStore      *businessHoursStore
 	privacy      repository.PrivacyStore
-	cbStore      *callbackStore
+	customers    repository.CustomerStore
 	blStore      *blacklistStore
 	telecom      *telecomStore
 	integ        integrationConfig
@@ -72,7 +72,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		bhStore:    newBusinessHoursStore(),
 		privacy:    repository.NewMemoryPrivacyStore(),
 		tenants:    repository.NewMemoryTenantStore(),
-		cbStore:    newCallbackStore(),
+		customers:  repository.NewMemoryCustomerStore(),
 		blStore:    newBlacklistStore(),
 		telecom:    newTelecomStore(),
 		integ:      defaultIntegration(),
@@ -102,6 +102,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerAISettingRoutes()
 	s.registerBusinessHoursRoutes()
 	s.registerCallbackRoutes()
+	s.registerCustomerRoutes()
 	s.registerCampaignRoutes()
 	s.registerBlacklistRoutes()
 	s.registerChanSpyRoutes()
