@@ -23,7 +23,8 @@ try {
   const root = path.join(temporary, 'root.crt');
   let ready = false;
   for (let i = 0; i < 30; i++) {
-    try { docker('cp', `${name}:/data/caddy/pki/authorities/local/root.crt`, root); ready = true; break; }
+    // Không dùng docker cp: lệnh đó không đọc được file trên tmpfs.
+    try { fs.writeFileSync(root, docker('exec', name, 'cat', '/data/caddy/pki/authorities/local/root.crt')); ready = true; break; }
     catch {
       assert.equal(docker('inspect', '--format', '{{.State.Status}}', name), 'running', 'Proxy đã dừng trước khi tạo chứng chỉ');
       await delay(1000);
@@ -33,6 +34,18 @@ try {
   const published = docker('port', name, '443/tcp');
   const port = /^127\.0\.0\.1:(\d+)$/.exec(published)?.[1];
   assert.ok(port, 'Proxy test phải chỉ bind loopback');
+  phase = 'kiểm tra đường gọi video';
+  // Tới được LiveKit qua /rtc thì nhận 401 (thiếu token) hoặc 502 (chưa bật); /twirp phải rơi về web tĩnh.
+  execFileSync(process.execPath, ['--input-type=module', '-e', `
+    const base = 'https://localhost:${port}';
+    const on = ${docker('ps', '-q', '--filter', 'name=^kallo-livekit$', '--filter', 'health=healthy') ? 401 : 502};
+    const rtc = await fetch(base + '/rtc/validate');
+    if (rtc.status !== on) throw new Error('/rtc trả ' + rtc.status + ', cần ' + on);
+    for (const p of ['/twirp/livekit.RoomService/ListRooms', '/rtc/..%2ftwirp/livekit.RoomService/ListRooms']) {
+      const r = await fetch(base + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}', redirect: 'manual' });
+      if (r.status === 401 || r.status < 300 || /json/.test(r.headers.get('content-type'))) throw new Error(p + ' tới được LiveKit: ' + r.status);
+    }`], { stdio: 'inherit', env: { ...process.env, NODE_EXTRA_CA_CERTS: root }, timeout: 20000 });
+  console.log('PASS: báo hiệu video qua /rtc; /twirp không mở ra ngoài.');
   phase = 'kiểm tra API/event WSS/SIP WSS';
   execFileSync(process.execPath, ['scripts/verify-network-live.mjs'], {
     stdio: 'inherit', env: { ...process.env, NODE_EXTRA_CA_CERTS: root,
