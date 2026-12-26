@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
 
 	"github.com/phucnad9121/kallo/backend/internal/domain"
 	"github.com/phucnad9121/kallo/backend/internal/tenancy"
@@ -25,6 +26,18 @@ type PJSIPProvisioner struct {
 	Reloader Reloader
 }
 
+// callerName bỏ ký tự có thể phá file cấu hình: xuống dòng sẽ chèn được section mới, ";" mở chú thích,
+// ngoặc kép và "<>" làm hỏng callerid.
+func callerName(name string) string {
+	clean := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || strings.ContainsRune("\";<>\\", r) {
+			return ' '
+		}
+		return r
+	}, name)
+	return strings.Join(strings.Fields(clean), " ")
+}
+
 func (p *PJSIPProvisioner) Sync(ctx context.Context, exts []domain.Extension) error {
 	var b strings.Builder
 	b.WriteString("; FILE TỰ SINH bởi Kallo Core API. KHÔNG sửa tay.\n")
@@ -38,7 +51,7 @@ func (p *PJSIPProvisioner) Sync(ctx context.Context, exts []domain.Extension) er
 		auth, tok := tenancy.AuthID(e.TenantID, e.Number), tenancy.TokenAuthID(e.TenantID, e.Number)
 		// Hai auth: mật khẩu cố định và voice-token (xem httpapi/voice_token.go).
 		fmt.Fprintf(&b, "\n[%s](webrtc-endpoint-template)\ntype=endpoint\naors=%s\nauth=%s,%s\ncallerid=\"%s\" <%s>\nset_var=TENANT=%s\n",
-			ep, ep, auth, tok, e.DisplayName, e.Number, e.TenantID)
+			ep, ep, auth, tok, callerName(e.DisplayName), e.Number, e.TenantID)
 		fmt.Fprintf(&b, "\n[%s]\ntype=aor\nmax_contacts=5\nremove_existing=yes\n", ep)
 		fmt.Fprintf(&b, "\n[%s]\ntype=auth\nauth_type=digest\nusername=%s\npassword=%s\n", auth, e.Number, e.Password)
 		// Dự phòng khi AstDB chưa có token: mật khẩu ngẫu nhiên không ai biết (token cũ bị từ chối).
