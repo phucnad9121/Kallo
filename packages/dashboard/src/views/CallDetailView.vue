@@ -92,7 +92,7 @@
                   :class="isAgent(seg.speaker) ? 'fa-solid fa-headset text-stone-800' : 'fa-solid fa-user text-stone-400'"
                   class="mr-1"
                 ></i>
-                {{ seg.speaker || 'Người nói' }}
+                {{ speakerLabel(seg.speaker) }}
               </span>
               <span class="font-mono text-stone-400">{{ formatSec(seg.start) }}</span>
             </div>
@@ -108,12 +108,6 @@
               {{ seg.text }}
             </div>
           </button>
-        </div>
-        <div
-          v-else-if="insight?.transcript"
-          class="text-sm text-stone-700 whitespace-pre-line bg-stone-50 border border-stone-200/80 rounded-2xl p-4 leading-relaxed"
-        >
-          {{ insight.transcript }}
         </div>
         <EmptyState
           v-else
@@ -141,12 +135,12 @@
               <div class="p-4 rounded-2xl bg-accent text-white">
                 <div class="text-xs text-white">Điểm Agent</div>
                 <div class="text-3xl font-extrabold mt-1">
-                  {{ insight.agent_score ?? 0 }}<span class="text-sm font-medium text-white"> / 10</span>
+                  {{ insight.score ?? '-' }}<span class="text-sm font-medium text-white"> / 10</span>
                 </div>
                 <div class="h-1.5 bg-white/25 rounded-full overflow-hidden mt-3">
                   <div
                     class="h-full bg-white rounded-full transition-all"
-                    :style="{ width: `${Math.min(100, Math.max(0, ((insight.agent_score ?? 0) / 10) * 100))}%` }"
+                    :style="{ width: `${Math.min(100, Math.max(0, ((insight.score ?? 0) / 10) * 100))}%` }"
                   ></div>
                 </div>
               </div>
@@ -168,20 +162,9 @@
                 <i class="fa-solid fa-file-lines text-stone-500"></i>
                 <span>Tóm tắt nội dung</span>
               </div>
-              <p class="text-sm text-stone-800 leading-relaxed">{{ insight.summary || '-' }}</p>
+              <p class="text-sm text-stone-800 leading-relaxed">{{ insight.summary?.map((s) => s.text).join(' ') || '-' }}</p>
             </div>
 
-            <!-- Agent Feedback -->
-            <div
-              v-if="insight.agent_feedback"
-              class="p-4 rounded-2xl bg-stone-100 border border-stone-200/80 space-y-1.5"
-            >
-              <div class="text-xs font-bold text-stone-800 uppercase flex items-center gap-1.5">
-                <i class="fa-solid fa-lightbulb text-stone-500"></i>
-                <span>Góp ý cải thiện Agent</span>
-              </div>
-              <p class="text-sm text-stone-700 leading-relaxed">{{ insight.agent_feedback }}</p>
-            </div>
           </div>
 
           <EmptyState
@@ -217,12 +200,10 @@ interface Segment {
 interface Insight {
   call_id: string;
   status: string;
-  transcript?: string;
   segments?: Segment[];
-  summary?: string;
+  summary?: { text: string }[];
   sentiment?: string;
-  agent_score?: number;
-  agent_feedback?: string;
+  score?: number | null;
 }
 
 const route = useRoute();
@@ -237,18 +218,12 @@ const playbackRate = ref(1);
 const insight = ref<Insight | null>(null);
 const reanalyzing = ref(false);
 
-const segments = computed<Segment[]>(() => {
-  if (insight.value?.segments?.length) return insight.value.segments;
-  if (insight.value?.transcript?.startsWith('[')) {
-    try {
-      const parsed = JSON.parse(insight.value.transcript);
-      if (Array.isArray(parsed)) return parsed;
-    } catch {
-      return [];
-    }
-  }
-  return [];
-});
+const segments = computed<Segment[]>(() => insight.value?.segments ?? []);
+
+function speakerLabel(speaker?: string) {
+  if (speaker === 'agent') return 'Nhân viên';
+  return speaker === 'customer' ? 'Khách' : 'Người nói';
+}
 
 function onTimeUpdate() {
   if (audioRef.value) currentTime.value = audioRef.value.currentTime;

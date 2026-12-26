@@ -8,7 +8,7 @@ else
 BASH_BIN := bash
 endif
 
-.PHONY: secrets firewall up down restart logs ps cli smoke smoke-restart ext-gen creds reload backup restore verify docs-lint load-test gen deploy
+.PHONY: secrets firewall up down restart logs ps cli smoke smoke-restart ext-gen creds reload backup restore verify docs-lint load-test gen deploy ai-eval
 
 secrets:        ## Sinh bí mật ngẫu nhiên cho .env (chỉ thay giá trị trống/mẫu)
 	$(BASH_BIN) scripts/gen-secrets.sh
@@ -70,6 +70,9 @@ docs-lint:      ## Kiểm tra ngân sách dòng tài liệu (không cần Docker
 
 verify:         ## Kiểm tra theo tầng (dùng LAYER="docs infra" để chọn tầng)
 	$(BASH_BIN) scripts/verify.sh $(LAYER)
+
+ai-eval:        ## Chấm chất lượng AI trên samples/ai (có tính tiền; đổi model: ARGS="-llm a,b")
+	$(BASH_BIN) scripts/ai-eval.sh $(ARGS)
 
 gen:            ## Sinh kiểu dữ liệu Go và client TypeScript từ contracts/
 	node scripts/gen-contracts.mjs
