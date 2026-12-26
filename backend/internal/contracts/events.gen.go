@@ -51,3 +51,11 @@ type CallRinging struct {
 	LinkedId string `json:"linked_id"`
 	Queue string `json:"queue,omitempty"`
 }
+
+type VideoUpdated struct {
+	AgentPresent bool `json:"agent_present"`
+	CallId string `json:"call_id"`
+	GuestPresent bool `json:"guest_present"`
+	OwnerUserId string `json:"owner_user_id"`
+	Status string `json:"status"`
+}
