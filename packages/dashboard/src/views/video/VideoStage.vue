@@ -10,7 +10,7 @@
   </EmptyState>
 
   <!-- Chuẩn bị: xem trước camera -->
-  <div v-else-if="v.phase.value !== 'live'" class="grid gap-6 lg:grid-cols-5 items-start">
+  <div v-else-if="v.phase.value !== 'live'" class="grid grid-cols-1 gap-6 lg:grid-cols-5 items-start">
     <div class="lg:col-span-3 relative aspect-video rounded-3xl overflow-hidden bg-stone-100 border border-stone-200">
       <TrackView v-if="v.local.camera.on" kind="video" :track="v.camera.value" muted mirror class="w-full h-full object-cover" />
       <div v-else class="w-full h-full flex flex-col items-center justify-center gap-2 text-stone-500">

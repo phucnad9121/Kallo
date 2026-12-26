@@ -1,8 +1,8 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      title="Quản lý Máy nhánh (Extensions)"
-      subtitle="Cấp phát tài khoản PJSIP nóng và tự động nạp lại Asterisk"
+      title="Máy nhánh"
+      subtitle="Tạo máy nhánh cho nhân viên, dùng được ngay sau khi tạo"
       icon="fa-solid fa-phone-volume"
     >
       <template #actions>
@@ -13,7 +13,7 @@
     </PageHeader>
 
     <!-- Bento KPI Strip -->
-    <div class="grid gap-4 sm:grid-cols-3">
+    <div class="tile-grid sm:grid-cols-3">
       <MetricTile
         hero
         label="Tổng số máy nhánh"
@@ -41,7 +41,7 @@
     </div>
 
     <!-- Bento 12-Col Layout -->
-    <div class="grid gap-6 lg:grid-cols-12 items-start">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
       <div class="lg:col-span-4">
         <BaseCard
           title="Cấp phát máy nhánh mới"
@@ -57,7 +57,7 @@
             />
             <BaseInput
               v-model="displayName"
-              label="Tên hiển thị Agent"
+              label="Tên hiển thị"
               placeholder="Ví dụ: Nguyễn Minh Quân"
               icon="fa-solid fa-user"
               required
@@ -77,7 +77,7 @@
           no-padding
         >
           <template #actions>
-            <div class="relative w-52">
+            <div class="relative w-52 max-w-full">
               <i class="fa-solid fa-magnifying-glass text-xs text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
               <input
                 v-model="search"
@@ -88,54 +88,28 @@
             </div>
           </template>
 
-          <div v-if="filtered.length" class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
-              <thead class="bg-stone-50/80 text-stone-500 text-xs uppercase border-b border-stone-100">
-                <tr>
-                  <th class="px-6 py-3.5">Máy nhánh</th>
-                  <th class="px-6 py-3.5">Tên hiển thị</th>
-                  <th class="px-6 py-3.5">Trạng thái</th>
-                  <th class="px-6 py-3.5 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-stone-100">
-                <tr v-for="ext in filtered" :key="ext.id" class="hover:bg-stone-50/70 transition">
-                  <td class="px-6 py-3.5">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-stone-100 text-stone-800 font-mono font-bold text-xs">
-                      <i class="fa-solid fa-phone text-[10px]"></i>
-                      {{ ext.number }}
-                    </span>
-                  </td>
-                  <td class="px-6 py-3.5">
-                    <div class="flex items-center gap-2.5">
-                      <span class="w-8 h-8 rounded-full bg-stone-100 text-stone-600 text-xs font-bold flex items-center justify-center shrink-0">
-                        {{ initials(ext.display_name) }}
-                      </span>
-                      <span class="text-stone-800 font-semibold">{{ ext.display_name }}</span>
-                    </div>
-                  </td>
-                  <td class="px-6 py-3.5">
-                    <BaseBadge
-                      :tone="ext.active ? 'success' : 'neutral'"
-                      :icon="ext.active ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-minus'"
-                    >
-                      {{ ext.active ? 'Hoạt động' : 'Tắt' }}
-                    </BaseBadge>
-                  </td>
-                  <td class="px-6 py-3.5 text-right">
-                    <BaseButton variant="danger" size="sm" icon="fa-solid fa-trash" @click="onDelete(ext.id)">
-                      Xóa
-                    </BaseButton>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <ul v-if="filtered.length" class="divide-y divide-stone-100">
+            <li v-for="ext in filtered" :key="ext.id" class="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 sm:px-6 py-3.5 hover:bg-stone-50/70 transition">
+              <div class="flex flex-1 basis-56 items-center gap-3 min-w-0">
+                <span class="w-9 h-9 rounded-full bg-stone-100 text-stone-600 text-xs font-bold flex items-center justify-center shrink-0">
+                  {{ initials(ext.display_name) }}
+                </span>
+                <span class="min-w-0 text-sm text-stone-800 font-semibold break-words">{{ ext.display_name }}</span>
+              </div>
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-stone-100 text-stone-800 font-mono font-bold text-xs">
+                <i class="fa-solid fa-phone text-[10px]"></i>{{ ext.number }}
+              </span>
+              <BaseBadge :tone="ext.active ? 'success' : 'neutral'" :icon="ext.active ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-minus'">
+                {{ ext.active ? 'Hoạt động' : 'Tắt' }}
+              </BaseBadge>
+              <IconButton danger class="ml-auto" icon="fa-solid fa-trash" :label="`Xóa máy nhánh ${ext.number}`" @click="onDelete(ext)" />
+            </li>
+          </ul>
           <EmptyState
             v-else
             icon="fa-solid fa-phone-slash"
             :title="items.length ? 'Không tìm thấy máy nhánh phù hợp' : 'Chưa có máy nhánh nào'"
-            :description="items.length ? 'Thử thay đổi từ khóa tìm kiếm.' : 'Điền số máy nhánh ở khung bên trái để cấp phát tài khoản đầu tiên.'"
+            :description="items.length ? 'Thử thay đổi từ khóa tìm kiếm.' : 'Điền số máy nhánh ở khung Cấp phát máy nhánh mới để tạo máy đầu tiên.'"
           />
         </BaseCard>
       </div>
@@ -151,6 +125,7 @@ import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
 import BaseInput from '../components/ui/BaseInput.vue';
+import IconButton from '../components/ui/IconButton.vue';
 import MetricTile from '../components/ui/MetricTile.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 
@@ -209,10 +184,11 @@ async function onCreate() {
   }
 }
 
-async function onDelete(id: string) {
+async function onDelete(ext: Extension) {
+  if (!confirm(`Xóa máy nhánh ${ext.number} (${ext.display_name})? Điện thoại đang dùng máy này sẽ mất kết nối.`)) return;
   error.value = '';
   try {
-    await api.deleteExtension(id);
+    await api.deleteExtension(ext.id);
     await load();
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);

@@ -42,7 +42,7 @@
 
     <!-- Inline Add Customer Drawer -->
     <BaseCard v-if="showAddForm" class="workspace-add-form !h-auto shrink-0" title="Thêm hồ sơ khách hàng mới" icon="fa-solid fa-user-plus">
-      <form @submit.prevent="addCustomer" class="grid gap-3 sm:grid-cols-5 items-end">
+      <form @submit.prevent="addCustomer" class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5 items-end">
         <BaseInput v-model="newCust.name" label="Họ và tên" placeholder="Nguyễn Văn A" icon="fa-solid fa-user" required />
         <BaseInput v-model="newCust.phone" label="Số điện thoại / Ext" placeholder="102" icon="fa-solid fa-phone" required />
         <BaseInput v-model="newCust.company" label="Công ty" placeholder="Công ty ABC" icon="fa-solid fa-building" />
@@ -56,7 +56,7 @@
     </BaseCard>
 
     <!-- Hai cột phụ cố định, ưu tiên chiều rộng cho hồ sơ ở giữa. -->
-    <div class="workspace-columns grid gap-4 items-start lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px] 2xl:grid-cols-[270px_minmax(0,1fr)_320px]">
+    <div class="workspace-columns grid grid-cols-1 gap-4 items-start lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px] 2xl:grid-cols-[270px_minmax(0,1fr)_320px]">
       <aside aria-label="Danh sách khách hàng" class="workspace-directory order-2 xl:order-1 min-w-0 bg-white border border-stone-200 rounded-3xl overflow-hidden flex flex-col xl:sticky xl:top-5">
         <div class="shrink-0 p-4 border-b border-stone-100 space-y-3">
           <div class="flex items-center justify-between">
@@ -78,7 +78,7 @@
               :key="t"
               type="button"
               @click="tierFilter = t"
-              class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition"
+              class="px-2 py-1.5 rounded-full text-[11px] font-semibold transition"
               :class="tierFilter === t ? 'bg-accent text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 hover:text-accent-ink'"
             >
               {{ t }}
@@ -181,19 +181,19 @@
             </div>
           </div>
 
-          <nav aria-label="Nội dung chăm sóc khách hàng" class="flex flex-wrap gap-1 p-1 bg-stone-100/80 rounded-2xl">
+          <nav aria-label="Nội dung chăm sóc khách hàng" class="flex gap-1 p-1 bg-stone-100/80 rounded-2xl">
             <button
               v-for="tab in activityTabs"
               :key="tab.id"
               type="button"
               :aria-pressed="activePanel === tab.id"
-              class="flex flex-1 items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              class="flex flex-1 items-center justify-center gap-1.5 px-1.5 sm:px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
               :class="activePanel === tab.id ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-900'"
               @click="activePanel = tab.id"
             >
-              <i :class="tab.icon"></i>
+              <i :class="tab.icon" class="hidden sm:inline"></i>
               {{ tab.label }}
-              <span v-if="tab.id === 'callbacks' && pendingCallbacks.length" class="rounded-full bg-amber-100 text-amber-800 px-1.5 py-0.5 text-[10px]">{{ pendingCallbacks.length }}</span>
+              <span v-if="tab.id === 'callbacks' && pendingCallbacks.length" class="rounded-full bg-amber-100 text-amber-800 px-1.5 py-0.5 text-[11px]">{{ pendingCallbacks.length }}</span>
             </button>
           </nav>
 
@@ -248,16 +248,16 @@
                   <div class="font-mono font-semibold text-stone-800">
                     {{ call.caller }} <i class="fa-solid fa-arrow-right text-[10px] text-stone-400 mx-1"></i> {{ call.callee }}
                   </div>
-                  <div class="text-[11px] text-stone-400 mt-0.5">{{ formatDate(call.ended_at) }} · {{ call.duration }}s</div>
+                  <div class="text-[11px] text-stone-500 mt-0.5">{{ dateTime(call.ended_at) }}, {{ clock(call.duration) }}</div>
                 </div>
                 <div class="flex items-center gap-2">
-                  <BaseBadge :tone="call.disposition === 'ANSWERED' ? 'success' : 'warning'">
-                    {{ callStatusLabel(call.disposition) }}
+                  <BaseBadge :tone="dispositionLook(call.disposition).tone" :icon="dispositionLook(call.disposition).icon">
+                    {{ dispositionLook(call.disposition).label }}
                   </BaseBadge>
                   <RouterLink
                     :to="'/app/calls/' + call.id"
-                    class="w-7 h-7 rounded-full bg-stone-100 text-stone-800 hover:bg-accent hover:text-white flex items-center justify-center transition"
-                    title="Nghe lại & Xem AI"
+                    class="w-9 h-9 shrink-0 rounded-full bg-white border border-stone-200 text-stone-800 hover:bg-accent hover:text-white flex items-center justify-center transition"
+                    title="Nghe lại và xem phân tích" aria-label="Nghe lại và xem phân tích"
                   >
                     <i class="fa-solid fa-play text-[10px]"></i>
                   </RouterLink>
@@ -294,9 +294,9 @@
                 <div class="min-w-0">
                   <div class="font-mono font-bold text-stone-900">
                     {{ cb.caller }}
-                    <span class="text-[10px] font-sans font-semibold text-amber-700 ml-1">({{ callStatusLabel(cb.disposition) }})</span>
+                    <span class="text-[11px] font-sans font-medium text-amber-700 ml-1">{{ dispositionLook(cb.disposition).label }}</span>
                   </div>
-                  <div class="text-[11px] text-stone-500 mt-0.5">{{ formatDate(cb.missed_at) }}</div>
+                  <div class="text-[11px] text-stone-500 mt-0.5">{{ dateTime(cb.missed_at) }}</div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
                   <BaseButton size="sm" icon="fa-solid fa-phone" @click="callNumber(cb.caller)">Gọi lại</BaseButton>
@@ -304,7 +304,7 @@
                     type="button"
                     @click="completeCallback(cb.call_id)"
                     title="Đánh dấu đã gọi lại"
-                    class="w-8 h-8 rounded-full bg-white border border-stone-200 hover:border-accent hover:text-accent-ink text-stone-500 flex items-center justify-center transition"
+                    aria-label="Đánh dấu đã gọi lại" class="w-9 h-9 rounded-full bg-white border border-stone-200 hover:border-accent hover:text-accent-ink text-stone-500 flex items-center justify-center transition"
                   >
                     <i class="fa-solid fa-check text-xs"></i>
                   </button>
@@ -567,7 +567,7 @@
               @check="sp.checkMicrophone()"
             />
             <p v-if="sp.transferStatus" role="status" aria-live="polite" class="text-xs rounded-2xl border border-stone-200 p-3">{{ sp.transferStatus.message }}</p>
-            <BaseButton variant="ghost" size="sm" icon="fa-solid fa-file-arrow-down" @click="sp.downloadDiagnostics()">Tải chẩn đoán cuộc gọi</BaseButton>
+            <BaseButton variant="ghost" size="sm" icon="fa-solid fa-file-arrow-down" class="w-full" @click="sp.downloadDiagnostics()">Tải chẩn đoán cuộc gọi</BaseButton>
             <div
               v-if="sp.errorMsg"
               class="text-xs text-red-700 bg-red-50 border border-red-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2"
@@ -587,6 +587,8 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { apiFetch } from '../api/client';
 import { useSoftphoneStore } from '../stores/softphone';
+import { clock, dateTime } from '../components/ai/labels';
+import { dispositionLook } from '../components/ui/disposition';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
@@ -697,10 +699,6 @@ const activityTabs = [
   { id: 'callbacks', label: 'Cần gọi lại', icon: 'fa-solid fa-phone-volume' },
 ] as const;
 
-function callStatusLabel(status: string) {
-  return ({ ANSWERED: 'Đã nghe', NO_ANSWER: 'Không trả lời', BUSY: 'Máy bận',
-    FAILED: 'Thất bại', CANCELLED: 'Đã hủy', CANCELED: 'Đã hủy' } as Record<string, string>)[status] || status;
-}
 
 watch([() => sp.isOnline, () => sp.activeCall?.id], () => {
   showKeypad.value = false;
@@ -829,9 +827,6 @@ function pressKey(d: string) {
   }
 }
 
-function formatDate(s: string) {
-  return s ? new Date(s).toLocaleString('vi-VN') : '-';
-}
 
 async function loadRecentCalls() {
   const res = await apiFetch<{ items: CallLog[] }>('/calls?page=1&page_size=30').catch(() => ({ items: [] }));

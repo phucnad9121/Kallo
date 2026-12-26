@@ -4,7 +4,7 @@
     <BaseCard v-if="!isPlatform" title="Không có quyền" icon="fa-solid fa-lock">
       <p class="text-sm text-stone-600">Chỉ quản trị viên của tenant mặc định (nhà vận hành tổng đài) mới quản lý được danh sách doanh nghiệp.</p>
     </BaseCard>
-    <div v-else class="grid gap-6 lg:grid-cols-12 items-start">
+    <div v-else class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
       <BaseCard class="lg:col-span-5" title="Thêm doanh nghiệp" icon="fa-solid fa-plus">
         <form class="space-y-3.5" @submit.prevent="create">
           <BaseInput v-model="form.id" label="Mã tenant" placeholder="acme" required />
@@ -25,18 +25,16 @@
         <table v-if="tenants.length" class="w-full text-sm text-left">
           <thead class="bg-[#FAFAF9] text-xs text-stone-500 uppercase border-b border-stone-100">
             <tr>
-              <th class="px-5 py-3">Mã</th>
-              <th class="px-5 py-3">Tên</th>
-              <th class="px-5 py-3">Domain SIP</th>
-              <th class="px-5 py-3">Ngày tạo</th>
+              <th class="px-4 py-3">Doanh nghiệp</th>
+              <th class="hidden sm:table-cell px-4 py-3">Domain SIP</th>
+              <th class="px-4 py-3">Ngày tạo</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-stone-100">
             <tr v-for="t in tenants" :key="t.id">
-              <td class="px-5 py-3 font-mono font-bold text-stone-800">{{ t.id }}</td>
-              <td class="px-5 py-3 text-stone-700">{{ t.name }}</td>
-              <td class="px-5 py-3 font-mono text-stone-600">{{ t.sip_domain }}</td>
-              <td class="px-5 py-3 text-stone-500">{{ new Date(t.created_at).toLocaleDateString('vi-VN') }}</td>
+              <td class="px-4 py-3"><div class="text-stone-800 font-semibold">{{ t.name }}</div><div class="font-mono text-xs text-stone-500">{{ t.id }}<span class="sm:hidden block">{{ t.sip_domain }}</span></div></td>
+              <td class="hidden sm:table-cell px-4 py-3 font-mono text-[13px] text-stone-600">{{ t.sip_domain }}</td>
+              <td class="px-4 py-3 text-stone-500">{{ new Date(t.created_at).toLocaleDateString('vi-VN') }}</td>
             </tr>
           </tbody>
         </table>

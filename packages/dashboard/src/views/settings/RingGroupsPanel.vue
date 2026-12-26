@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <PageHeader title="Ring Group" icon="fa-solid fa-people-group" subtitle="Một số nội bộ 700-799 đổ chuông nhiều máy nhánh: cùng lúc hoặc lần lượt." />
-    <div class="grid gap-6 lg:grid-cols-12 items-start">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
       <BaseCard class="lg:col-span-5" :title="editing ? `Sửa nhóm ${form.number}` : 'Tạo ring group'" icon="fa-solid fa-users-viewfinder">
         <form class="space-y-3.5" @submit.prevent="save">
           <div class="grid grid-cols-3 gap-2">

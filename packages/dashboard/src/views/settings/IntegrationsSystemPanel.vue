@@ -4,16 +4,16 @@
 
     <!-- 1. CRM / Webhook / Webphone SDK: mô tả đúng API tích hợp đang chạy -->
     <template v-if="section === 'integrations'">
-      <div class="grid gap-6 lg:grid-cols-2">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <BaseCard title="API & Webhook cho CRM" subtitle="CRM tự đăng ký webhook qua API tích hợp" icon="fa-solid fa-plug">
           <dl class="space-y-4 text-xs">
             <div>
               <dt class="font-semibold text-stone-500 uppercase text-[11px]">Xác thực</dt>
-              <dd class="mt-1 font-mono text-stone-800">Authorization: Bearer &lt;API key vai trò integration&gt;</dd>
+              <dd class="mt-1 font-mono text-stone-800 [overflow-wrap:anywhere]">Authorization: Bearer &lt;API key vai trò integration&gt;</dd>
             </div>
             <div>
               <dt class="font-semibold text-stone-500 uppercase text-[11px]">Đăng ký webhook</dt>
-              <dd class="mt-1 font-mono text-stone-800">POST {{ apiBase }}/integration/webhooks</dd>
+              <dd class="mt-1 font-mono text-stone-800 [overflow-wrap:anywhere]">POST {{ apiBase }}/integration/webhooks</dd>
             </div>
             <div>
               <dt class="font-semibold text-stone-500 uppercase text-[11px]">Sự kiện được gửi</dt>
@@ -24,7 +24,7 @@
             </div>
             <div>
               <dt class="font-semibold text-stone-500 uppercase text-[11px]">Chữ ký</dt>
-              <dd class="mt-1 font-mono text-stone-800">X-Kallo-Signature: t=&lt;unix&gt;,v1=HMAC-SHA256(secret, "t.body")</dd>
+              <dd class="mt-1 font-mono text-stone-800 [overflow-wrap:anywhere]">X-Kallo-Signature: t=&lt;unix&gt;,v1=HMAC-SHA256(secret, "t.body")</dd>
             </div>
           </dl>
         </BaseCard>
@@ -36,7 +36,7 @@
             </BaseButton>
           </template>
           <pre class="text-xs font-mono bg-stone-100 border border-stone-200 text-stone-700 p-4 rounded-2xl overflow-auto leading-relaxed">{{ sdkSnippet }}</pre>
-          <p class="mt-3 text-[11px] text-stone-500">
+          <p class="mt-3 text-xs text-stone-500 [overflow-wrap:anywhere]">
             token-url là endpoint phía bạn trả voice-token (gọi tới <span class="font-mono">/integration/extensions/{số}/voice-token</span>);
             token là Bearer phiên đăng nhập của trang nhúng. Dùng trong CRM: cài npm <span class="font-mono">@kallo/voice-sdk</span>.
           </p>
@@ -49,7 +49,7 @@
             </BaseButton>
           </template>
           <pre class="text-xs font-mono bg-stone-100 border border-stone-200 text-stone-700 p-4 rounded-2xl overflow-auto leading-relaxed">{{ insightSnippet }}</pre>
-          <p class="mt-3 text-[11px] text-stone-500">
+          <p class="mt-3 text-xs text-stone-500 [overflow-wrap:anywhere]">
             token-url là endpoint phía bạn: kiểm tra quyền của người đang đăng nhập, dùng API key gọi
             <span class="font-mono">/ai/analyses/{id}/widget-token</span> rồi trả nguyên kết quả. API key không được đưa xuống trình duyệt.
           </p>
@@ -88,7 +88,7 @@ type Item = { icon: string; title: string; detail: string };
 const InfoList = defineComponent({
   props: { items: { type: Array as () => Item[], required: true } },
   setup: (p) => () =>
-    h('ul', { class: 'grid gap-3 sm:grid-cols-2 text-xs' }, p.items.map((it) =>
+    h('ul', { class: 'grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs' }, p.items.map((it) =>
       h('li', { class: 'p-4 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 flex gap-3' }, [
         h('i', { class: `${it.icon} mt-0.5 text-stone-500` }),
         h('div', [

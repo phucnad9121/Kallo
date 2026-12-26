@@ -58,19 +58,15 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { ReportDay } from '../../api/ai';
+import { countAxis } from '../ui/axis';
 import { dateText } from './labels';
 
 const props = defineProps<{ days: ReportDay[] }>();
 defineEmits<{ pick: [date: string] }>();
 
 const hovered = ref(-1);
-// Trục chỉ dùng mốc nguyên vì đơn vị là số cuộc gọi.
-const step = computed(() => {
-  const max = Math.max(1, ...props.days.map((d) => d.total));
-  const unit = 10 ** Math.floor(Math.log10(Math.max(1, max / 4)));
-  return [1, 2, 5, 10].map((m) => m * unit).find((s) => s * 4 >= max)!;
-});
-const top = computed(() => Math.max(1, Math.ceil(Math.max(1, ...props.days.map((d) => d.total)) / step.value)) * step.value);
-const ticks = computed(() => Array.from({ length: Math.round(top.value / step.value) + 1 }, (_, i) => i * step.value));
-const labelEvery = computed(() => Math.ceil(props.days.length / 8));
+const axis = computed(() => countAxis(Math.max(...props.days.map((d) => d.total))));
+const top = computed(() => axis.value.top);
+const ticks = computed(() => axis.value.ticks);
+const labelEvery = computed(() => Math.ceil(props.days.length / 6));
 </script>

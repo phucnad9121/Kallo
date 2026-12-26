@@ -31,7 +31,7 @@
           <button
             v-if="editing !== seg.id"
             type="button"
-            class="px-1 text-stone-400 hover:text-accent-ink opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            class="p-1.5 -my-1.5 text-stone-400 hover:text-accent-ink [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
             :aria-label="`Sửa câu tại ${clock(seg.start)}`"
             @click="startEdit(seg)"
           >
@@ -49,7 +49,7 @@
         <button
           v-else
           type="button"
-          class="max-w-[88%] px-4 py-3 rounded-2xl border border-stone-200 text-left text-sm leading-relaxed text-stone-900 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          class="max-w-[88%] px-4 py-3 rounded-2xl border border-stone-200 text-left text-sm leading-relaxed text-stone-900 [overflow-wrap:anywhere] transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           :class="[
             seg.speaker === 'agent' ? 'bg-stone-100 rounded-tr-sm' : 'bg-white rounded-tl-sm',
             active === seg.id ? 'ring-2 ring-accent border-accent' : 'hover:border-stone-400',

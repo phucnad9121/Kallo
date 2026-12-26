@@ -22,7 +22,7 @@
           </span>
         </RouterLink>
 
-        <nav class="hidden md:flex items-center gap-1 text-[13px] font-medium text-stone-600">
+        <nav class="hidden lg:flex items-center gap-1 text-[13px] font-medium text-stone-600">
           <a href="#platform" class="px-3.5 py-1.5 rounded-full hover:text-accent-ink hover:bg-stone-100 transition">Nền tảng</a>
           <a href="#bento" class="px-3.5 py-1.5 rounded-full hover:text-accent-ink hover:bg-stone-100 transition">Tính năng</a>
           <a href="#sdk" class="px-3.5 py-1.5 rounded-full hover:text-accent-ink hover:bg-stone-100 transition">Webphone SDK</a>
@@ -72,13 +72,13 @@
 
         <div class="relative max-w-[1100px] mx-auto text-center space-y-7">
           <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 border border-stone-200 text-stone-600 text-xs font-medium shadow-2xs">
-            <span class="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse"></span>
+            <span class="w-1.5 h-1.5 shrink-0 rounded-full bg-green-500 animate-pulse"></span>
             <span>Kallo Agents &amp; Contact Center · WebRTC + AI Voice Insights</span>
           </div>
 
-          <h1 class="text-4xl sm:text-6xl lg:text-[64px] font-light tracking-[-0.035em] text-stone-800 leading-[1.06] max-w-4xl mx-auto">
-            <span class="block overflow-hidden"><span class="stagger-word delay-1 block">Tổng đài ảo <strong class="font-semibold">thông minh</strong></span></span>
-            <span class="block overflow-hidden"><span class="stagger-word delay-2 block">cho mọi cuộc hội thoại khách hàng.</span></span>
+          <h1 class="text-4xl sm:text-6xl lg:text-[64px] font-light tracking-[-0.035em] text-stone-800 leading-[1.15] max-w-5xl mx-auto">
+            <span class="block overflow-hidden pt-[0.12em] pb-[0.2em] -mb-[0.2em] -mt-[0.12em]"><span class="stagger-word delay-1 block">Tổng đài ảo <strong class="font-semibold">thông minh</strong></span></span>
+            <span class="block overflow-hidden pt-[0.12em] pb-[0.2em] -mb-[0.2em] -mt-[0.12em]"><span class="stagger-word delay-2 block [text-wrap:balance]">cho mọi cuộc hội&nbsp;thoại khách&nbsp;hàng.</span></span>
           </h1>
 
           <p class="stagger-fade delay-3 text-base sm:text-lg text-stone-500 font-normal leading-relaxed max-w-2xl mx-auto">
@@ -142,7 +142,7 @@
               </div>
 
               <!-- Stage Body: Interactive Acoustic Orb + Live CRM & AI Transcript -->
-              <div class="relative grid md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-stone-100">
+              <div class="relative grid grid-cols-1 md:grid-cols-12 divide-y md:divide-y-0 md:divide-x divide-stone-100">
                 <!-- Left: Acoustic Voice Orb & Play Control -->
                 <div class="md:col-span-5 p-7 flex flex-col items-center justify-between gap-6 bg-gradient-to-b from-white to-[#FAFAF9]">
                   <div class="w-full flex items-center justify-between text-xs text-stone-500">
@@ -162,7 +162,7 @@
                     <span class="orb-ring orb-ring-2"></span>
                     <span class="orb-core flex flex-col items-center justify-center text-white">
                       <i :class="playingDemo ? 'fa-solid fa-pause' : 'fa-solid fa-play'" class="text-xl mb-1"></i>
-                      <span class="text-[10px] font-semibold tracking-wide uppercase">
+                      <span class="text-[11px] font-semibold">
                         {{ playingDemo ? 'Tạm dừng' : 'Nghe luồng' }}
                       </span>
                     </span>
@@ -211,7 +211,7 @@
                           : 'bg-[#FAFAF9] text-stone-700 border-stone-200/70'
                       "
                     >
-                      <div class="flex items-center justify-between mb-1 text-[10px]">
+                      <div class="flex items-center justify-between mb-1 text-[11px]">
                         <span class="font-bold uppercase tracking-wide" :class="playingDemo && demoStep === lIdx ? 'text-accent-ink' : 'text-stone-400'">
                           {{ line.speaker }}
                         </span>
@@ -277,7 +277,7 @@
             </h2>
           </div>
 
-          <div class="grid lg:grid-cols-2 border border-stone-200/90 rounded-[28px] overflow-hidden bg-white divide-y lg:divide-y-0 lg:divide-x divide-stone-200/90">
+          <div class="grid grid-cols-1 lg:grid-cols-2 border border-stone-200/90 rounded-[28px] overflow-hidden bg-white divide-y lg:divide-y-0 lg:divide-x divide-stone-200/90">
             <!-- Pillar 1: Kallo Voice & AI -->
             <div class="scroll-reveal spotlight-card p-8 sm:p-10 flex flex-col justify-between gap-8" @mousemove="handleSpotlightMove">
               <div class="space-y-4">
@@ -318,7 +318,7 @@
                   Không gian làm việc 3 cột tập trung cho Agent &amp; Quản lý
                 </h3>
                 <p class="text-sm text-stone-500 leading-relaxed">
-                  Học hỏi luồng thao tác mượt mà của OMICRM: danh bạ khách hàng, hồ sơ Screen Pop, ghi chú chăm sóc, lịch sử CDR và bàn phím Softphone nằm gọn trong một màn hình duy nhất — không cần nhảy tab.
+                  Danh bạ khách hàng, hồ sơ Screen Pop, ghi chú chăm sóc, lịch sử cuộc gọi và bàn phím Softphone nằm gọn trong một màn hình duy nhất — không cần nhảy tab.
                 </p>
               </div>
 
@@ -355,7 +355,7 @@
             </RouterLink>
           </div>
 
-          <div class="grid gap-4 lg:grid-cols-12">
+          <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <!-- Bento 1 (7 cols) -->
             <div
               class="scroll-reveal spotlight-card lg:col-span-7 rounded-3xl bg-[#F5F5F4] border border-stone-200/80 p-7 flex flex-col justify-between gap-6"
@@ -455,9 +455,9 @@
 
       <!-- SECTION 04.5: LIVE WEBPHONE SDK EMBED (widget thật, nhúng bằng 1 thẻ) -->
       <section id="sdk" class="py-24 px-6 bg-[#FDFCFC] border-b border-stone-200/80">
-        <div class="max-w-[1240px] mx-auto grid gap-12 lg:grid-cols-12 items-start">
+        <div class="max-w-[1240px] mx-auto grid grid-cols-1 gap-12 lg:grid-cols-12 items-start">
           <!-- Left: Giải thích + mã nhúng -->
-          <div class="lg:col-span-5 space-y-7">
+          <div class="lg:col-span-5 min-w-0 space-y-7">
             <div class="scroll-reveal space-y-3">
               <div class="text-xs font-semibold uppercase tracking-[0.16em] text-stone-400">Webphone SDK</div>
               <h2 class="text-3xl sm:text-4xl font-light tracking-[-0.03em] text-stone-800 leading-tight">
@@ -477,7 +477,7 @@
                     :key="t.id"
                     type="button"
                     @click="sdkCodeTab = t.id"
-                    class="px-3 py-1 rounded-full text-[11px] font-semibold transition"
+                    class="px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition"
                     :class="sdkCodeTab === t.id ? 'bg-white text-accent-ink' : 'text-stone-500 hover:text-stone-800'"
                   >
                     {{ t.label }}
@@ -486,7 +486,7 @@
                 <button
                   type="button"
                   @click="copySdkCode"
-                  class="text-[11px] font-semibold text-stone-500 hover:text-stone-800 inline-flex items-center gap-1.5 transition"
+                  class="shrink-0 whitespace-nowrap py-1.5 text-[11px] font-semibold text-stone-500 hover:text-stone-800 inline-flex items-center gap-1.5 transition"
                 >
                   <i :class="sdkCopied ? 'fa-solid fa-check' : 'fa-regular fa-copy'"></i>
                   <span>{{ sdkCopied ? 'Đã chép' : 'Sao chép' }}</span>
@@ -527,7 +527,7 @@
                 </span>
               </div>
 
-              <div class="grid md:grid-cols-12">
+              <div class="grid grid-cols-1 md:grid-cols-12">
                 <!-- Website khách hàng giả lập -->
                 <div class="md:col-span-6 p-5 space-y-3 border-b md:border-b-0 md:border-r border-stone-100">
                   <div class="text-[11px] font-semibold uppercase tracking-wider text-stone-400">CRM của doanh nghiệp</div>
@@ -551,7 +551,7 @@
                   </div>
 
                   <!-- Nhật ký sự kiện SDK thật -->
-                  <div class="rounded-2xl bg-stone-100 border border-stone-200 text-stone-600 p-3 font-mono text-[10.5px] leading-relaxed h-32 overflow-auto">
+                  <div class="rounded-2xl bg-stone-100 border border-stone-200 text-stone-600 p-3 font-mono text-[11px] leading-relaxed h-32 overflow-auto">
                     <div class="text-stone-500 mb-1">Nhật ký sự kiện &lt;voice-widget&gt;</div>
                     <div v-for="(ev, i) in sdkEvents" :key="i">
                       <span class="text-stone-500">{{ ev.at }}</span>
@@ -586,7 +586,7 @@
             </h2>
           </div>
 
-          <div class="grid gap-10 lg:grid-cols-12 items-start">
+          <div class="grid grid-cols-1 gap-10 lg:grid-cols-12 items-start">
             <!-- Left Scrolling Chapters -->
             <div class="lg:col-span-5 space-y-3">
               <div
@@ -719,7 +719,7 @@
         </div>
       </section>
 
-      <!-- SECTION 06: USE-CASE & INDUSTRY GALLERY (OMICRM + ElevenLabs Proof Cards) -->
+      <!-- SECTION 06: USE-CASE & INDUSTRY GALLERY -->
       <section id="cases" class="py-24 px-6 bg-[#FDFCFC] border-b border-stone-200/80">
         <div class="max-w-[1240px] mx-auto space-y-12">
           <div class="scroll-reveal max-w-2xl space-y-2.5">
@@ -729,7 +729,7 @@
             </h2>
           </div>
 
-          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div
               v-for="u in useCases"
               :key="u.title"
@@ -779,12 +779,12 @@
                 :class="billing === 'year' ? 'bg-accent text-white shadow-2xs' : 'text-stone-500'"
               >
                 <span>Theo năm</span>
-                <span class="text-[10px] opacity-80">-20%</span>
+                <span class="text-[11px] opacity-80">-20%</span>
               </button>
             </div>
           </div>
 
-          <div class="grid gap-5 lg:grid-cols-3 items-stretch">
+          <div class="grid grid-cols-1 gap-5 lg:grid-cols-3 items-stretch">
             <div
               v-for="plan in plans"
               :key="plan.name"
@@ -868,7 +868,7 @@
     <!-- FOOTER: Crisp Multi-Column Editorial Sitemap -->
     <footer class="bg-white border-t border-stone-200/80 pt-14 pb-8 px-6">
       <div class="max-w-[1240px] mx-auto space-y-10">
-        <div class="grid gap-10 md:grid-cols-12 text-xs">
+        <div class="grid grid-cols-1 gap-10 md:grid-cols-12 text-xs">
           <div class="md:col-span-4 space-y-4">
             <div class="flex items-center gap-2.5">
               <BrandLogo class="h-8" />
@@ -876,10 +876,6 @@
             <p class="text-stone-500 leading-relaxed max-w-xs">
               Nền tảng Tổng đài ảo WebRTC &amp; CRM tích hợp AI Voice Insights dành cho doanh nghiệp hiện đại.
             </p>
-            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F5F5F4] text-stone-600 font-medium">
-              <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
-              <span>All systems operational</span>
-            </div>
           </div>
 
           <div class="md:col-span-2 space-y-2.5">
@@ -915,7 +911,7 @@
 
         <div class="pt-6 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-4 text-[11px] text-stone-400">
           <div>© 2026 Kallo Contact Center. All rights reserved.</div>
-          <div class="font-mono">Asterisk 20 · Coturn · Go Realtime Core · PostgreSQL · Vue 3 · Groq AI</div>
+          <div class="font-mono">Asterisk 22 · Coturn · Go Realtime Core · PostgreSQL · Vue 3 · Groq AI</div>
         </div>
       </div>
     </footer>
@@ -1026,7 +1022,7 @@ function selectScenario(idx: number) {
 }
 
 const stackLogos = [
-  { icon: 'fa-solid fa-phone-volume', name: 'Asterisk 20 PJSIP' },
+  { icon: 'fa-solid fa-phone-volume', name: 'Asterisk 22 PJSIP' },
   { icon: 'fa-solid fa-shield-halved', name: 'WebRTC DTLS-SRTP' },
   { icon: 'fa-solid fa-tower-broadcast', name: 'Coturn TURN Relay' },
   { icon: 'fa-solid fa-bolt', name: 'Go Realtime Hub' },

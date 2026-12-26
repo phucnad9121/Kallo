@@ -26,6 +26,18 @@
   --kallo-shadow-float: 0 8px 24px rgba(10, 10, 10, 0.08);
 }
 
+@layer components {
+  /* Hàng ô số liệu: điện thoại xếp 2 cột, số ô lẻ thì ô đầu chiếm cả hàng. */
+  .tile-grid {
+    @apply grid grid-cols-2 gap-3 sm:gap-4;
+  }
+  @media (max-width: 639px) {
+    .tile-grid > :first-child:nth-last-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
 @layer base {
   html {
     font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;

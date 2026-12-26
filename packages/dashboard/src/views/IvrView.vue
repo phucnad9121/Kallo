@@ -13,7 +13,7 @@
     </PageHeader>
 
     <!-- Bento KPI Strip -->
-    <div class="grid gap-4 sm:grid-cols-3">
+    <div class="tile-grid sm:grid-cols-3">
       <MetricTile
         hero
         label="Số đầu vào IVR"
@@ -33,14 +33,14 @@
     </div>
 
     <!-- Bento 12-Col Flow Builder + Dialplan Preview -->
-    <div class="grid gap-6 lg:grid-cols-12 items-start">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
       <BaseCard
         class="lg:col-span-6"
         title="Trình thiết lập kịch bản IVR"
         icon="fa-solid fa-sliders"
       >
         <div class="space-y-5">
-          <div class="grid gap-4 sm:grid-cols-2">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <BaseInput
               v-model="entryExten"
               label="Số đầu vào IVR"

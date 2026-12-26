@@ -24,7 +24,7 @@
           <input
             v-model="globalSearch"
             type="text"
-            placeholder="Tìm kiếm cuộc gọi, máy nhánh, khách hàng..."
+            placeholder="Tìm cuộc gọi theo số điện thoại hoặc máy nhánh"
             @keyup.enter="onGlobalSearch"
             class="w-full bg-transparent text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none"
           />
@@ -86,7 +86,7 @@
     </header>
 
     <!-- Body: Dual-Rail Left Nav + Full-Height Floating White Content Sheet -->
-    <div class="app-body flex-1 flex gap-3.5 px-4 pb-4 min-h-[calc(100vh-3.5rem)]">
+    <div class="app-body flex-1 flex gap-3.5 px-2.5 sm:px-4 pb-4 min-h-[calc(100vh-3.5rem)]">
       <!-- RAIL 1: Circular Icon Rail (Desktop) -->
       <aside class="hidden lg:flex flex-col items-center gap-1.5 pt-1 w-[72px] shrink-0 sticky top-14 h-[calc(100vh-4.5rem)]">
         <RouterLink
@@ -108,7 +108,7 @@
           >
             <i :class="mod.icon" class="text-[15px]"></i>
           </span>
-          <span class="text-[10px] font-bold uppercase tracking-wide leading-none">{{ mod.short }}</span>
+          <span class="text-[11px] font-semibold leading-none whitespace-nowrap">{{ mod.short }}</span>
         </RouterLink>
 
         <div class="mt-auto pb-1">
@@ -198,6 +198,11 @@
         v-if="mobileOpen"
         class="lg:hidden fixed inset-x-3 top-[68px] z-40 bg-white rounded-2xl border border-stone-200 shadow-xl p-4 space-y-3 max-h-[80vh] overflow-y-auto"
       >
+        <!-- Ô tìm kiếm và đăng xuất trên thanh đầu bị ẩn ở màn hình nhỏ nên có thêm ở đây. -->
+        <form class="md:hidden h-11 flex items-center gap-2.5 border border-stone-200 rounded-full px-4 focus-within:border-accent" @submit.prevent="onGlobalSearch">
+          <i class="fa-solid fa-magnifying-glass text-sm text-stone-400"></i>
+          <input v-model="globalSearch" type="search" aria-label="Tìm cuộc gọi" placeholder="Tìm theo số điện thoại" class="w-full min-w-0 bg-transparent text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none" />
+        </form>
         <div class="space-y-1">
           <RouterLink
             v-for="mod in iconModules"
@@ -228,19 +233,24 @@
             </RouterLink>
           </div>
         </div>
+
+        <div class="sm:hidden pt-3 border-t border-stone-100 flex items-center justify-between gap-3">
+          <span class="min-w-0 truncate px-3 text-[13px] text-stone-600">{{ auth.email }}</span>
+          <BaseButton variant="danger" size="sm" icon="fa-solid fa-right-from-bracket" @click="onLogout">Đăng xuất</BaseButton>
+        </div>
       </div>
 
       <!-- MAIN FLOATING WHITE SHEET (Full Viewport Height) -->
-      <main class="app-content flex-1 min-w-0 bg-white rounded-2xl border border-stone-200/80 shadow-[0_1px_3px_rgba(10,10,10,0.04)] p-6 sm:p-7 flex flex-col min-h-[calc(100vh-4.5rem)]">
+      <main class="app-content flex-1 min-w-0 bg-white rounded-2xl border border-stone-200/80 shadow-[0_1px_3px_rgba(10,10,10,0.04)] p-4 sm:p-7 flex flex-col min-h-[calc(100vh-4.5rem)]">
         <!-- Breadcrumb Trail -->
-        <div class="shrink-0 flex items-center gap-1.5 text-[13px] mb-2.5">
+        <div class="shrink-0 flex items-center gap-1.5 text-[13px] mb-2.5 whitespace-nowrap overflow-hidden">
           <RouterLink to="/app" class="text-accent-ink hover:underline font-medium">Trang chủ</RouterLink>
           <template v-if="hasSubMenu">
             <span class="text-stone-300">/</span>
-            <span class="text-accent-ink font-medium">{{ activeSubHeader }}</span>
+            <span class="text-stone-500">{{ activeSubHeader }}</span>
           </template>
           <span class="text-stone-300">/</span>
-          <span class="text-stone-700 font-medium">{{ currentTitle }}</span>
+          <span class="text-stone-700 font-medium truncate">{{ currentTitle }}</span>
         </div>
 
         <div class="app-route-content flex-1">
@@ -254,9 +264,9 @@
       <div
         v-for="t in toasts"
         :key="t.id"
-        class="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-stone-700 text-white text-sm shadow-xl"
+        class="flex items-center gap-2.5 max-w-[calc(100vw-2.5rem)] px-4 py-3 rounded-2xl bg-white border border-stone-200 text-stone-800 text-sm shadow-xl"
       >
-        <i :class="t.icon" class="text-xs"></i>
+        <i :class="t.icon" class="text-xs text-accent-ink"></i>
         <span>{{ t.message }}</span>
       </div>
     </div>
@@ -481,7 +491,7 @@ function isModuleSoon(mod: NavModule) {
   return mod.groups.length > 0 && mod.groups.every((g) => g.items.every((i) => i.soon));
 }
 const activeModuleId = computed(() => activeModule.value.id);
-const activeSubHeader = computed(() => activeModule.value.label.toUpperCase());
+const activeSubHeader = computed(() => activeModule.value.label);
 const activeSubGroups = computed(() => activeModule.value.groups);
 const hasSubMenu = computed(() => activeSubGroups.value.length > 0);
 
@@ -513,6 +523,7 @@ const currentTitle = computed(() => {
 function onGlobalSearch() {
   const q = globalSearch.value.trim();
   if (!q) return;
+  mobileOpen.value = false;
   void router.push({ path: '/app/calls', query: { q } });
 }
 
@@ -567,6 +578,10 @@ onMounted(() => {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  /* Menu phụ đã tự cuộn bên trong; để tràn thì nút thu gọn ở mép không bị cắt. */
+  .workspace-shell .app-body > aside + aside {
+    overflow: visible;
   }
   .workspace-shell .app-content {
     min-height: 0;

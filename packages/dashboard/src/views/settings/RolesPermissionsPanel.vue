@@ -6,7 +6,7 @@
       icon="fa-solid fa-user-shield"
     />
 
-    <div class="grid gap-4 md:grid-cols-3">
+    <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
       <BaseCard v-for="r in roles" :key="r.key" :title="r.name" :subtitle="r.desc" :icon="r.icon">
         <template #actions>
           <BaseBadge :tone="r.key === 'admin' ? 'info' : 'neutral'">

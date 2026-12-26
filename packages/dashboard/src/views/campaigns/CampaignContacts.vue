@@ -30,29 +30,26 @@
         </div>
       </div>
 
-      <div v-if="items.length" class="overflow-x-auto">
-        <table class="w-full text-sm text-left">
-          <thead class="text-xs text-stone-500 border-b border-stone-200">
-            <tr><th class="py-2 pr-4">Khách</th><th class="py-2 pr-4">Trạng thái</th><th class="py-2 pr-4">Lần gọi gần nhất</th><th class="py-2 pr-4">Nhân viên</th><th class="py-2">Kết quả</th></tr>
-          </thead>
-          <tbody class="divide-y divide-stone-100">
-            <tr v-for="k in items" :key="k.id" class="align-top">
-              <td class="py-3 pr-4"><span class="font-mono font-semibold text-stone-800">{{ k.phone }}</span><br /><span class="text-stone-500">{{ k.name }}</span></td>
-              <td class="py-3 pr-4 whitespace-nowrap">
-                <BaseBadge :tone="CONTACT_STATUS[k.status]?.tone">{{ CONTACT_STATUS[k.status]?.label || k.status }}</BaseBadge>
-                <p v-if="k.status === 'callback' || (k.status === 'pending' && k.dials)" class="text-xs text-stone-500 mt-1">Gọi từ {{ formatTime(k.next_at) }}</p>
-              </td>
-              <td class="py-3 pr-4 text-stone-600">
-                {{ RESULT[k.last_result || ''] || 'Chưa gọi' }}
-                <p v-if="k.dials" class="text-xs text-stone-500">{{ k.dials }} lượt, {{ formatTime(k.last_dial_at) }}</p>
-                <RouterLink v-if="k.connected_at && k.linked_id" :to="`/app/calls/call-${k.linked_id}`" class="text-xs underline text-accent-ink">Xem cuộc gọi</RouterLink>
-              </td>
-              <td class="py-3 pr-4 font-mono">{{ k.dials ? k.agent : '' }}</td>
-              <td class="py-3 text-stone-600">{{ OUTCOME[k.outcome || ''] }}<p class="text-xs text-stone-500">{{ k.outcome_note }}</p></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <ul v-if="items.length" class="divide-y divide-stone-100 border-t border-stone-100">
+        <li v-for="k in items" :key="k.id" class="flex flex-wrap items-start gap-x-4 gap-y-2 py-3.5 text-sm">
+          <div class="basis-48 flex-1 min-w-0">
+            <div class="font-mono font-semibold text-stone-800">{{ k.phone }}</div>
+            <div class="text-stone-500 break-words">{{ k.name }}</div>
+          </div>
+          <div class="basis-44">
+            <BaseBadge :tone="CONTACT_STATUS[k.status]?.tone">{{ CONTACT_STATUS[k.status]?.label || k.status }}</BaseBadge>
+            <p v-if="k.status === 'callback' || (k.status === 'pending' && k.dials)" class="text-xs text-stone-500 mt-1">Gọi từ {{ formatTime(k.next_at) }}</p>
+          </div>
+          <div class="basis-56 flex-1 min-w-0 text-stone-600">
+            {{ RESULT[k.last_result || ''] || 'Chưa gọi' }}
+            <p v-if="k.dials" class="text-xs text-stone-500">{{ k.dials }} lượt, lần cuối {{ formatTime(k.last_dial_at) }}, máy {{ k.agent }}</p>
+            <RouterLink v-if="k.connected_at && k.linked_id" :to="`/app/calls/call-${k.linked_id}`" class="text-xs underline text-accent-ink">Xem cuộc gọi</RouterLink>
+          </div>
+          <div v-if="k.outcome || k.outcome_note" class="basis-40 flex-1 min-w-0 text-stone-600">
+            {{ OUTCOME[k.outcome || ''] }}<p class="text-xs text-stone-500 break-words">{{ k.outcome_note }}</p>
+          </div>
+        </li>
+      </ul>
       <EmptyState v-else icon="fa-solid fa-address-book" :title="status ? 'Không có khách ở trạng thái này' : 'Chưa có khách nào'" :description="status ? undefined : 'Dán danh sách hoặc chọn file CSV ở trên.'" />
     </div>
   </BaseCard>

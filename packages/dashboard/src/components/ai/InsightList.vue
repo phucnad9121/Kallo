@@ -2,13 +2,13 @@
   <BaseCard no-padding>
     <ul v-if="rows.length" class="divide-y divide-stone-100">
       <li v-for="r in rows" :key="r.analysis_id">
-        <RouterLink :to="link(r)" class="flex flex-wrap sm:flex-nowrap items-start gap-4 px-6 py-4 hover:bg-stone-50 focus:outline-none focus-visible:bg-stone-100">
-          <div class="w-36 shrink-0 text-[13px] text-stone-600">
+        <RouterLink :to="link(r)" class="flex flex-wrap sm:flex-nowrap items-start gap-x-4 gap-y-2 px-4 sm:px-6 py-4 hover:bg-stone-50 focus:outline-none focus-visible:bg-stone-100">
+          <div class="order-1 flex-1 sm:flex-none sm:w-36 text-[13px] text-stone-600">
             <div class="font-medium text-stone-900">{{ dateTime(r.occurred_at) }}</div>
             <div>{{ sourceLabel(r.source) }}{{ r.duration_sec ? `, ${clock(r.duration_sec)}` : '' }}</div>
-            <div v-if="r.agent_id">Nhân viên {{ r.agent_id }}</div>
+            <div v-if="r.agent_id">{{ agentName(r.agent_id) }}</div>
           </div>
-          <div class="min-w-0 flex-1 text-sm text-stone-800">
+          <div class="order-3 sm:order-2 min-w-0 basis-full sm:basis-0 flex-1 text-sm text-stone-800">
             <p class="line-clamp-2 leading-relaxed">{{ headline(r) }}</p>
             <div class="mt-2 flex flex-wrap gap-1.5">
               <BaseBadge v-if="r.status !== 'done'" :tone="statusLook(r.status).tone" :icon="statusLook(r.status).icon">{{ statusLook(r.status).label }}</BaseBadge>
@@ -17,7 +17,7 @@
               <BaseBadge v-if="r.sentiment" :tone="sentimentLook(r.sentiment).tone" :icon="sentimentLook(r.sentiment).icon">{{ sentimentLook(r.sentiment).label }}</BaseBadge>
             </div>
           </div>
-          <div class="w-16 shrink-0 text-right font-mono text-sm text-stone-900">
+          <div class="order-2 sm:order-3 w-16 shrink-0 text-right font-mono text-sm text-stone-900">
             <template v-if="r.status === 'done'"><b>{{ r.score ?? '--' }}</b><span class="text-stone-500">/10</span></template>
           </div>
         </RouterLink>
@@ -42,6 +42,7 @@ import BaseBadge from '../ui/BaseBadge.vue';
 import BaseButton from '../ui/BaseButton.vue';
 import BaseCard from '../ui/BaseCard.vue';
 import EmptyState from '../ui/EmptyState.vue';
+import { agentName } from '../../composables/useAgentNames';
 import { clock, dateTime, failureText, sentimentLook, sourceLabel, statusLook } from './labels';
 
 const props = defineProps<{ rows: AnalysisRow[]; total: number; page: number; pageSize: number }>();

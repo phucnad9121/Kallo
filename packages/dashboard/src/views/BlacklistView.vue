@@ -1,8 +1,8 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      title="Danh sách chặn số (Blacklist)"
-      subtitle="Các số trong danh sách sẽ bị Asterisk từ chối ngay trước khi đổ chuông"
+      title="Danh sách chặn"
+      subtitle="Các số trong danh sách bị từ chối ngay, không đổ chuông máy nào"
       icon="fa-solid fa-ban"
     >
       <template #actions>
@@ -12,7 +12,7 @@
       </template>
     </PageHeader>
 
-    <div class="grid gap-6 lg:grid-cols-12 items-start">
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
       <div class="lg:col-span-4">
         <BaseCard title="Thêm số cần chặn" icon="fa-solid fa-shield-halved">
           <form @submit.prevent="onAdd" class="space-y-4">
@@ -32,35 +32,21 @@
           icon="fa-solid fa-list"
           no-padding
         >
-          <div v-if="items.length" class="overflow-x-auto">
-            <table class="w-full text-sm text-left">
-              <thead class="bg-stone-50/80 text-stone-500 text-xs uppercase border-b border-stone-100">
-                <tr>
-                  <th class="px-6 py-3.5">Số bị chặn</th>
-                  <th class="px-6 py-3.5">Lý do</th>
-                  <th class="px-6 py-3.5">Thời gian</th>
-                  <th class="px-6 py-3.5 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-stone-100">
-                <tr v-for="item in items" :key="item.number" class="hover:bg-red-50/30 transition">
-                  <td class="px-6 py-3.5 font-mono font-bold text-red-700">{{ item.number }}</td>
-                  <td class="px-6 py-3.5 text-stone-700">{{ item.reason }}</td>
-                  <td class="px-6 py-3.5 text-xs text-stone-500">{{ formatDate(item.created_at) }}</td>
-                  <td class="px-6 py-3.5 text-right">
-                    <BaseButton variant="secondary" size="sm" icon="fa-solid fa-unlock" @click="onRemove(item.number)">
-                      Gỡ chặn
-                    </BaseButton>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+          <ul v-if="items.length" class="divide-y divide-stone-100">
+            <li v-for="item in items" :key="item.number" class="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 sm:px-6 py-3.5 hover:bg-stone-50/70 transition">
+              <div class="flex-1 basis-56 min-w-0">
+                <div class="font-mono font-bold text-stone-800">{{ item.number }}</div>
+                <div class="text-sm text-stone-600 break-words">{{ item.reason }}</div>
+              </div>
+              <span class="text-xs text-stone-500">{{ dateTime(item.created_at) }}</span>
+              <BaseButton class="ml-auto" variant="secondary" size="sm" icon="fa-solid fa-unlock" @click="onRemove(item.number)">Gỡ chặn</BaseButton>
+            </li>
+          </ul>
           <EmptyState
             v-else
             icon="fa-solid fa-shield-halved"
             title="Chưa có số nào bị chặn"
-            description="Nhập số điện thoại ở khung bên trái để chặn cuộc gọi spam ngay tại tổng đài."
+            description="Nhập số điện thoại ở khung Thêm số cần chặn để chặn cuộc gọi làm phiền."
           />
         </BaseCard>
       </div>
@@ -72,6 +58,7 @@
 import { onMounted, ref } from 'vue';
 import { apiFetch } from '../api/client';
 import { useToast } from '../composables/useToast';
+import { dateTime } from '../components/ai/labels';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -123,10 +110,6 @@ async function onRemove(num: string) {
     fail(e, 'gỡ chặn');
   }
   await load();
-}
-
-function formatDate(s: string) {
-  return s ? new Date(s).toLocaleString('vi-VN') : '-';
 }
 
 onMounted(load);

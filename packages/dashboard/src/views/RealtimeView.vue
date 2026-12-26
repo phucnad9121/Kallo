@@ -2,7 +2,7 @@
   <div class="space-y-6">
     <PageHeader
       title="Giám sát thời gian thực"
-      subtitle="Theo dõi cuộc gọi đang diễn ra và trạng thái agent qua WebSocket"
+      subtitle="Theo dõi cuộc gọi đang diễn ra và trạng thái từng nhân viên"
       icon="fa-solid fa-tower-broadcast"
     >
       <template #actions>
@@ -14,13 +14,13 @@
             class="fa-solid fa-circle text-[8px]"
             :class="rt.connected ? 'text-green-500 animate-pulse' : 'text-red-500'"
           ></i>
-          <span>{{ rt.connected ? 'WebSocket Online' : 'Đang ngắt kết nối' }}</span>
+          <span>{{ rt.connected ? 'Đang cập nhật trực tiếp' : 'Mất kết nối' }}</span>
         </div>
       </template>
     </PageHeader>
 
     <!-- Bento KPI Strip -->
-    <div class="grid gap-4 sm:grid-cols-3">
+    <div class="tile-grid sm:grid-cols-3">
       <MetricTile
         hero
         label="Cuộc gọi đang hoạt động"
@@ -28,23 +28,23 @@
         icon="fa-solid fa-phone-volume"
       />
       <MetricTile
-        label="Agent sẵn sàng"
+        label="Nhân viên sẵn sàng"
         :value="availableCount"
         icon="fa-solid fa-headset"
       />
       <MetricTile
-        label="Agent tạm nghỉ / bận"
+        label="Tạm nghỉ hoặc bận"
         :value="busyOrBreakCount"
         icon="fa-solid fa-mug-hot"
       />
     </div>
 
     <!-- Bento Main Grid -->
-    <div class="grid gap-6 lg:grid-cols-12 items-start">
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
       <!-- Left: Agent Status Control -->
-      <div class="lg:col-span-4 space-y-5">
+      <div class="xl:col-span-4 space-y-5">
         <BaseCard
-          title="Điều khiển trạng thái Agent"
+          title="Đổi trạng thái máy nhánh"
           icon="fa-solid fa-sliders"
         >
           <div class="space-y-4">
@@ -91,7 +91,7 @@
                 </span>
                 <div>
                   <div class="text-xs font-bold">Tạm nghỉ</div>
-                  <div class="text-[11px] text-stone-500">Pause Queue</div>
+                  <div class="text-[11px] text-stone-500">Không nhận cuộc mới</div>
                 </div>
               </button>
             </div>
@@ -108,7 +108,7 @@
       </div>
 
       <!-- Right: Live Calls & Agents -->
-      <div class="lg:col-span-8 space-y-6">
+      <div class="xl:col-span-8 space-y-6">
         <BaseCard
           title="Cuộc gọi đang diễn ra"
           :subtitle="`${callList.length} kênh đang kết nối`"
@@ -148,7 +148,7 @@
                   type="button"
                   @click="startSpy(c.agent_ext || c.callee, 'listen')"
                   class="px-3 py-1 rounded-full bg-white border border-stone-200 hover:border-accent hover:text-accent-ink text-xs font-semibold transition inline-flex items-center gap-1"
-                  title="Nghe lén cuộc gọi (ChanSpy Listen)"
+                  title="Nghe lén cuộc gọi"
                 >
                   <i class="fa-solid fa-ear-listen text-[11px]"></i>
                   <span>Nghe lén</span>
@@ -158,7 +158,7 @@
                   type="button"
                   @click="startSpy(c.agent_ext || c.callee, 'whisper')"
                   class="px-3 py-1 rounded-full bg-stone-100 border border-stone-200 hover:bg-accent hover:text-white text-stone-800 text-xs font-semibold transition inline-flex items-center gap-1"
-                  title="Nhắc bài trực tiếp cho Agent (ChanSpy Whisper)"
+                  title="Nhắc bài trực tiếp cho Agent"
                 >
                   <i class="fa-solid fa-comment-dots text-[11px]"></i>
                   <span>Nhắc bài</span>
@@ -175,11 +175,11 @@
         </BaseCard>
 
         <BaseCard
-          title="Danh sách Agent trực tuyến"
+          title="Nhân viên trực tuyến"
           :subtitle="`${agentList.length} máy nhánh đã ghi nhận trạng thái`"
           icon="fa-solid fa-users"
         >
-          <div v-if="agentList.length" class="grid gap-3 sm:grid-cols-2">
+          <div v-if="agentList.length" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div
               v-for="a in agentList"
               :key="a.extension"
@@ -190,9 +190,9 @@
                   <i class="fa-solid fa-headset"></i>
                 </span>
                 <div>
-                  <div class="font-mono font-bold text-sm text-stone-900">Ext {{ a.extension }}</div>
-                  <div class="text-[11px] text-stone-500">
-                    {{ a.paused ? 'Đang tạm dừng hàng đợi' : 'Đang nhận điều phối' }}
+                  <div class="font-bold text-sm text-stone-900 break-words">{{ agentName(a.extension) }}</div>
+                  <div class="text-xs text-stone-500">
+                    Máy {{ a.extension }}, {{ a.paused ? 'tạm dừng nhận cuộc' : 'đang nhận cuộc' }}
                   </div>
                 </div>
               </div>
@@ -204,8 +204,8 @@
           <EmptyState
             v-else
             icon="fa-solid fa-user-clock"
-            title="Chưa nhận được sự kiện Agent"
-            description="Hãy đổi trạng thái ở khung bên trái hoặc đăng nhập Webphone để thấy presence cập nhật."
+            title="Chưa có nhân viên nào trực tuyến"
+            description="Hãy đổi trạng thái ở khung Đổi trạng thái máy nhánh hoặc đăng nhập Webphone để trạng thái hiện tại đây."
           />
         </BaseCard>
       </div>
@@ -217,6 +217,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { apiFetch } from '../api/client';
 import { useRealtimeStore } from '../stores/realtime';
+import { agentName } from '../composables/useAgentNames';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
@@ -247,7 +248,7 @@ async function setStatus(status: 'available' | 'break') {
     feedback.value =
       status === 'available'
         ? `Máy nhánh ${myExt.value.trim()} đã chuyển sang Sẵn sàng.`
-        : `Máy nhánh ${myExt.value.trim()} đã Tạm nghỉ (QueuePause).`;
+        : `Máy nhánh ${myExt.value.trim()} đã chuyển sang Tạm nghỉ.`;
   } finally {
     updating.value = false;
   }
@@ -267,7 +268,7 @@ async function startSpy(targetExt: string, mode: 'listen' | 'whisper') {
         ? `Đang gọi máy ${sup} để nhắc bài cho máy nhánh ${targetExt}.`
         : `Đang gọi máy ${sup} để nghe lén máy nhánh ${targetExt}.`;
   } catch (e) {
-    feedback.value = e instanceof Error ? e.message : 'Không khởi tạo được ChanSpy';
+    feedback.value = e instanceof Error ? e.message : 'Không nghe được cuộc này';
   }
 }
 

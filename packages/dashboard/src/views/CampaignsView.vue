@@ -10,7 +10,7 @@
       <CampaignForm v-if="formOpen" :key="editing?.id || 'new'" :campaign="editing" :extensions="extensions" @close="formOpen = false" @saved="onSaved" />
       <CampaignContacts v-if="selected" :key="selected.id" :campaign="selected" @close="selectedId = ''" @changed="load" />
 
-      <div v-if="campaigns.length" class="grid gap-5 lg:grid-cols-2">
+      <div v-if="campaigns.length" class="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <BaseCard v-for="c in campaigns" :key="c.id" :title="c.name" :subtitle="`${c.start_time}-${c.end_time}, ${days(c)}. Máy ${c.agents.join(', ')}`" icon="fa-solid fa-bullhorn">
           <template #actions><BaseBadge :tone="badge(c).tone">{{ badge(c).label }}</BaseBadge></template>
           <div class="space-y-4">

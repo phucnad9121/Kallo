@@ -27,10 +27,10 @@
           <div v-if="editing !== e.id" class="flex flex-col items-end gap-1.5 shrink-0">
             <BaseBadge :tone="entityStatusLook(e.status).tone" :icon="entityStatusLook(e.status).icon">{{ entityStatusLook(e.status).label }}</BaseBadge>
             <div class="flex items-center gap-3 text-xs font-medium">
-              <button v-if="e.status === 'needs_review'" type="button" class="text-accent-ink hover:underline" :disabled="saving" @click="save({ entities: [{ id: e.id }] })">
+              <button v-if="e.status === 'needs_review'" type="button" class="py-1 text-accent-ink hover:underline" :disabled="saving" @click="save({ entities: [{ id: e.id }] })">
                 Đúng rồi
               </button>
-              <button type="button" class="text-stone-500 hover:text-stone-900 hover:underline" @click="start(e)">Sửa</button>
+              <button type="button" class="py-1 text-stone-500 hover:text-stone-900 hover:underline" @click="start(e)">Sửa</button>
             </div>
           </div>
         </div>

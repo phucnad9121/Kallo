@@ -8,7 +8,7 @@
         @click="$emit('pick', r.key)"
       >
         <span class="flex items-baseline justify-between gap-3 text-sm">
-          <span class="truncate text-stone-800" :title="r.label">{{ r.label }}</span>
+          <span class="min-w-0 break-words text-stone-800">{{ r.label }}</span>
           <span class="font-mono font-semibold text-stone-900">{{ r.count }}</span>
         </span>
         <span class="mt-1.5 block h-2 rounded-r bg-stone-100">
