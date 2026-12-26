@@ -427,6 +427,10 @@ const iconModules: NavModule[] = [
         items: [{ to: '/app/calls', label: 'Lịch sử & Ghi âm AI', icon: 'fa-solid fa-list', path: '/app/calls' }],
       },
       {
+        title: 'Phân tích AI',
+        items: [{ to: '/app/insights', label: 'Báo cáo & Danh sách', icon: 'fa-solid fa-wand-magic-sparkles', path: '/app/insights' }],
+      },
+      {
         title: 'Báo cáo tổng đài',
         items: [
           { to: '/app/analytics?tab=live', label: 'Giám sát trực tiếp', icon: 'fa-solid fa-tower-broadcast', path: '/app/analytics', tab: 'live' },
@@ -446,6 +450,7 @@ const iconModules: NavModule[] = [
       {
         title: 'Hệ thống',
         items: [
+          st('ai', 'Kallo AI', 'fa-solid fa-wand-magic-sparkles'),
           st('recording', 'Ghi âm & Lưu trữ', 'fa-solid fa-hard-drive'),
           st('security', 'Bảo mật', 'fa-solid fa-shield-halved'),
         ],
@@ -497,6 +502,7 @@ const currentTitle = computed(() => {
   if (route.path === '/app') return 'Bảng điều khiển';
   if (route.path.startsWith('/app/video/')) return 'Phòng gọi video';
   if (route.path.startsWith('/app/calls/')) return 'Chi tiết cuộc gọi & AI';
+  if (route.path.startsWith('/app/insights')) return 'Phân tích AI';
   for (const g of activeSubGroups.value) {
     const found = g.items.find(isSubLinkActive);
     if (found) return found.label;

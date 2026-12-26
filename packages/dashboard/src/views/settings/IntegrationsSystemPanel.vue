@@ -41,6 +41,19 @@
             token là Bearer phiên đăng nhập của trang nhúng. Dùng trong CRM: cài npm <span class="font-mono">@kallo/voice-sdk</span>.
           </p>
         </BaseCard>
+
+        <BaseCard title="Nhúng kết quả phân tích AI" subtitle="Hiện tóm tắt, dữ liệu cần xác nhận và nút nghe lại trong web của bạn" icon="fa-solid fa-wand-magic-sparkles">
+          <template #actions>
+            <BaseButton variant="secondary" size="sm" :icon="insightCopied ? 'fa-solid fa-check' : 'fa-regular fa-copy'" @click="copyInsight">
+              {{ insightCopied ? 'Đã chép' : 'Sao chép' }}
+            </BaseButton>
+          </template>
+          <pre class="text-xs font-mono bg-stone-100 border border-stone-200 text-stone-700 p-4 rounded-2xl overflow-auto leading-relaxed">{{ insightSnippet }}</pre>
+          <p class="mt-3 text-[11px] text-stone-500">
+            token-url là endpoint phía bạn: kiểm tra quyền của người đang đăng nhập, dùng API key gọi
+            <span class="font-mono">/ai/analyses/{id}/widget-token</span> rồi trả nguyên kết quả. API key không được đưa xuống trình duyệt.
+          </p>
+        </BaseCard>
       </div>
     </template>
 
@@ -126,6 +139,23 @@ const sdkSnippet = `<meta charset="utf-8">
   token="JWT_PHIEN_DANG_NHAP">
 </voice-widget>
 <script src="${location.origin}/sdk/voice-sdk.iife.js"><\/script>`;
+
+const insightCopied = ref(false);
+const insightSnippet = `<kallo-insight
+  analysis-id="MA_PHAN_TICH"
+  token-url="/api/kallo-token">
+</kallo-insight>
+<script src="${location.origin}/sdk/kallo-insight.iife.js"><\/script>
+<script>
+  document.querySelector('kallo-insight')
+    .addEventListener('insightConfirmed', (e) => console.log(e.detail));
+<\/script>`;
+
+async function copyInsight() {
+  await navigator.clipboard?.writeText(insightSnippet).catch(() => undefined);
+  insightCopied.value = true;
+  setTimeout(() => (insightCopied.value = false), 1800);
+}
 
 async function copySnippet() {
   await navigator.clipboard?.writeText(sdkSnippet).catch(() => undefined);
