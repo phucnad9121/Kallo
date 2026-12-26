@@ -138,14 +138,14 @@ Lõi AI không gắn ngành nào; khác biệt giữa các web nằm trong *hồ
 - [x] **AI-12:** Bảng `ai_jobs`, tiến trình `ai-worker`, thử lại có khoảng chờ, cắt đoạn ghi âm dài, bỏ im lặng nhưng giữ mốc giây gốc → tắt worker giữa chừng, bật lại, việc chạy tiếp và phần đã lưu không phải chép lời lại.
 
 ### Kallo AI — Giai đoạn 1: Đo chất lượng
-- [ ] **AI-13:** Bộ 20 cuộc gọi mẫu (ngoài git) và script chấm → một lệnh ra tỷ lệ sai từ và số giá trị sai.
+- [ ] **AI-13:** Bộ 20 cuộc gọi mẫu giọng người trong `samples/private/` và script chấm (`make ai-eval` đã có, mới chạy trên 4 mẫu giọng máy) → một lệnh ra tỷ lệ sai từ và số giá trị sai.
 - [ ] **AI-14:** So ít nhất 3 lựa chọn speech-to-text, có và không có từ vựng → bảng kết quả kèm chi phí.
-- [ ] **AI-15:** So LLM trên cùng bản chữ → chọn model theo số liệu.
+- [x] **AI-15:** So LLM trên cùng bản chữ → chọn model theo số liệu (`gpt-oss-120b`: đủ cảnh báo, không chấm sai; `gpt-oss-20b` bỏ sót và lẫn tiếng Anh).
 
 ### Kallo AI — Giai đoạn 2: Phân tích có bằng chứng
 - [ ] **AI-16:** Hồ sơ phân tích và hồ sơ chung mặc định → đổi hồ sơ là đổi kết quả, không sửa code.
 - [ ] **AI-17:** Dữ liệu quan trọng và quy tắc cảnh báo; số cá nhân mặc định trả bản che → không có số sai nào thiếu cảnh báo trong bộ mẫu.
-- [ ] **AI-18:** Tóm tắt, việc cần làm, chấm điểm, cảnh báo cảm xúc kèm bằng chứng → câu trích không tồn tại thì bị loại.
+- [x] **AI-18:** Tóm tắt, việc cần làm, chấm điểm, cảnh báo cảm xúc kèm bằng chứng → câu trích không tồn tại thì bị loại.
 - [ ] **AI-19:** Màn hình xem, sửa và xác nhận trên Dashboard → chạy lại không mất bản sửa.
 
 ### Kallo AI — Giai đoạn 3: Mở cho mọi web

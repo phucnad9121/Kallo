@@ -1,6 +1,7 @@
 package verify
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ var reasons = map[string]string{
 	"invalid_length":      "Không đủ hoặc thừa chữ số",
 	"mentioned_once":      "Chỉ một bên nhắc tới",
 	"low_confidence":      "Đoạn này nghe không rõ",
+	"incomplete_email":    "Không nghe đủ địa chỉ email",
 	"unparsed":            "Không đối chiếu được với bản chữ",
 	"weekday_mismatch":    "Thứ và ngày không khớp nhau",
 	"date_incomplete":     "Không nói đủ ngày tháng",
@@ -38,6 +40,7 @@ func (c *checker) entities(d analyze.Draft, f *model.Findings) {
 		f.Entities = append(f.Entities, e)
 	}
 	c.personal(add)
+	c.brokenEmails(add)
 	c.money(d, add)
 	c.datetimes(d, add)
 	c.names(d, add)
@@ -70,6 +73,25 @@ func (c *checker) personal(add func(model.Entity)) {
 			review(&e, "not_calling_number")
 		}
 		add(e)
+	}
+}
+
+var (
+	reEmailCue = regexp.MustCompile(`(?i)\be-?mail\b|\bgmail\b`)
+	reDomain   = regexp.MustCompile(`(?i)[a-z0-9][a-z0-9._-]*\.(?:com|vn|net|org|edu|io)\b`)
+)
+
+// brokenEmails: chép lời hay làm mất phần "a còng", để lại "ten.congty.com". Báo để người nghe lại thay vì im lặng.
+func (c *checker) brokenEmails(add func(model.Entity)) {
+	for _, s := range c.Segments {
+		if !reEmailCue.MatchString(s.Text) || strings.Contains(s.Text, "@") || strings.Contains(s.Text, "[EMAIL_") {
+			continue
+		}
+		if v := reDomain.FindString(s.Text); v != "" {
+			e := model.Entity{Type: model.EntityEmail, Value: strings.ToLower(v), Evidence: []string{s.ID}}
+			review(&e, "incomplete_email")
+			add(e)
+		}
 	}
 }
 

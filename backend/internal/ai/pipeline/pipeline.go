@@ -46,6 +46,21 @@ func Code(err error) string {
 	return "provider_error"
 }
 
+// Reason là lời giải thích lưu cùng phân tích và trả ra API. Chi tiết của nhà cung cấp (có mã tài khoản) và
+// lỗi nội bộ (có đường dẫn file) chỉ nằm trong log của worker.
+func Reason(err error) string {
+	var a *provider.APIError
+	if errors.As(err, &a) {
+		return fmt.Sprintf("%s returned status %d %s", a.Provider, a.Status, a.Code)
+	}
+	for _, known := range []error{ErrDisabled, ErrBudget, ErrNoAudio, ErrFormat, store.ErrProfileNotFound} {
+		if errors.Is(err, known) {
+			return known.Error()
+		}
+	}
+	return "the analysis could not be completed, see the ai-worker log"
+}
+
 // PrivacySource đọc cài đặt quyền riêng tư đang có hiệu lực.
 type PrivacySource interface {
 	GetPrivacy(tenantID string) (domain.PrivacySettings, error)

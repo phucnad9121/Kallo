@@ -122,3 +122,22 @@ func TestRejectedJSONIsAskedAgain(t *testing.T) {
 		t.Fatalf("%v %+v, gọi %d lần", err, d, calls)
 	}
 }
+
+// Chạm hạn mức ở phần hai của cuộc gọi dài: đợi rồi hỏi tiếp phần hai, không hỏi lại phần một.
+func TestRateLimitWaitsInPlace(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if calls++; calls == 2 {
+			w.Header().Set("Retry-After", "0.05")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{}"}}],"usage":{}}`))
+	}))
+	defer srv.Close()
+	long := strings.Repeat("a ", MaxPromptChars/2)
+	_, used, err := Analyzer{LLM: NewClient(srv.URL, "k", "")}.Analyze(context.Background(), Input{Segments: []model.Segment{{ID: "s1", Text: long}, {ID: "s2", Text: long}}})
+	if err != nil || calls != 3 || len(used) != 2 {
+		t.Fatalf("%v, gọi %d lần, tính tiền %d lần", err, calls, len(used))
+	}
+}

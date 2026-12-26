@@ -88,7 +88,7 @@ func Load() Config {
 		STTPriceHour:      floatOr("STT_PRICE_PER_HOUR"),
 		LLMBaseURL:        envOr("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
 		LLMAPIKey:         envOr("LLM_API_KEY", os.Getenv("GROQ_API_KEY")),
-		LLMModel:          envOr("LLM_MODEL", "openai/gpt-oss-20b"),
+		LLMModel:          envOr("LLM_MODEL", "openai/gpt-oss-120b"),
 		LLMPriceIn:        floatOr("LLM_PRICE_IN"),
 		LLMPriceOut:       floatOr("LLM_PRICE_OUT"),
 		AIConcurrency:     max(1, int(floatOr("AI_WORKER_CONCURRENCY"))),
