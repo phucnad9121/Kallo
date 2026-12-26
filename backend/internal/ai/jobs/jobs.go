@@ -98,11 +98,11 @@ func (r *Runner) Next(ctx context.Context) bool {
 		r.report(log, r.Store.Release(*j)) // đang tắt: trả việc để lần chạy sau làm tiếp ngay
 	case provider.IsPermanent(err), j.Attempts > len(Delays):
 		log.Error("ai analysis failed", "error", err)
-		r.report(log, r.Store.Fail(*j, pipeline.Code(err), err.Error()))
+		r.report(log, r.Store.Fail(*j, pipeline.Code(err), pipeline.Reason(err)))
 	default:
 		wait := max(Delays[j.Attempts-1], provider.RetryAfter(err))
 		log.Warn("ai analysis will be retried", "error", err, "wait", wait.String())
-		r.report(log, r.Store.Retry(*j, r.Now().Add(wait), err.Error()))
+		r.report(log, r.Store.Retry(*j, r.Now().Add(wait), pipeline.Reason(err)))
 	}
 	return true
 }

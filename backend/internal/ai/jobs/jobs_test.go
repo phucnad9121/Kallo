@@ -146,12 +146,12 @@ func TestPersonalNumbersNeverReachLLM(t *testing.T) {
 func TestLLMFailureDoesNotTranscribeAgain(t *testing.T) {
 	r := newRig(t)
 	id := r.add(t, "inbound")
-	r.llm.err = &provider.APIError{Status: 429, RetryAfter: 90 * time.Second}
+	r.llm.err = &provider.APIError{Status: 429, RetryAfter: 100 * time.Second}
 	r.run.Next(context.Background())
 	if a := r.get(t, id); a.Status != model.StatusPending {
 		t.Fatalf("got %s", a.Status)
 	}
-	if r.now = r.now.Add(60 * time.Second); r.run.Next(context.Background()) {
+	if r.now = r.now.Add(70 * time.Second); r.run.Next(context.Background()) {
 		t.Fatal("phải chờ đủ Retry-After của nhà cung cấp")
 	}
 	r.llm.err, r.now = nil, r.now.Add(31*time.Second)
@@ -164,7 +164,7 @@ func TestLLMFailureDoesNotTranscribeAgain(t *testing.T) {
 func TestRetriesBackOffThenFail(t *testing.T) {
 	r := newRig(t)
 	id := r.add(t, "inbound")
-	r.stt.err = errors.New("mạng lỗi")
+	r.stt.err = &provider.APIError{Provider: "speech-to-text", Status: 503, Message: "tài khoản org_123"}
 	for _, d := range Delays {
 		if !r.run.Next(context.Background()) || r.run.Next(context.Background()) {
 			t.Fatal("mỗi lần thử phải cách nhau một khoảng chờ")
@@ -173,7 +173,7 @@ func TestRetriesBackOffThenFail(t *testing.T) {
 	}
 	r.run.Next(context.Background())
 	a := r.get(t, id)
-	if a.Status != model.StatusFailed || a.Error != "mạng lỗi" || r.stt.calls != len(Delays)+1 {
+	if a.Status != model.StatusFailed || !strings.Contains(a.Error, "status 503") || strings.Contains(a.Error, "org_123") || r.stt.calls != len(Delays)+1 {
 		t.Fatalf("%s %q sau %d lần", a.Status, a.Error, r.stt.calls)
 	}
 }

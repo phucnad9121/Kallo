@@ -1,0 +1,16 @@
+{
+  "direction": "inbound", "occurred_at": "2026-12-25T14:00:00+07:00", "known_phones": ["0912345678"],
+  "vocabulary": ["firmware", "router", "đèn báo", "khởi động lại"],
+  "turns": [
+    {"speaker": "agent", "text": "Trung tâm hỗ trợ kỹ thuật xin nghe, em có thể giúp gì cho anh ạ?"},
+    {"speaker": "customer", "text": "Router nhà anh mất mạng từ sáng, đèn báo nháy đỏ liên tục. Đây là lần thứ ba anh gọi rồi đấy."},
+    {"speaker": "agent", "text": "Dạ em xin lỗi anh. Anh đọc giúp em mã thiết bị ở dưới đáy router ạ."},
+    {"speaker": "customer", "text": "Mã là R T 2 0 5 8. Số điện thoại đăng ký là 0912 345 678."},
+    {"speaker": "agent", "text": "Dạ em thấy thiết bị cần cập nhật firmware. Anh giữ nút khởi động lại trong 10 giây giúp em nhé."},
+    {"speaker": "customer", "text": "Được rồi, đèn chuyển sang xanh rồi. Vào mạng được rồi em.", "pause": 6},
+    {"speaker": "agent", "text": "Dạ em xác nhận thiết bị đã hoạt động bình thường. Anh còn cần hỗ trợ gì nữa không ạ?"},
+    {"speaker": "customer", "text": "Không, cảm ơn em. Lần này nhanh đấy."}
+  ],
+  "expect": {"alerts": ["repeat_contact"], "pass": ["greeting", "courteous", "clear_answer"]},
+  "values": [{"type": "phone", "value": "0912345678"}]
+}

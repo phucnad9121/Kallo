@@ -15,7 +15,7 @@ import (
 
 const (
 	DefaultBaseURL = "https://api.groq.com/openai/v1"
-	DefaultModel   = "openai/gpt-oss-20b"
+	DefaultModel   = "openai/gpt-oss-120b"
 )
 
 // Prompt là một lần hỏi LLM; Schema ràng buộc JSON trả về.

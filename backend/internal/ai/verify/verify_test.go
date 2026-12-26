@@ -206,3 +206,11 @@ func TestFieldNumbersMustBeSpoken(t *testing.T) {
 		t.Fatalf("got %+v", f.Fields)
 	}
 }
+
+func TestBrokenEmailIsFlagged(t *testing.T) {
+	f := Check(analyze.Draft{}, Input{Segments: []model.Segment{
+		{ID: "s1", Text: "gửi hợp đồng qua email minh.chana.com nhé"}, {ID: "s2", Text: "vào trang kallo.vn mà xem"}, {ID: "s3", Text: "email [EMAIL_1] đúng chưa"}}})
+	if len(f.Entities) != 1 || f.Entities[0].Value != "minh.chana.com" || f.Entities[0].ReasonCode != "incomplete_email" {
+		t.Fatalf("got %+v", f.Entities)
+	}
+}
