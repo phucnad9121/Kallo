@@ -1,4 +1,4 @@
-# Nghiệm thu thao tác tổng đài và SIP Trunk
+# Thao tác tổng đài, SIP Trunk và gọi video 1-1
 
 Nhánh triển khai: `feat/pbx-call-controls`. Phần nghe thử thực tế chưa được thay thế bằng unit test.
 
@@ -58,3 +58,61 @@ node scripts/verify-e2e.mjs
 
 Tham chiếu: [PJSIP DTMF](https://docs.asterisk.org/Latest_API/API_Documentation/Module_Configuration/res_pjsip/),
 [hangup causes](https://docs.asterisk.org/Configuration/Miscellaneous/Hangup-Cause-Mappings/).
+
+## Gọi video 1-1 — thiết kế (chưa triển khai)
+
+Phần này là căn cứ để làm các hạng mục `VID` trong [ROADMAP](../ROADMAP.md). Muốn làm khác thì sửa ở đây trước, rồi mới sửa code.
+
+### Phạm vi bản đầu
+- **Có:** nhân viên tạo cuộc gọi trên Dashboard, gửi link cho khách; khách mở link trên trình duyệt, không cần tài khoản; hai bên thấy và nghe nhau, bật/tắt camera và micro, đổi thiết bị; lưu lịch sử.
+- **Không có:** ghi hình, AI phân tích, chia sẻ màn hình, quá 2 người, chuyển cuộc thoại đang diễn ra thành video, video trong `<voice-widget>`.
+
+### Quyết định kỹ thuật
+| Quyết định | Lý do |
+| --- | --- |
+| Video đi qua LiveKit tự cài (`livekit/livekit-server:v1.14.1`, Apache-2.0); Asterisk giữ nguyên, chỉ lo thoại | Video hỏng không kéo theo thoại; sau này thêm người không phải đổi nền tảng |
+| Frontend dùng `livekit-client` 2.26.3 (Apache-2.0), chỉ tải khi mở trang video | Không làm nặng các trang khác và file SDK nhúng |
+| Backend **không** dùng `server-sdk-go`: tự ký JWT HS256 và gọi RoomService qua HTTP JSON (`/twirp/livekit.RoomService/<hàm>`) | SDK đó yêu cầu Go 1.26, backend đang giữ Go 1.23; chỉ cần 3 hàm `CreateRoom`, `DeleteRoom`, `ListRooms` |
+| Lưu bảng riêng `video_calls`, không ghi vào `call_logs` | `call_logs` gắn với `linked_id` của Asterisk và là nguồn của SLA, thống kê, AI |
+| Phòng chỉ do backend tạo (`room.auto_create: false`), `max_participants: 2` | Token còn hạn cũng không tự mở lại được phòng đã kết thúc |
+| Chạy 1 node, không nối LiveKit vào Redis | Redis chỉ cần khi nhiều node; đổi lại, LiveKit khởi động lại thì cuộc gọi đang diễn ra bị ngắt |
+
+### Mạng
+| Cổng | Dùng cho | Mở ra ngoài |
+| --- | --- | --- |
+| 7880/tcp | API và WebSocket báo hiệu | Không, bind `127.0.0.1`. Caddy chỉ chuyển `/rtc*` tới đây, tuyệt đối không chuyển `/twirp` |
+| 7882/udp | Hình và tiếng (đường chính, `rtc.udp_port`) | Có: compose, `ufw` và `DOCKER-USER` trong `scripts/firewall-setup.sh` |
+| 7881/tcp | Hình và tiếng khi mạng khách chặn UDP | Có, như trên |
+- `NODE_IP`: IP công khai của máy chủ khi chạy thật, `127.0.0.1` khi thử trên một máy. Sai giá trị này thì vào được phòng nhưng không có hình và tiếng.
+- Trình duyệt chỉ cấp camera trên HTTPS hoặc `localhost`; thử bằng điện thoại phải dùng tên miền có chứng chỉ.
+
+### Luồng và trạng thái
+1. Nhân viên tạo cuộc gọi: lưu `waiting`, trả link `https://<tên miền>/v#<mã mời>` đúng một lần.
+2. Mỗi bên xin vào: backend kiểm tra quyền, gọi `CreateRoom` (phòng đã có thì dùng lại), trả địa chỉ LiveKit và token.
+3. LiveKit báo `participant_joined`/`participant_left`/`room_finished` qua webhook; backend cập nhật DB và phát sự kiện `video.updated` lên `/ws`.
+
+| Chuyển trạng thái | Điều kiện |
+| --- | --- |
+| `waiting` → `active` | Lần đầu có đủ hai bên trong phòng; ghi `started_at`. Một bên rớt vẫn là `active` để vào lại |
+| `active` → `ended` | Nhân viên/quản lý bấm kết thúc, phòng đóng sau 60 giây không còn ai, hoặc quá 120 phút |
+| `waiting` → `ended` / `expired` | Nhân viên hủy / quá 24 giờ. Phòng trống tự đóng khi đang `waiting` không làm hỏng link |
+- Mỗi 60 giây backend đối chiếu `ListRooms`, đóng cuộc `active` không còn phòng để bù webhook bị mất. Cập nhật trạng thái phải an toàn khi webhook tới trùng hoặc sai thứ tự.
+
+### API (`/api/v1/video`)
+| Endpoint | Ai gọi | Kết quả |
+| --- | --- | --- |
+| `POST /calls`, `GET /calls`, `GET /calls/{id}` | Đã đăng nhập; `agent` chỉ thấy cuộc của mình, `admin`/`supervisor` thấy cả tenant | Tạo, danh sách phân trang, chi tiết |
+| `POST /calls/{id}/join` | Người tạo | `{url, token}` |
+| `POST /calls/{id}/end` | Người tạo, `admin`, `supervisor` | Gọi `DeleteRoom`, chuyển `ended` |
+| `POST /guest/join` `{invite, name}` | Khách, không đăng nhập | `{url, token}`; mã sai 404, đã kết thúc hoặc hết hạn 410 |
+| `POST /webhook` | LiveKit | Chữ ký hoặc checksum sai 401 |
+
+### Bảo mật và bảo vệ phần thoại
+- Mã mời ngẫu nhiên 32 byte, DB chỉ lưu SHA-256; đặt sau dấu `#` để không lọt vào log máy chủ. Token LiveKit sống 10 phút, chỉ vào đúng một phòng, chỉ phát camera và micro; định danh cố định theo vai (`agent`, `guest`) nên mở tab thứ hai sẽ thay tab cũ.
+- Webhook: kiểm JWT trong `Authorization` bằng `LIVEKIT_API_SECRET` và so SHA-256 của body. Giới hạn tần suất `guest/join` theo IP thật do Caddy chuyển tới; `loginLimiter` hiện đọc `RemoteAddr`, sau proxy là IP của Caddy nên không dùng nguyên được.
+- Tối đa `VIDEO_MAX_ACTIVE` phòng cùng lúc (mặc định 10, vượt trả 429). `/ready` không phụ thuộc LiveKit; chưa cấu hình LiveKit thì API video trả 503, phần còn lại chạy bình thường.
+- Nhân viên vào phòng thì tạm dừng nhận cuộc từ queue và chiến dịch theo cùng cách với `POST /agents/status`; ra khỏi phòng thì mở lại, trừ khi họ đã tự nghỉ từ trước. Đang nghe thoại thì không vào được phòng video.
+
+### Chất lượng hình
+- Thu 1280×720, 30 hình/giây; VP8 tối đa 1,7 Mbps; bật simulcast, `adaptiveStream`, `dynacast` để tự giảm nét khi mạng yếu. Tiếng Opus, bật khử vọng và khử ồn.
+- Máy chủ gửi ra khoảng 3,4 Mbps mỗi cuộc, 34 Mbps khi đủ 10 cuộc. Mỗi người dùng cần tải lên từ 3 Mbps để giữ 720p.
