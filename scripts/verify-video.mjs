@@ -4,10 +4,13 @@
 //   docker compose --profile video up -d --build --wait
 //   node scripts/verify-video.mjs          đường chính UDP 7882
 //   node scripts/verify-video.mjs --tcp    tạm chặn UDP 7882 bằng iptables trong container, phải tự đi TCP 7881
+//   node scripts/verify-video.mjs --outage tắt đột ngột LiveKit giữa cuộc, cuộc phải được đóng trong 2 phút
+// Tự tạo một nhân viên có máy nhánh trong queue để kiểm tra tạm dừng nhận cuộc, xong thì xóa.
 //   Thêm --shots=<thư mục> để lưu ảnh màn hình từng bước.
 // Cần Node 22+ và Chrome (hoặc CHROME_PATH). Camera/micro là thiết bị giả của Chrome.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes, randomInt } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 process.chdir(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
 const tcpOnly = process.argv.includes('--tcp');
+const outage = process.argv.includes('--outage');
 const env = Object.fromEntries(fs.readFileSync('.env', 'utf8').split(/\r?\n/)
   .map((line) => line.match(/^([A-Z_]+)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
 const web = env.WEB_BASE || 'http://localhost:5173';
@@ -214,13 +218,32 @@ async function main() {
   const email = env.ADMIN_EMAIL || 'admin@kallo.local';
   const login = await api('POST', '/auth/login', { email, password: env.ADMIN_PASSWORD }, false);
   assert.equal(login.status, 200, 'Đăng nhập thất bại');
-  token = login.body.access_token;
-  const session = { kallo_token: token, kallo_role: login.body.role, kallo_email: email };
+  const adminToken = token = login.body.access_token;
 
   assert.equal((await api('POST', '/video/webhook', {}, false)).status, 401);
   assert.equal((await api('GET', '/video/calls', undefined, false)).status, 401);
   assert.equal((await api('POST', '/video/guest/join', { invite: '0'.repeat(64), name: 'x' }, false)).status, 404);
   ok('Webhook giả, người chưa đăng nhập và mã mời sai đều bị từ chối');
+
+  // Nhân viên thử: máy nhánh riêng, nằm trong queue sales.
+  const agent = { extension: String(randomInt(970000, 979999)), name: 'Nhân viên kiểm tra video',
+    email: `video-${randomBytes(4).toString('hex')}@kallo.local`, password: randomBytes(12).toString('hex') };
+  let member = '';
+  const undo = [];
+  const setup = async (method, url, body) => {
+    const r = await api(method, url, body);
+    assert(r.status < 300, `${method} ${url}: ${r.status} ${JSON.stringify(r.body)}`);
+    return r.body;
+  };
+  const asterisk = (cmd) => execFileSync('docker', ['exec', 'kallo-asterisk', 'asterisk', '-rx', cmd], { encoding: 'utf8' });
+  const queuePaused = async (want, seconds) => {
+    let line;
+    for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(500)) {
+      line = asterisk('queue show sales').replace(/\x1b\[[\d;]*m/g, '').split('\n').find((l) => l.includes(member));
+      if (line && line.includes('(paused') === want) return;
+    }
+    throw new Error(`Queue phải ${want ? 'tạm dừng' : 'mở lại'}, Asterisk đang báo: ${line || 'không thấy máy nhánh'}`);
+  };
 
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kallo-video-'));
   let chrome;
@@ -232,6 +255,16 @@ async function main() {
     throw new Error(`Chờ quá lâu: ${what}: ${JSON.stringify(c)}`);
   };
   try {
+    const ext = await setup('POST', '/extensions', { number: agent.extension, display_name: agent.name });
+    undo.push(['DELETE', `/extensions/${ext.id}`]);
+    member = `PJSIP/${agent.extension}@${ext.tenant_id}.${env.SIP_DOMAIN_SUFFIX || 'kallo.local'}`;
+    undo.push(['DELETE', `/agents/${(await setup('POST', '/agents', agent)).id}`]);
+    asterisk(`queue add member ${member} to sales`);
+    await queuePaused(false, 5);
+    const signIn = await setup('POST', '/auth/login', { email: agent.email, password: agent.password });
+    token = signIn.access_token;
+    const session = { kallo_token: token, kallo_role: signIn.role, kallo_email: agent.email };
+
     chrome = await openChrome(profile);
     const staff = await chrome.openPage(`${web}/app/video`, { session });
     await staff.click('Tạo cuộc gọi');
@@ -259,6 +292,23 @@ async function main() {
     await staff.sees('Khách kiểm tra,');
     await waitCall('chuyển active', (c) => c.status === 'active');
     for (const line of await measureBoth([staff, guest])) ok(line);
+    await queuePaused(true, 5);
+    ok('Nhân viên vào phòng thì queue tạm dừng chia cuộc');
+
+    if (outage) {
+      execFileSync('docker', ['kill', 'kallo-livekit'], { stdio: 'ignore' });
+      const t0 = Date.now();
+      while ((await get()).status === 'active' && Date.now() - t0 < 120_000) await sleep(1000);
+      const lost = await get();
+      assert(lost.status === 'ended' && lost.end_reason === 'server_lost', JSON.stringify(lost));
+      const seconds = Math.round((Date.now() - t0) / 1000);
+      await queuePaused(false, 5);
+      assert.equal((await fetch(`${direct}/api/v1/video/calls`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } })).status, 503);
+      await staff.sees('Mất kết nối', 60);
+      await guest.sees('Mất kết nối', 60);
+      ok(`Máy chủ video chết: sau ${seconds} giây cuộc được đóng, queue mở lại, API trả 503, hai bên được báo`);
+      return;
+    }
     await staff.shot('3-nhan-vien-trong-phong');
     await guest.shot('4-khach-trong-phong');
 
@@ -294,7 +344,8 @@ async function main() {
     await phone.sees('Cuộc gọi đã kết thúc');
     const done = await get();
     assert(done.status === 'ended' && done.end_reason === 'hangup' && done.duration > 0 && !done.agent_present, JSON.stringify(done));
-    ok(`Kết thúc: cả hai bên bị ngắt, lịch sử ghi ${done.duration} giây`);
+    await queuePaused(false, 5);
+    ok(`Kết thúc: cả hai bên bị ngắt, queue mở lại, lịch sử ghi ${done.duration} giây`);
 
     const late = await chrome.openPage(guestUrl);
     await late.type('input', 'Đến muộn');
@@ -307,11 +358,18 @@ async function main() {
   } finally {
     if (id) await api('POST', `/video/calls/${id}/end`).catch(() => {});
     await chrome?.close();
+    if (member) asterisk(`queue remove member ${member} from sales`);
+    token = adminToken;
+    for (const [method, url] of undo.reverse()) {
+      const r = await api(method, url).catch((e) => ({ status: e.message }));
+      if (r.status !== 204) console.log(`LƯU Ý | Chưa dọn được ${method} ${url}: ${r.status}`);
+    }
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   }
 }
 
 try {
+  if (outage) assert(!tcpOnly, 'Chạy --outage và --tcp riêng');
   udpBlock(tcpOnly);
   for (let i = 1; ; i++) {
     try { await main(); break; } catch (e) {
@@ -320,10 +378,11 @@ try {
       console.log(`LƯU Ý | Camera giả của Chrome bị sập, chạy lại từ đầu lần ${i}`);
     }
   }
-  console.log(`KẾT QUẢ VIDEO (${tcpOnly ? 'TCP' : 'UDP'}): TẤT CẢ PASS`);
+  console.log(`KẾT QUẢ VIDEO (${tcpOnly ? 'TCP' : outage ? 'MẤT MÁY CHỦ' : 'UDP'}): TẤT CẢ PASS`);
 } catch (error) {
   console.error(`FAIL | ${error.message}`);
   process.exitCode = 1;
 } finally {
+  if (outage) execFileSync('docker', ['start', 'kallo-livekit'], { stdio: 'ignore' });
   if (tcpOnly) udpBlock(false);
 }
