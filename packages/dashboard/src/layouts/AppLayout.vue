@@ -291,6 +291,8 @@
       </div>
     </div>
 
+    <ConfirmDialog />
+
     <!-- Khách chờ video và cuộc gọi đến xếp chồng, không đè nhau trên màn hình hẹp. -->
     <div class="fixed bottom-4 inset-x-3 sm:left-auto sm:right-5 sm:w-80 z-50 space-y-3">
     <div v-if="guestWaiting" role="status" class="bg-white border border-accent rounded-2xl shadow-xl p-4 flex items-center gap-3">
@@ -343,6 +345,7 @@
 <script setup lang="ts">
 import BrandLogo from '../components/ui/BrandLogo.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
+import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
 import CallBar from '../components/CallBar.vue';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
@@ -350,6 +353,7 @@ import { useAuthStore } from '../stores/auth';
 import { useCustomersStore } from '../stores/customers';
 import { useSoftphoneStore } from '../stores/softphone';
 import { useRealtimeStore } from '../stores/realtime';
+import { useConfirm } from '../composables/useConfirm';
 import { useToast, type Toast, type ToastType } from '../composables/useToast';
 import { apiFetch } from '../api/client';
 import { canOpen } from '../router/access';

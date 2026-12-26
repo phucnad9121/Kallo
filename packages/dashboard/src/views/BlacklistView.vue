@@ -57,6 +57,7 @@
 
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
+import { useConfirm } from '../composables/useConfirm';
 import { apiFetch } from '../api/client';
 import { useToast } from '../composables/useToast';
 import { dateTime } from '../components/ai/labels';
@@ -106,7 +107,9 @@ async function onAdd() {
   }
 }
 
+const { confirm } = useConfirm();
 async function onRemove(num: string) {
+  if (!(await confirm({ title: `Gỡ chặn số ${num}?`, message: 'Số này sẽ gọi vào tổng đài được trở lại.', action: 'Gỡ chặn' }))) return;
   try {
     await apiFetch(`/blacklist/${encodeURIComponent(num)}`, { method: 'DELETE' });
   } catch (e) {

@@ -31,7 +31,7 @@
               <BaseButton v-else size="sm" icon="fa-solid fa-play" :disabled="!open(c)" @click="setStatus(c, 'running')">Chạy</BaseButton>
               <BaseButton size="sm" variant="secondary" icon="fa-solid fa-address-book" @click="selectedId = c.id">Khách hàng</BaseButton>
               <BaseButton size="sm" variant="ghost" icon="fa-solid fa-pen" @click="openForm(c)">Sửa</BaseButton>
-              <BaseButton v-if="c.status !== 'running'" size="sm" variant="danger" icon="fa-solid fa-trash" class="ml-auto" @click="remove(c)">{{ confirming === c.id ? 'Bấm lần nữa để xóa hẳn' : 'Xóa' }}</BaseButton>
+              <BaseButton v-if="c.status !== 'running'" size="sm" variant="danger" icon="fa-solid fa-trash" class="ml-auto" @click="remove(c)">Xóa</BaseButton>
             </div>
           </div>
         </BaseCard>
@@ -47,6 +47,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { useConfirm } from '../composables/useConfirm';
 import { api, apiFetch, errorText } from '../api/client';
 import { useAuthStore } from '../stores/auth';
 import { useSoftphoneStore } from '../stores/softphone';
@@ -71,7 +72,7 @@ const mine = ref<CampaignContact[]>([]);
 const extensions = ref<{ number: string; display_name?: string }[]>([]);
 const loaded = ref(false), formOpen = ref(false), loading = ref(false), error = ref('');
 const editing = ref<Campaign | null>(null);
-const selectedId = ref(''), confirming = ref('');
+const selectedId = ref('');
 const selected = computed(() => campaigns.value.find((c) => c.id === selectedId.value));
 
 const open = (c: Campaign) => c.stats.pending + c.stats.callback + c.stats.in_progress;
@@ -121,13 +122,9 @@ async function act(fn: () => Promise<unknown>) {
   await load();
 }
 const setStatus = (c: Campaign, status: string) => act(() => apiFetch(`/campaigns/${c.id}/status`, { method: 'POST', body: JSON.stringify({ status }) }));
+const { confirm } = useConfirm();
 async function remove(c: Campaign) {
-  if (confirming.value !== c.id) {
-    confirming.value = c.id;
-    setTimeout(() => { if (confirming.value === c.id) confirming.value = ''; }, 4000);
-    return;
-  }
-  confirming.value = '';
+  if (!(await confirm({ title: `Xóa chiến dịch "${c.name}"?`, message: 'Danh sách khách và kết quả gọi của chiến dịch này bị xóa hẳn, không khôi phục được.', action: 'Xóa chiến dịch', danger: true }))) return;
   if (selectedId.value === c.id) selectedId.value = '';
   await act(() => apiFetch(`/campaigns/${c.id}`, { method: 'DELETE' }));
 }

@@ -37,6 +37,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
+import { useConfirm } from '../../composables/useConfirm';
 import { apiFetch, errorText, getStoredToken, API_BASE } from '../../api/client';
 import { useToast } from '../../composables/useToast';
 import { useAuthStore } from '../../stores/auth';
@@ -94,7 +95,9 @@ async function upload() {
     busy.value = false;
   }
 }
+const { confirm } = useConfirm();
 async function removeGreeting() {
+  if (!(await confirm({ title: 'Dùng lời chào mặc định?', message: 'File lời chào đang dùng bị xóa. Muốn dùng lại phải tải lên lần nữa.', action: 'Xóa file và dùng mặc định', danger: true }))) return;
   try {
     await apiFetch('/pbx/greeting', { method: 'DELETE' });
     toast.success('Đã quay về lời chào mặc định');

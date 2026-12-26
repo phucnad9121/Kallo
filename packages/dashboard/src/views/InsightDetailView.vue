@@ -20,6 +20,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import { useConfirm } from '../composables/useConfirm';
 import { useRouter } from 'vue-router';
 import { agentName } from '../composables/useAgentNames';
 import InsightPanel from '../components/ai/InsightPanel.vue';
@@ -40,8 +41,9 @@ const subtitle = computed(() => {
   return parts.join(', ');
 });
 
-function again() {
-  if (window.confirm('Chạy lại phân tích? Phần bạn đã sửa vẫn được giữ.')) void panel.value?.analyze('transcribe');
+const { confirm } = useConfirm();
+async function again() {
+  if (await confirm({ title: 'Chạy lại phân tích?', message: 'Phần bạn đã sửa vẫn được giữ.', action: 'Chạy lại' })) void panel.value?.analyze('transcribe');
 }
 
 // Quay lại đúng trang và bộ lọc trước đó; mở thẳng bằng link thì về danh sách.

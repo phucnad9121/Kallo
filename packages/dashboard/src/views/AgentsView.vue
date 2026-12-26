@@ -125,6 +125,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
+import { useConfirm } from '../composables/useConfirm';
 import { api } from '../api/client';
 import { useAuthStore } from '../stores/auth';
 import ReadOnlyNote from '../components/ui/ReadOnlyNote.vue';
@@ -248,8 +249,9 @@ async function onSave(a: Agent) {
   }
 }
 
+const { confirm } = useConfirm();
 async function onDelete(a: Agent) {
-  if (!confirm(`Xóa ${a.name}? Tài khoản đăng nhập bị xóa và máy nhánh ${a.extension} được giải phóng.`)) return;
+  if (!(await confirm({ title: `Xóa nhân viên ${a.name}?`, message: `Tài khoản đăng nhập bị xóa và máy nhánh ${a.extension} được giải phóng.`, action: 'Xóa nhân viên', danger: true }))) return;
   error.value = '';
   try {
     await api.deleteAgent(a.id);

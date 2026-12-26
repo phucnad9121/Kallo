@@ -65,6 +65,7 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
+import { useConfirm } from '../../composables/useConfirm';
 import { api, apiFetch } from '../../api/client';
 import { useToast } from '../../composables/useToast';
 import { useAuthStore } from '../../stores/auth';
@@ -127,7 +128,9 @@ async function save() {
     toast.error(errMsg(e));
   }
 }
+const { confirm } = useConfirm();
 async function remove(num: string) {
+  if (!(await confirm({ title: `Xóa ring group ${num}?`, message: 'Gọi vào số nhóm này sẽ không còn máy nào đổ chuông. Nhóm còn dùng ở định tuyến vào thì phải gỡ ở đó trước.', action: 'Xóa ring group', danger: true }))) return;
   try {
     await apiFetch(`/pbx/ring-groups/${num}`, { method: 'DELETE' });
     await load();

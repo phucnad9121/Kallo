@@ -65,6 +65,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import { useConfirm } from '../../composables/useConfirm';
 import { analysisAudioPath, callRecordingPath } from '../../api/ai';
 import { useAuthStore } from '../../stores/auth';
 import { useRealtimeStore } from '../../stores/realtime';
@@ -127,8 +128,9 @@ async function prepareEdit(): Promise<boolean> {
   return !masked.value || revealed.value || !manager.value || state.setRevealed(true);
 }
 
-function resetReview() {
-  if (window.confirm('Bỏ mọi phần đã sửa và quay về bản gốc của AI?')) void state.save({ reset: true });
+const { confirm } = useConfirm();
+async function resetReview() {
+  if (await confirm({ title: 'Quay về bản gốc của AI?', message: 'Mọi phần đã sửa trong bản phân tích này sẽ bị bỏ.', action: 'Bỏ phần đã sửa', danger: true })) void state.save({ reset: true });
 }
 
 watch(

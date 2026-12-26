@@ -190,8 +190,8 @@
               </div>
 
               <div class="flex flex-wrap items-center gap-2">
-                <BaseButton v-if="auth.role !== 'agent'" variant="ghost" icon="fa-solid fa-trash" size="sm" @click="removeCustomer(selectedCustomer.id)">
-                  {{ confirmDelete === selectedCustomer.id ? 'Bấm lần nữa để xóa' : 'Xóa' }}
+                <BaseButton v-if="auth.role !== 'agent'" variant="ghost" icon="fa-solid fa-trash" size="sm" @click="removeCustomer(selectedCustomer)">
+                  Xóa
                 </BaseButton>
                 <BaseButton icon="fa-solid fa-phone" size="sm" :loading="sp.pendingTarget === selectedCustomer.phone" :disabled="callBusy" @click="callNumber(selectedCustomer.phone)">
                   {{ sp.pendingTarget === selectedCustomer.phone ? 'Đang kết nối...' : 'Gọi khách hàng' }}
@@ -569,6 +569,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { useConfirm } from '../composables/useConfirm';
 import { storeToRefs } from 'pinia';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { apiFetch, errorText } from '../api/client';
@@ -625,7 +626,7 @@ const customersFailed = ref(false);
 const customerError = ref('');
 const savingCustomer = ref(false);
 const savingNote = ref(false);
-const confirmDelete = ref('');
+const { confirm } = useConfirm();
 const selectedId = ref('');
 const search = ref('');
 const tierFilter = ref('Tất cả');
@@ -789,12 +790,8 @@ async function addCustomer() {
   }
 }
 
-async function removeCustomer(id: string) {
-  if (confirmDelete.value !== id) {
-    confirmDelete.value = id;
-    return;
-  }
-  confirmDelete.value = '';
+async function removeCustomer({ id, name, phone }: Customer) {
+  if (!(await confirm({ title: `Xóa khách ${name}?`, message: `Hồ sơ số ${phone} và mọi ghi chú bị xóa hẳn, không khôi phục được. Lịch sử cuộc gọi vẫn còn.`, action: 'Xóa khách', danger: true }))) return;
   customerError.value = '';
   try {
     await apiFetch(`/customers/${id}`, { method: 'DELETE' });
@@ -902,7 +899,6 @@ function callBack(num: string) {
 }
 
 watch(() => selectedCustomer.value?.id, () => {
-  confirmDelete.value = '';
   // Đổi khách: bỏ ngay danh sách của khách trước để không đọc nhầm.
   customerCalls.value = [];
   callsLoaded.value = false;
