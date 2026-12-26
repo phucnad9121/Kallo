@@ -41,6 +41,7 @@ export function createApiClient(opts: ApiClientOptions) {
     deleteRingGroup: <T = unknown>(body?: unknown) => request<T>("DELETE", "/pbx/ring-groups/{number}", body),
     deleteWebhook: <T = unknown>(id: string, body?: unknown) => request<T>("DELETE", `/integration/webhooks/${encodeURIComponent(id)}`, body),
     endVideoCall: <T = unknown>(id: string, body?: unknown) => request<T>("POST", `/video/calls/${encodeURIComponent(id)}/end`, body),
+    getAiReport: <T = unknown>() => request<T>("GET", "/ai/reports"),
     getAiSettings: <T = unknown>() => request<T>("GET", "/ai/settings"),
     getAnalysis: <T = unknown>(id: string) => request<T>("GET", `/ai/analyses/${encodeURIComponent(id)}`),
     getAnalysisAudio: <T = unknown>(id: string) => request<T>("GET", `/ai/analyses/${encodeURIComponent(id)}/audio`),

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/phucnad9121/kallo/backend/internal/ai/model"
+	"github.com/phucnad9121/kallo/backend/internal/ai/report"
 	"github.com/phucnad9121/kallo/backend/internal/ai/review"
 	"github.com/phucnad9121/kallo/backend/internal/ai/service"
 	"github.com/phucnad9121/kallo/backend/internal/ai/store"
@@ -24,6 +25,7 @@ func (s *Server) registerAIAnalysisRoutes() {
 	widget := []string{roleWidget, roleWidgetEditor}
 	s.mux.HandleFunc("POST /api/v1/ai/analyses", s.requireAuth(managers, s.withAI(s.handleSubmitAnalysis)))
 	s.mux.HandleFunc("GET /api/v1/ai/analyses", s.requireAuth(managers, s.withAI(s.handleListAnalyses)))
+	s.mux.HandleFunc("GET /api/v1/ai/reports", s.requireAuth(managers, s.withAI(s.handleAIReport)))
 	s.mux.HandleFunc("GET /api/v1/ai/analyses/{id}", s.requireAnalysisAuth(readers, widget, s.withAI(s.handleGetAnalysis)))
 	s.mux.HandleFunc("GET /api/v1/ai/analyses/{id}/audio", s.requireAnalysisAuth(readers, widget, s.withAI(s.handleAnalysisAudio)))
 	s.mux.HandleFunc("PATCH /api/v1/ai/analyses/{id}/review", s.requireAnalysisAuth(readers, []string{roleWidgetEditor}, s.withAI(s.handleReviewAnalysis)))
@@ -146,6 +148,28 @@ func (s *Server) handleListAnalyses(w http.ResponseWriter, r *http.Request) {
 		items = append(items, analysisRow{Result: res, PendingReview: store.PendingReview(a)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(all), "page": page, "page_size": size})
+}
+
+// handleAIReport tổng hợp theo đúng bộ lọc của danh sách; tz là số phút lệch UTC của người xem, dùng để chia ngày.
+func (s *Server) handleAIReport(w http.ResponseWriter, r *http.Request) {
+	f, err := analysisFilter(r)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	offset := 7 * 60
+	if v := r.URL.Query().Get("tz"); v != "" {
+		if offset, err = strconv.Atoi(v); err != nil || offset < -14*60 || offset > 14*60 {
+			writeError(w, http.StatusBadRequest, "tz must be minutes from UTC")
+			return
+		}
+	}
+	all, err := s.ai.Store.List(f)
+	if err != nil {
+		s.writeAIError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, report.Build(all, time.FixedZone("viewer", offset*60)))
 }
 
 func (s *Server) ownAnalysis(w http.ResponseWriter, r *http.Request) (model.Analysis, bool) {
