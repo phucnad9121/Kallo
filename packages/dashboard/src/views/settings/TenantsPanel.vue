@@ -38,6 +38,7 @@
             </tr>
           </tbody>
         </table>
+        <LoadState v-else-if="!loaded" :error="error" :loading="loading" @retry="load" />
         <EmptyState v-else icon="fa-solid fa-building" title="Chưa có doanh nghiệp" />
       </BaseCard>
     </div>
@@ -53,6 +54,8 @@ import BaseCard from '../../components/ui/BaseCard.vue';
 import BaseButton from '../../components/ui/BaseButton.vue';
 import BaseInput from '../../components/ui/BaseInput.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
+import LoadState from '../../components/ui/LoadState.vue';
+import { useLoad } from '../../composables/useLoad';
 
 interface Tenant { id: string; name: string; created_at: string; sip_domain: string }
 interface Created { tenant: Tenant; sip_domain: string; admin_email: string; queues: string[] }
@@ -79,9 +82,9 @@ const isPlatform = computed(() => claims.value.tenant_id === 'default' && claims
 // Hậu tố domain SIP lấy từ tenant default do backend trả (SIP_DOMAIN_SUFFIX).
 const suffix = computed(() => tenants.value.find((t) => t.id === 'default')?.sip_domain.replace(/^default\./, '') || 'kallo.local');
 
-async function load() {
-  if (isPlatform.value) tenants.value = (await apiFetch<Tenant[]>('/tenants').catch(() => [])) || [];
-}
+const { loading, loaded, error, load } = useLoad(async () => {
+  if (isPlatform.value) tenants.value = (await apiFetch<Tenant[]>('/tenants')) || [];
+});
 async function create() {
   busy.value = true;
   try {

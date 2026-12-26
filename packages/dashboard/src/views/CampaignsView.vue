@@ -6,7 +6,10 @@
       </template>
     </PageHeader>
 
-    <template v-if="canManage">
+    <BaseCard v-if="!loaded">
+      <LoadState :error="error" :loading="loading" @retry="load" />
+    </BaseCard>
+    <template v-if="canManage && (loaded || formOpen)">
       <CampaignForm v-if="formOpen" :key="editing?.id || 'new'" :campaign="editing" :extensions="extensions" @close="formOpen = false" @saved="onSaved" />
       <CampaignContacts v-if="selected" :key="selected.id" :campaign="selected" @close="selectedId = ''" @changed="load" />
 
@@ -38,13 +41,13 @@
       </BaseCard>
     </template>
 
-    <MyContactsPanel v-if="!canManage || mine.length" :items="mine" @changed="load" />
+    <MyContactsPanel v-if="loaded && (!canManage || mine.length)" :items="mine" @changed="load" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { api, apiFetch } from '../api/client';
+import { api, apiFetch, errorText } from '../api/client';
 import { useAuthStore } from '../stores/auth';
 import { useSoftphoneStore } from '../stores/softphone';
 import { useToast } from '../composables/useToast';
@@ -53,6 +56,7 @@ import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
+import LoadState from '../components/ui/LoadState.vue';
 import CampaignForm from './campaigns/CampaignForm.vue';
 import CampaignContacts from './campaigns/CampaignContacts.vue';
 import MyContactsPanel from './campaigns/MyContactsPanel.vue';
@@ -65,7 +69,7 @@ const canManage = computed(() => auth.role === 'admin' || auth.role === 'supervi
 const campaigns = ref<Campaign[]>([]);
 const mine = ref<CampaignContact[]>([]);
 const extensions = ref<{ number: string; display_name?: string }[]>([]);
-const loaded = ref(false), formOpen = ref(false);
+const loaded = ref(false), formOpen = ref(false), loading = ref(false), error = ref('');
 const editing = ref<Campaign | null>(null);
 const selectedId = ref(''), confirming = ref('');
 const selected = computed(() => campaigns.value.find((c) => c.id === selectedId.value));
@@ -93,16 +97,24 @@ async function onSaved(c: Campaign) {
   await load();
   if (created) selectedId.value = c.id; // tạo xong thì mở luôn phần thêm khách
 }
+// Trang tự tải lại 5 giây một lần nên lỗi khi đã có dữ liệu chỉ giữ số cũ, không báo liên tục.
 async function load() {
+  loading.value = !loaded.value;
   // Admin không gán máy nhánh: lấy theo softphone đang đăng nhập.
   const ext = softphone.extension ? `?extension=${encodeURIComponent(softphone.extension)}` : '';
-  const [list, own] = await Promise.all([
-    canManage.value ? apiFetch<Campaign[]>('/campaigns').catch(() => null) : null,
-    apiFetch<CampaignContact[]>(`/campaign-contacts/mine${ext}`).catch(() => null),
-  ]);
-  if (list) campaigns.value = list;
-  if (own) mine.value = own;
-  loaded.value = true;
+  try {
+    const [list, own] = await Promise.all([
+      canManage.value ? apiFetch<Campaign[]>('/campaigns') : null,
+      apiFetch<CampaignContact[]>(`/campaign-contacts/mine${ext}`),
+    ]);
+    if (list) campaigns.value = list;
+    if (own) mine.value = own;
+    loaded.value = true;
+  } catch (e) {
+    error.value = errorText(e);
+  } finally {
+    loading.value = false;
+  }
 }
 async function act(fn: () => Promise<unknown>) {
   try { await fn(); } catch (e) { show(errMsg(e), 'fa-solid fa-triangle-exclamation'); }

@@ -12,6 +12,10 @@
       </template>
     </PageHeader>
 
+    <BaseCard v-if="!loaded">
+      <LoadState :error="error" :loading="loading" @retry="load" />
+    </BaseCard>
+    <template v-else>
     <!-- Row 1: 4 Equal-Height KPI Tiles -->
     <div class="tile-grid xl:grid-cols-4">
       <MetricTile
@@ -322,6 +326,7 @@
         </div>
       </BaseCard>
     </div>
+    </template>
   </div>
 </template>
 
@@ -339,6 +344,8 @@ import MetricTile from '../components/ui/MetricTile.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import SegmentedControl from '../components/ui/SegmentedControl.vue';
 import ChartContainer from '../components/ui/ChartContainer.vue';
+import LoadState from '../components/ui/LoadState.vue';
+import { useLoad } from '../composables/useLoad';
 
 interface DailyStat {
   date: string;
@@ -376,7 +383,6 @@ const slaOptions = [
   { label: '≤ 30s', value: 30 },
 ];
 
-const loading = ref(false);
 const daily = ref<DailyStat[]>([]);
 const agents = ref<AgentStat[]>([]);
 const recentCalls = ref<CallItem[]>([]);
@@ -447,23 +453,18 @@ function shortDate(iso: string) {
   return parts.length === 3 ? `${parts[2]}/${parts[1]}` : iso;
 }
 
-async function load() {
-  loading.value = true;
-  try {
-    const [d, a, s, c] = await Promise.all([
-      apiFetch<DailyStat[]>('/stats/daily').catch(() => []),
-      apiFetch<AgentStat[]>('/stats/agents').catch(() => []),
-      apiFetch<SLAStat>(`/stats/sla?threshold=${slaThreshold.value}`).catch(() => sla.value),
-      apiFetch<{ items: CallItem[] }>('/calls?page=1&page_size=200').catch(() => ({ items: [] })),
-    ]);
-    daily.value = d || [];
-    agents.value = a || [];
-    if (s) sla.value = s;
-    recentCalls.value = c?.items || [];
-  } finally {
-    loading.value = false;
-  }
-}
+const { loading, loaded, error, load } = useLoad(async () => {
+  const [d, a, s, c] = await Promise.all([
+    apiFetch<DailyStat[]>('/stats/daily'),
+    apiFetch<AgentStat[]>('/stats/agents'),
+    apiFetch<SLAStat>(`/stats/sla?threshold=${slaThreshold.value}`),
+    apiFetch<{ items: CallItem[] }>('/calls?page=1&page_size=200'),
+  ]);
+  daily.value = d || [];
+  agents.value = a || [];
+  if (s) sla.value = s;
+  recentCalls.value = c?.items || [];
+});
 
 function onThresholdChange(val: string | number) {
   slaThreshold.value = Number(val);

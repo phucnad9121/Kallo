@@ -28,7 +28,7 @@
       <div class="lg:col-span-8">
         <BaseCard
           title="Các số đang bị chặn"
-          :subtitle="`${items.length} số trong danh sách chặn`"
+          :subtitle="loaded ? `${items.length} số trong danh sách chặn` : ''"
           icon="fa-solid fa-list"
           no-padding
         >
@@ -42,6 +42,7 @@
               <BaseButton class="ml-auto" variant="secondary" size="sm" icon="fa-solid fa-unlock" @click="onRemove(item.number)">Gỡ chặn</BaseButton>
             </li>
           </ul>
+          <LoadState v-else-if="!loaded" :error="error" :loading="loading" @retry="load" />
           <EmptyState
             v-else
             icon="fa-solid fa-shield-halved"
@@ -64,6 +65,8 @@ import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseInput from '../components/ui/BaseInput.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
+import LoadState from '../components/ui/LoadState.vue';
+import { useLoad } from '../composables/useLoad';
 
 interface BlacklistEntry {
   number: string;
@@ -82,9 +85,9 @@ function fail(e: unknown, action: string) {
   show(invalid ? 'Số điện thoại không hợp lệ (2-15 chữ số)' : `Chưa ${action} được, hãy thử lại`, 'fa-solid fa-triangle-exclamation');
 }
 
-async function load() {
-  items.value = (await apiFetch<BlacklistEntry[]>('/blacklist').catch(() => [])) || [];
-}
+const { loading, loaded, error, load } = useLoad(async () => {
+  items.value = (await apiFetch<BlacklistEntry[]>('/blacklist')) || [];
+});
 
 async function onAdd() {
   saving.value = true;
