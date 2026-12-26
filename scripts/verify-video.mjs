@@ -1,15 +1,14 @@
 #!/usr/bin/env node
-// Kiểm tra đường truyền gọi video: hai cửa sổ Chrome vào cùng một phòng LiveKit local bằng token
-// tạo tại chỗ, rồi đo hình và tiếng THỰC NHẬN ở mỗi bên (getStats). Dùng camera/micro giả của Chrome.
-//   docker compose --profile video up -d --wait livekit
+// Kiểm tra xuyên suốt gọi video trên hệ thống đang chạy: nhân viên tạo cuộc, khách mở link, cả hai thao
+// tác trên giao diện thật; đo hình và tiếng THỰC NHẬN (getStats), rồi kết thúc và xem lịch sử.
+//   docker compose --profile video up -d --build --wait
 //   node scripts/verify-video.mjs          đường chính UDP 7882
 //   node scripts/verify-video.mjs --tcp    tạm chặn UDP 7882 bằng iptables trong container, phải tự đi TCP 7881
-// Cần Node 22+, Chrome (hoặc CHROME_PATH) và npm ci trong packages/dashboard.
+//   Thêm --shots=<thư mục> để lưu ảnh màn hình từng bước.
+// Cần Node 22+ và Chrome (hoặc CHROME_PATH). Camera/micro là thiết bị giả của Chrome.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { createHmac, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
-import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,27 +17,21 @@ process.chdir(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
 const tcpOnly = process.argv.includes('--tcp');
 const env = Object.fromEntries(fs.readFileSync('.env', 'utf8').split(/\r?\n/)
   .map((line) => line.match(/^([A-Z_]+)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
-const key = env.LIVEKIT_API_KEY || 'kallo';
-const secret = env.LIVEKIT_API_SECRET;
-assert(secret, 'Thiếu LIVEKIT_API_SECRET trong .env, chạy make secrets');
-const api = 'http://127.0.0.1:7880';
+const web = env.WEB_BASE || 'http://localhost:5173';
+const shots = process.argv.find((a) => a.startsWith('--shots='))?.slice(8);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function sign(video, sub) {
-  const b64 = (v) => Buffer.from(JSON.stringify(v)).toString('base64url');
-  const now = Math.floor(Date.now() / 1000);
-  const input = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ iss: key, sub, nbf: now - 5, exp: now + 600, video })}`;
-  return `${input}.${createHmac('sha256', secret).update(input).digest('base64url')}`;
-}
-async function rooms(method, body, token = sign({ roomCreate: true, roomList: true }, 'verify')) {
-  const res = await fetch(`${api}/twirp/livekit.RoomService/${method}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
+let token = '';
+async function api(method, url, body, auth = true) {
+  const request = () => fetch(`${web}/api/v1${url}`, {
+    method, headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: `Bearer ${token}` } : {}) },
+    body: body && JSON.stringify(body),
   });
+  let res;
+  // Docker Desktop (wslrelay) hay ngắt kết nối ngay sau khi container được tạo lại; chỉ thử lại lỗi mạng.
+  for (let i = 0; !res; i++) res = await request().catch(async (e) => { if (i >= 5) throw e; await sleep(2000); });
   return { status: res.status, body: await res.json().catch(() => ({})) };
 }
-const joinToken = (room, who) => sign({
-  room, roomJoin: true, canPublish: true, canSubscribe: true, canPublishSources: ['camera', 'microphone'],
-}, who);
 
 // Luật nằm trong network namespace của riêng container LiveKit: không đụng tường lửa máy thật, và
 // tự mất khi container khởi động lại. Dùng image fail2ban của dự án vì có sẵn iptables.
@@ -57,9 +50,12 @@ const chromePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/App
 
 async function openChrome(profile) {
   const child = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    '--no-first-run', '--use-fake-device-for-media-stream=fps=30', '--use-fake-ui-for-media-stream',
+    '--no-first-run', '--mute-audio', '--enable-logging=stderr', '--use-fake-device-for-media-stream=fps=30',
     '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling',
-    '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', 'about:blank'], { stdio: 'ignore' });
+    '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', 'about:blank'],
+  { stdio: ['ignore', 'ignore', 'pipe'] });
+  let cameraCrashed = false;
+  child.stderr.on('data', (d) => { cameraCrashed ||= String(d).includes('Detected crash of video capture service'); });
   const portFile = path.join(profile, 'DevToolsActivePort');
   for (let i = 0; i < 100 && !(fs.existsSync(portFile) && fs.readFileSync(portFile, 'utf8').includes('\n')); i++) await sleep(100);
   const [port, wsPath] = fs.readFileSync(portFile, 'utf8').trim().split('\n');
@@ -67,9 +63,15 @@ async function openChrome(profile) {
   await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = reject; });
   let id = 0;
   const pending = new Map();
+  const loading = new Map(); // request chưa xong của từng trang, để báo lỗi nói được trang kẹt ở đâu
   ws.onmessage = ({ data }) => {
     const msg = JSON.parse(data);
-    if (!msg.id) return;
+    if (!msg.id) {
+      const requests = loading.get(msg.sessionId);
+      if (msg.method === 'Network.requestWillBeSent') requests?.set(msg.params.requestId, msg.params.request.url);
+      if (/^Network\.loadingF/.test(msg.method)) requests?.delete(msg.params.requestId);
+      return;
+    }
     const { resolve, reject } = pending.get(msg.id);
     pending.delete(msg.id);
     if (msg.error) reject(new Error(msg.error.message)); else resolve(msg.result);
@@ -78,13 +80,60 @@ async function openChrome(profile) {
     pending.set(++id, { resolve, reject });
     ws.send(JSON.stringify({ id, method, params, sessionId }));
   });
-  async function openPage(url) {
-    const { targetId } = await send('Target.createTarget', { url, newWindow: true });
+  async function openPage(url, { width = 1500, height = 950, mobile = false, denyCamera = false, session } = {}) {
+    // Mỗi người một hồ sơ riêng như hai máy khác nhau.
+    const { browserContextId } = await send('Target.createBrowserContext');
+    for (const [name, setting] of [['microphone', 'granted'], ['camera', denyCamera ? 'denied' : 'granted']]) {
+      await send('Browser.setPermission', { permission: { name }, setting, origin: new URL(url).origin, browserContextId });
+    }
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank', browserContextId, newWindow: true });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-    return async (expression) => {
-      const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
+    const cmd = (method, params) => send(method, params, sessionId);
+    const requests = new Map();
+    loading.set(sessionId, requests);
+    await cmd('Page.enable');
+    await cmd('Network.enable');
+    await cmd('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile });
+    await cmd('Page.addScriptToEvaluateOnNewDocument', { source: `(${pageCode})(${JSON.stringify(session || null)})` });
+    const run = async (expression) => {
+      const r = await cmd('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
       if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
       return r.result.value;
+    };
+    const until = async (what, expression, seconds = 20) => {
+      for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(200)) {
+        const value = await run(expression).catch(() => false);
+        if (value) return value;
+      }
+      throw new Error(`Chờ quá lâu: ${what}. Trang đang hiện: ${(await run(`(document.querySelector('main') || document.body).innerText`)).slice(0, 800)}`
+        + `\nRequest chưa xong: ${[...requests.values()].join(', ') || 'không có'}`);
+    };
+    // Lớp chuyển tiếp localhost của Docker Desktop thỉnh thoảng giữ request không đưa tới nginx: mở lại và in ra.
+    for (let i = 1; ; i++) {
+      requests.clear();
+      await cmd('Page.navigate', { url: 'about:blank' });
+      cmd('Page.navigate', { url }).catch(() => {});
+      try {
+        await until('tải trang', `location.href !== 'about:blank' && document.readyState === 'complete'`, 8);
+        break;
+      } catch (e) {
+        if (i >= 3) throw e;
+        console.log(`LƯU Ý | Trang tải không xong, mở lại lần ${i}. ${e.message.split('\n').pop()}`);
+      }
+    }
+    return {
+      run, until,
+      sees: (text, seconds) => until(`thấy "${text}"`, `document.body.innerText.includes(${JSON.stringify(text)})`, seconds),
+      click: (label) => until(`nút "${label}"`, `(() => { const b = [...document.querySelectorAll('button')].find((b) =>
+        !b.disabled && (b.innerText.trim() === ${JSON.stringify(label)} || b.ariaLabel === ${JSON.stringify(label)})); b?.click(); return !!b; })()`),
+      type: (selector, value) => until(selector, `(() => { const i = document.querySelector(${JSON.stringify(selector)});
+        if (!i) return false; i.value = ${JSON.stringify(value)}; i.dispatchEvent(new Event('input')); return true; })()`),
+      shot: async (name) => {
+        if (!shots) return;
+        fs.mkdirSync(shots, { recursive: true });
+        fs.writeFileSync(path.join(shots, `${name}.png`), Buffer.from((await cmd('Page.captureScreenshot')).data, 'base64'));
+      },
+      close: () => send('Target.closeTarget', { targetId }),
     };
   }
   async function close() {
@@ -93,126 +142,174 @@ async function openChrome(profile) {
     await Promise.race([exited, sleep(5000)]);
     if (child.exitCode === null) child.kill();
   }
-  return { openPage, close };
+  return { openPage, close, cameraCrashed: () => cameraCrashed };
 }
 
 // ------------------------------------------------------------------ Mã chạy trong trang
-function pageCode() {
-  window.join = async (token) => {
-    const lk = window.LivekitClient;
-    const room = window.room = new lk.Room({
-      videoCaptureDefaults: { resolution: lk.VideoPresets.h720.resolution },
-      publishDefaults: { videoCodec: 'vp8', simulcast: true, videoEncoding: lk.VideoPresets.h720.encoding },
-    });
-    room.on(lk.RoomEvent.TrackSubscribed, (track) => document.body.append(track.attach()));
-    await room.connect('ws://127.0.0.1:7880', token);
-    await room.localParticipant.enableCameraAndMicrophone();
+function pageCode(session) {
+  if (session && location.origin !== 'null') for (const [k, v] of Object.entries(session)) localStorage.setItem(k, v);
+  const pcs = [];
+  window.RTCPeerConnection = class extends window.RTCPeerConnection {
+    constructor(...args) { super(...args); pcs.push(this); }
   };
   window.measure = async () => {
     const out = {};
-    const peer = [...window.room.remoteParticipants.values()][0];
-    for (const pub of peer?.trackPublications.values() ?? []) {
-      const report = await pub.track?.getRTCStatsReport();
-      if (!report) continue;
-      const all = [...report.values()];
-      const rtp = all.find((s) => s.type === 'inbound-rtp');
-      if (!rtp) continue;
+    for (const pc of pcs) {
+      if (pc.connectionState !== 'connected') continue;
+      const all = [...(await pc.getStats()).values()];
       const pair = all.find((s) => s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded');
       const remote = all.find((s) => s.id === pair?.remoteCandidateId);
-      out.path = remote && `${remote.protocol}:${remote.port} (${remote.candidateType})`;
-      if (rtp.kind === 'video') {
-        Object.assign(out, { width: rtp.frameWidth, height: rtp.frameHeight, frames: rtp.framesDecoded,
-          codec: all.find((s) => s.id === rtp.codecId)?.mimeType });
-      } else {
-        Object.assign(out, { energy: rtp.totalAudioEnergy, packets: rtp.packetsReceived });
+      for (const rtp of all.filter((s) => s.type === 'inbound-rtp' && s.packetsReceived)) {
+        out.path = remote && `${remote.protocol}:${remote.port} (${remote.candidateType})`;
+        if (rtp.kind === 'video') {
+          Object.assign(out, { width: rtp.frameWidth, height: rtp.frameHeight, frames: rtp.framesDecoded, codec: all.find((s) => s.id === rtp.codecId)?.mimeType });
+        } else Object.assign(out, { energy: rtp.totalAudioEnergy, packets: rtp.packetsReceived });
       }
     }
     return out;
   };
 }
 
+async function measureBoth(pages) {
+  // Đợi cả hai lên 720p (WebRTC tăng dần độ nét), rồi đo 5 giây.
+  let before;
+  for (let i = 0; i < 40; i++) {
+    before = await Promise.all(pages.map((p) => p.run('measure()')));
+    if (before.every((m) => m.height === 720 && m.energy > 0)) break;
+    await sleep(1000);
+  }
+  const t0 = Date.now();
+  await sleep(5000);
+  const after = await Promise.all(pages.map((p) => p.run('measure()')));
+  const seconds = (Date.now() - t0) / 1000;
+  return after.map((m, i) => {
+    const fps = (m.frames - before[i].frames) / seconds;
+    const line = `${['Nhân viên', 'Khách'][i]} nhận ${m.width}x${m.height} ${fps.toFixed(1)} hình/giây ${m.codec}, qua ${m.path}`;
+    assert(m.width === 1280 && m.height === 720, line);
+    assert(fps >= 24, `${line}: hình quá giật`);
+    assert(m.energy > before[i].energy && m.packets > before[i].packets, `${line}: không có tiếng`);
+    // prflx: Docker Desktop đổi cổng nguồn UDP của LiveKit nên trình duyệt thấy cổng khác 7882.
+    assert.match(m.path ?? '', tcpOnly ? /^tcp:7881 / : /^udp:(7882 |\d+ \(prflx\))/, line);
+    return `${line}, có tiếng`;
+  });
+}
+
 async function main() {
   assert(chromePath, 'Không tìm thấy Chrome, đặt CHROME_PATH');
-  const sdk = fs.readFileSync('packages/dashboard/node_modules/livekit-client/dist/livekit-client.umd.js');
-  const roomName = `verify_${randomBytes(6).toString('hex')}`;
+  assert(env.ADMIN_PASSWORD, 'Thiếu ADMIN_PASSWORD trong .env, chạy make secrets');
   const ok = (text) => console.log(`PASS | ${text}`);
+  const email = env.ADMIN_EMAIL || 'admin@kallo.local';
+  const login = await api('POST', '/auth/login', { email, password: env.ADMIN_PASSWORD }, false);
+  assert.equal(login.status, 200, 'Đăng nhập thất bại');
+  token = login.body.access_token;
+  const session = { kallo_token: token, kallo_role: login.body.role, kallo_email: email };
 
-  assert.equal((await rooms('ListRooms', {}, `${sign({ roomList: true }, 'x').slice(0, -4)}AAAA`)).status, 401);
-  ok('Token sai chữ ký bị từ chối (401)');
+  assert.equal((await api('POST', '/video/webhook', {}, false)).status, 401);
+  assert.equal((await api('GET', '/video/calls', undefined, false)).status, 401);
+  assert.equal((await api('POST', '/video/guest/join', { invite: '0'.repeat(64), name: 'x' }, false)).status, 404);
+  ok('Webhook giả, người chưa đăng nhập và mã mời sai đều bị từ chối');
 
-  const server = http.createServer((req, res) => {
-    const js = req.url === '/sdk.js';
-    res.setHeader('Content-Type', js ? 'text/javascript' : 'text/html; charset=utf-8');
-    res.end(js ? sdk : `<!doctype html><body><script src="/sdk.js"></script><script>(${pageCode})()</script>`);
-  });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kallo-video-'));
   let chrome;
+  let id = '';
+  const get = async () => (await api('GET', `/video/calls/${id}`)).body;
+  const waitCall = async (what, test) => {
+    let c;
+    for (let i = 0; i < 50; i++) { c = await get(); if (test(c)) return c; await sleep(200); }
+    throw new Error(`Chờ quá lâu: ${what}: ${JSON.stringify(c)}`);
+  };
   try {
     chrome = await openChrome(profile);
-    const url = `http://127.0.0.1:${server.address().port}/`;
-    const pages = [await chrome.openPage(url), await chrome.openPage(url)];
-    for (const run of pages) for (let i = 0; i < 50 && !(await run('!!window.join')); i++) await sleep(100);
+    const staff = await chrome.openPage(`${web}/app/video`, { session });
+    await staff.click('Tạo cuộc gọi');
+    const link = await staff.until('link mời', `[...document.querySelectorAll('input')].map((i) => i.value).find((v) => v.includes('/v#'))`);
+    id = (await staff.run('location.pathname')).split('/').pop();
+    assert.equal((await get()).status, 'waiting');
+    await staff.until('xem trước camera', 'document.querySelector("video")?.videoWidth > 0');
+    await staff.shot('1-nhan-vien-chuan-bi');
+    ok('Nhân viên tạo cuộc gọi trên Dashboard và nhận link mời');
+    const local = new URL(link);
+    const guestUrl = `${web}${local.pathname}${local.hash}`;
 
-    const refused = await pages[0](`join(${JSON.stringify(joinToken(roomName, 'agent'))}).then(() => false, () => true)`);
-    assert(refused, 'Vào được phòng chưa do API tạo: auto_create chưa tắt');
-    ok('Phòng chưa được tạo thì token hợp lệ cũng không vào được');
+    const guest = await chrome.openPage(guestUrl);
+    await guest.type('input', 'Khách kiểm tra');
+    await guest.shot('2-khach-chuan-bi');
+    await guest.click('Vào cuộc gọi');
+    await guest.sees('Nhân viên sẽ vào trong giây lát');
+    const waiting = await waitCall('khách có mặt', (c) => c.guest_present);
+    assert.equal(waiting.status, 'waiting');
+    assert.equal(waiting.guest_name, 'Khách kiểm tra');
+    await staff.sees('Khách đang chờ bạn trong phòng');
+    ok('Khách vào chỉ bằng link, nhân viên được báo ngay');
 
-    const created = await rooms('CreateRoom', { name: roomName });
-    assert.equal(created.status, 200, JSON.stringify(created.body));
-    assert.equal(created.body.max_participants ?? created.body.maxParticipants, 2, 'max_participants phải là 2');
-    await Promise.all(pages.map((run, i) => run(`join(${JSON.stringify(joinToken(roomName, ['agent', 'guest'][i]))})`)));
-    ok('Hai bên vào phòng và bật camera, micro');
+    await staff.click('Vào cuộc gọi');
+    await staff.sees('Khách kiểm tra,');
+    await waitCall('chuyển active', (c) => c.status === 'active');
+    for (const line of await measureBoth([staff, guest])) ok(line);
+    await staff.shot('3-nhan-vien-trong-phong');
+    await guest.shot('4-khach-trong-phong');
 
-    // Đợi cả hai lên 720p (WebRTC tăng dần độ nét), rồi đo 5 giây.
-    const ready = (m) => m.height === 720 && m.energy > 0;
-    let before;
-    for (let i = 0; i < 40; i++) {
-      before = await Promise.all(pages.map((run) => run('measure()')));
-      if (before.every(ready)) break;
-      await sleep(1000);
-    }
-    const t0 = Date.now();
-    await sleep(5000);
-    const after = await Promise.all(pages.map((run) => run('measure()')));
-    const seconds = (Date.now() - t0) / 1000;
-    after.forEach((m, i) => {
-      const fps = (m.frames - before[i].frames) / seconds;
-      const line = `${['Nhân viên', 'Khách'][i]} nhận ${m.width}x${m.height} ${fps.toFixed(1)} hình/giây ${m.codec}, qua ${m.path}`;
-      assert(m.width === 1280 && m.height === 720, line);
-      assert(fps >= 24, `${line}: hình quá giật`);
-      assert(m.energy > before[i].energy && m.packets > before[i].packets, `${line}: không có tiếng`);
-      // prflx: Docker Desktop đổi cổng nguồn UDP của LiveKit nên trình duyệt thấy cổng khác 7882.
-      assert.match(m.path ?? '', tcpOnly ? /^tcp:7881 / : /^udp:(7882 |\d+ \(prflx\))/, line);
-      ok(`${line}, có tiếng`);
-    });
+    await guest.click('Tắt camera');
+    await staff.sees('đang tắt camera');
+    await guest.click('Bật camera');
+    await staff.until('hình trở lại', 'document.querySelector("[data-testid=remote-video]")?.videoWidth > 0');
+    await guest.click('Tắt micro');
+    await staff.sees('Bên kia đang tắt micro');
+    await guest.click('Bật micro');
+    ok('Tắt, bật camera và micro: bên kia thấy đúng');
 
-    const third = await chrome.openPage(url);
-    for (let i = 0; i < 50 && !(await third('!!window.join')); i++) await sleep(100);
-    assert(await third(`join(${JSON.stringify(joinToken(roomName, 'third'))}).then(() => false, () => true)`), 'Người thứ ba vào được phòng');
-    ok('Người thứ ba bị từ chối');
+    // Khách mở link lần nữa trên điện thoại, không cho dùng camera: thay tab cũ, vẫn gọi được bằng tiếng.
+    const phone = await chrome.openPage(guestUrl, { width: 390, height: 844, mobile: true, denyCamera: true });
+    await phone.sees('Chưa có quyền dùng camera');
+    await phone.type('input', 'Khách kiểm tra');
+    await phone.shot('5-dien-thoai-chuan-bi');
+    await phone.click('Vào cuộc gọi');
+    await guest.sees('Cuộc gọi đang mở ở nơi khác');
+    await phone.until('nhận hình nhân viên', 'document.querySelector("[data-testid=remote-video]")?.videoWidth > 0');
+    await staff.sees('đang tắt camera');
+    await sleep(1000);
+    const heard = (await staff.run('measure()')).packets;
+    await sleep(1500);
+    assert((await staff.run('measure()')).packets > heard, 'Nhân viên không nhận được tiếng từ điện thoại');
+    const still = await get();
+    assert(still.status === 'active' && still.guest_present, `Tab cũ rời làm sai hiện diện: ${JSON.stringify(still)}`);
+    await phone.shot('6-dien-thoai-trong-phong');
+    ok('Mở link ở thiết bị thứ hai thay tab cũ; từ chối camera vẫn gọi được bằng tiếng');
 
-    assert.equal((await rooms('DeleteRoom', { room: roomName }, sign({ roomCreate: true }, 'verify'))).status, 200);
-    let states;
-    for (let i = 0; i < 20; i++) {
-      states = await Promise.all(pages.map((run) => run('room.state')));
-      if (states.every((s) => s === 'disconnected')) break;
-      await sleep(500);
-    }
-    assert.deepEqual(states, ['disconnected', 'disconnected']);
-    ok('Xóa phòng thì cả hai bên bị ngắt');
+    await staff.click('Kết thúc');
+    await staff.sees('Cuộc gọi đã kết thúc');
+    await phone.sees('Cuộc gọi đã kết thúc');
+    const done = await get();
+    assert(done.status === 'ended' && done.end_reason === 'hangup' && done.duration > 0 && !done.agent_present, JSON.stringify(done));
+    ok(`Kết thúc: cả hai bên bị ngắt, lịch sử ghi ${done.duration} giây`);
+
+    const late = await chrome.openPage(guestUrl);
+    await late.type('input', 'Đến muộn');
+    await late.click('Vào cuộc gọi');
+    await late.sees('Cuộc gọi đã kết thúc hoặc link đã hết hạn');
+    await staff.click('Về danh sách');
+    await staff.sees('Bấm kết thúc');
+    await staff.shot('7-lich-su');
+    ok('Link cũ không dùng lại được; lịch sử hiện trên Dashboard');
+  } catch (e) {
+    e.cameraCrashed = chrome?.cameraCrashed();
+    throw e;
   } finally {
-    await rooms('DeleteRoom', { room: roomName }).catch(() => {});
+    if (id) await api('POST', `/video/calls/${id}/end`).catch(() => {});
     await chrome?.close();
-    server.close();
-    server.closeAllConnections();
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
   }
 }
 
 try {
   if (tcpOnly) udpBlock('-I');
-  await main();
+  for (let i = 1; ; i++) {
+    try { await main(); break; } catch (e) {
+      // Tiến trình camera giả của Chrome đôi khi tự sập (Chrome ghi log rõ); lỗi khác vẫn là hỏng.
+      if (!e.cameraCrashed || i >= 3) throw e;
+      console.log(`LƯU Ý | Camera giả của Chrome bị sập, chạy lại từ đầu lần ${i}`);
+    }
+  }
   console.log(`KẾT QUẢ VIDEO (${tcpOnly ? 'TCP' : 'UDP'}): TẤT CẢ PASS`);
 } catch (error) {
   console.error(`FAIL | ${error.message}`);

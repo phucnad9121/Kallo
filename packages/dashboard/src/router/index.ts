@@ -11,11 +11,16 @@ import CampaignsView from '../views/CampaignsView.vue';
 import AnalyticsView from '../views/AnalyticsView.vue';
 import SettingsView from '../views/SettingsView.vue';
 
+// Tải riêng: thư viện video lớn, chỉ cần khi mở phòng gọi.
+const VideoRoomView = () => import('../views/VideoRoomView.vue');
+const VideoGuestView = () => import('../views/VideoGuestView.vue');
+
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', name: 'landing', component: LandingView, meta: { public: true } },
     { path: '/login', name: 'login', component: LoginView, meta: { public: true } },
+    { path: '/v', name: 'video-guest', component: VideoGuestView, meta: { public: true } },
     {
       path: '/app',
       component: AppLayout,
@@ -25,6 +30,8 @@ const router = createRouter({
         { path: 'calls', name: 'calls', component: CallsView },
         { path: 'calls/:id', name: 'call-detail', component: CallDetailView },
         { path: 'campaigns', name: 'campaigns', component: CampaignsView },
+        { path: 'video', name: 'video', component: () => import('../views/VideoCallsView.vue') },
+        { path: 'video/:id', name: 'video-room', component: VideoRoomView },
         { path: 'analytics', name: 'analytics', component: AnalyticsView },
         { path: 'settings', name: 'settings', component: SettingsView },
         // Giữ đường dẫn rút gọn chuyển hướng sạch về trang hợp nhất
