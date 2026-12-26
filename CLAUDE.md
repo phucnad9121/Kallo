@@ -2,7 +2,7 @@
 
 ## Stack
 - **Viễn thông & Hạ tầng:** Asterisk 22 (PJSIP, WebRTC), Coturn (STUN/TURN), PostgreSQL 16, Redis 7, Docker Compose.
-- **Backend:** Go (Clean Architecture, `pgx`, `go-redis`, `asynq`, AMI client tự viết).
+- **Backend:** Go (Clean Architecture, `pgx`, hàng đợi AI bằng bảng Postgres, AMI client tự viết).
 - **Frontend & SDK:** Vue 3 + TypeScript + Tailwind + Pinia; `VoiceSDK` bọc SIP.js build 1 file IIFE (`<voice-widget>`).
 - **AI:** Groq Whisper (STT tiếng Việt) + LLM phân tích sau cuộc gọi.
 
