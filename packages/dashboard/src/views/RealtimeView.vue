@@ -126,7 +126,7 @@
                 </span>
                 <div>
                   <div class="flex items-center gap-2 text-sm">
-                    <span class="font-mono font-bold text-stone-800">{{ c.caller }}</span>
+                    <span class="font-mono font-bold text-stone-800">{{ partyLabel(c.caller) }}</span>
                     <i class="fa-solid fa-arrow-right text-[11px] text-stone-400"></i>
                     <span class="font-mono font-bold text-stone-900">{{ c.agent_ext || c.callee }}</span>
                   </div>
@@ -192,7 +192,7 @@
                 <div>
                   <div class="font-bold text-sm text-stone-900 break-words">{{ agentName(a.extension) }}</div>
                   <div class="text-xs text-stone-500">
-                    Máy {{ a.extension }}, {{ a.paused ? 'tạm dừng nhận cuộc' : 'đang nhận cuộc' }}
+                    Máy {{ a.extension }}, {{ a.paused ? 'tạm dừng nhận cuộc' : isOffline(a.status) ? 'chưa kết nối' : 'đang nhận cuộc' }}
                   </div>
                 </div>
               </div>
@@ -217,6 +217,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { apiFetch } from '../api/client';
 import { useRealtimeStore } from '../stores/realtime';
+import { partyLabel } from '../components/ui/disposition';
 import { agentName } from '../composables/useAgentNames';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
@@ -231,10 +232,11 @@ const updating = ref(false);
 const lastStatus = ref<'available' | 'break' | ''>('');
 const feedback = ref('');
 
+const isOffline = (status: string) => !status || status === 'offline';
 const callList = computed(() => Object.values(rt.activeCalls));
 const agentList = computed(() => Object.values(rt.agents));
 const availableCount = computed(() => agentList.value.filter((a) => a.status === 'available').length);
-const busyOrBreakCount = computed(() => agentList.value.filter((a) => a.status !== 'available').length);
+const busyOrBreakCount = computed(() => agentList.value.filter((a) => a.status !== 'available' && !isOffline(a.status)).length);
 
 async function setStatus(status: 'available' | 'break') {
   updating.value = true;
@@ -284,7 +286,7 @@ function agentLabel(st: string): string {
   if (st === 'break') return 'Tạm nghỉ';
   if (st === 'busy') return 'Đang bận';
   if (st === 'ringing') return 'Đổ chuông';
-  return st || 'Offline';
+  return 'Ngoại tuyến';
 }
 
 onMounted(() => rt.connect());

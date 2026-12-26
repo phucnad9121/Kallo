@@ -18,7 +18,7 @@
             type="button"
             @click="sp.setAgentStatus('available')"
             class="px-3 py-1 rounded-full transition inline-flex items-center gap-1.5"
-            :class="sp.agentStatus === 'available' ? 'bg-green-600 text-white' : 'text-stone-600 hover:text-stone-900'"
+            :class="sp.agentStatus === 'available' ? 'bg-accent text-white' : 'text-stone-600 hover:text-stone-900'"
           >
             <i class="fa-solid fa-circle-check text-[11px]"></i>
             <span>Sẵn sàng</span>
@@ -78,7 +78,7 @@
               :key="t"
               type="button"
               @click="tierFilter = t"
-              class="px-2 py-1.5 rounded-full text-[11px] font-semibold transition"
+              class="px-2 xl:px-1.5 2xl:px-2 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition"
               :class="tierFilter === t ? 'bg-accent text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 hover:text-accent-ink'"
             >
               {{ t }}
@@ -242,11 +242,11 @@
               <div
                 v-for="call in customerCalls"
                 :key="call.id"
-                class="p-3 rounded-2xl bg-stone-50 border border-stone-100 flex items-center justify-between gap-2 text-xs"
+                class="p-3 rounded-2xl bg-stone-50 border border-stone-100 flex flex-wrap items-center justify-between gap-2 text-xs"
               >
-                <div>
+                <div class="min-w-0">
                   <div class="font-mono font-semibold text-stone-800">
-                    {{ call.caller }} <i class="fa-solid fa-arrow-right text-[10px] text-stone-400 mx-1"></i> {{ call.callee }}
+                    {{ partyLabel(call.caller) }} <i class="fa-solid fa-arrow-right text-[10px] text-stone-400 mx-1"></i> {{ partyLabel(call.callee) }}
                   </div>
                   <div class="text-[11px] text-stone-500 mt-0.5">{{ dateTime(call.ended_at) }}, {{ clock(call.duration) }}</div>
                 </div>
@@ -289,17 +289,17 @@
               <div
                 v-for="cb in pendingCallbacks"
                 :key="cb.call_id"
-                class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex items-center justify-between gap-2 text-xs"
+                class="p-3 rounded-2xl bg-stone-50 border border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs"
               >
                 <div class="min-w-0">
-                  <div class="font-mono font-bold text-stone-900">
-                    {{ cb.caller }}
+                  <div class="font-bold text-stone-900">
+                    {{ partyLabel(cb.caller) }}
                     <span class="text-[11px] font-sans font-medium text-amber-700 ml-1">{{ dispositionLook(cb.disposition).label }}</span>
                   </div>
                   <div class="text-[11px] text-stone-500 mt-0.5">{{ dateTime(cb.missed_at) }}</div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <BaseButton size="sm" icon="fa-solid fa-phone" @click="callNumber(cb.caller)">Gọi lại</BaseButton>
+                  <BaseButton v-if="hasNumber(cb.caller)" size="sm" icon="fa-solid fa-phone" :disabled="!!sp.activeCall || !!sp.incomingCall" @click="callNumber(cb.caller)">Gọi lại</BaseButton>
                   <button
                     type="button"
                     @click="completeCallback(cb.call_id)"
@@ -318,41 +318,41 @@
       </section>
 
       <!-- PANE 3: Integrated Native Softphone (4 cols) -->
-      <aside aria-label="Điều khiển cuộc gọi" class="workspace-phone order-1 xl:order-3 lg:col-span-2 xl:col-span-1 min-w-0 xl:sticky xl:top-5">
+      <aside ref="phonePane" aria-label="Điều khiển cuộc gọi" class="workspace-phone scroll-mt-20 order-1 xl:order-3 lg:col-span-2 xl:col-span-1 min-w-0 xl:sticky xl:top-5">
         <div class="workspace-phone-card bg-white border border-stone-200/80 rounded-3xl shadow-xs overflow-hidden">
           <!-- Softphone Header -->
-          <div class="shrink-0 px-4 py-3.5 border-b border-stone-100 flex flex-wrap gap-2 items-center justify-between">
-            <div class="flex items-center gap-2.5">
-              <span class="w-9 h-9 rounded-2xl bg-stone-100 text-stone-700 flex items-center justify-center text-sm">
+          <div class="shrink-0 px-4 py-3.5 border-b border-stone-100 flex gap-2 items-center justify-between">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="shrink-0 w-9 h-9 rounded-2xl bg-stone-100 text-stone-700 flex items-center justify-center text-sm">
                 <i class="fa-solid fa-headset"></i>
               </span>
-              <div>
+              <div class="min-w-0">
                 <div class="text-sm font-bold text-stone-900">Điện thoại</div>
-                <div class="text-[11px] text-stone-500">{{ sp.isOnline ? `Máy nhánh ${sp.extension}` : 'Kết nối máy nhánh để nghe gọi' }}</div>
+                <div class="text-[11px] text-stone-500">{{ sp.isOnline ? `Máy nhánh ${sp.extension}` : 'Chưa có máy nhánh' }}</div>
               </div>
             </div>
 
             <BaseBadge
               :tone="sp.isOnline ? 'success' : sp.regStatus === 'error' ? 'danger' : 'neutral'"
-              :icon="sp.isOnline ? 'fa-solid fa-circle-dot' : 'fa-solid fa-circle'"
             >
               {{ sp.connectionLabel }}
             </BaseBadge>
           </div>
 
           <div tabindex="0" aria-label="Cuộn điều khiển điện thoại" class="workspace-phone-body p-4 space-y-3">
-            <!-- Incoming Call Alert -->
+            <!-- Cuộc gọi đến: màn hình hẹp thì nổi ở đầu trang để luôn thấy dù đang cuộn ở đâu. -->
             <div
               v-if="sp.incomingCall"
-              class="rounded-2xl bg-accent-soft border border-accent p-4 space-y-3"
+              role="alert"
+              class="rounded-2xl bg-accent-soft border border-accent p-4 space-y-3 max-xl:fixed max-xl:z-50 max-xl:top-[4.5rem] max-xl:inset-x-3 max-xl:shadow-xl sm:max-xl:left-auto sm:max-xl:right-5 sm:max-xl:w-80"
             >
               <div class="flex items-center gap-3">
-                <span class="w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center animate-pulse">
+                <span class="w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center shrink-0 animate-pulse">
                   <i class="fa-solid fa-phone-volume"></i>
                 </span>
-                <div>
+                <div class="min-w-0">
                   <div class="text-[11px] font-bold uppercase text-accent-ink">Cuộc gọi đến</div>
-                  <div class="text-sm font-extrabold text-stone-900">
+                  <div class="text-sm font-extrabold text-stone-900 break-words">
                     {{ callerDisplayName(sp.incomingCall.remoteNumber) }}
                   </div>
                 </div>
@@ -403,18 +403,18 @@
               <!-- Active Call Box -->
               <div
                 v-if="sp.activeCall"
-                class="rounded-2xl bg-accent text-white p-4 space-y-3"
+                class="rounded-2xl bg-accent-soft border border-accent-line p-4 space-y-3"
               >
-                <div class="flex items-center justify-between">
-                  <div>
-                    <div class="text-xs text-white">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold text-accent-ink">
                       {{ sp.activeCall.held ? 'Đang giữ máy' : sp.activeCall.state === 'active' ? 'Đang nói chuyện' : sp.activeCall.state === 'connecting' ? 'Đang kết nối...' : 'Đang đổ chuông...' }}
                     </div>
-                    <div class="text-base font-extrabold mt-0.5">
+                    <div class="text-base font-extrabold text-stone-900 mt-0.5 break-words">
                       {{ callerDisplayName(sp.activeCall.remoteNumber) }}
                     </div>
                   </div>
-                  <span v-if="sp.activeCall.state === 'active'" class="font-mono text-xs font-bold bg-white/15 px-3 py-1 rounded-full">
+                  <span v-if="sp.activeCall.state === 'active'" class="font-mono text-xs font-bold text-stone-800 bg-white border border-stone-200 px-3 py-1 rounded-full shrink-0">
                     {{ sp.formattedTimer }}
                   </span>
                 </div>
@@ -423,8 +423,8 @@
                   <button
                     type="button"
                     @click="sp.toggleMute()"
-                    class="py-2 rounded-xl text-xs font-semibold flex flex-col items-center gap-1 transition"
-                    :class="sp.activeCall.muted ? 'bg-white text-accent-ink' : 'bg-white/15 hover:bg-white/25 text-white'"
+                    class="py-2.5 rounded-2xl border text-xs font-semibold flex flex-col items-center gap-1 transition"
+                    :class="sp.activeCall.muted ? 'bg-accent border-accent text-white' : 'bg-white border-stone-200 text-stone-700 hover:border-accent hover:text-accent-ink'"
                   >
                     <i :class="sp.activeCall.muted ? 'fa-solid fa-microphone-slash' : 'fa-solid fa-microphone'"></i>
                     <span>{{ sp.activeCall.muted ? 'Bật mic' : 'Tắt mic' }}</span>
@@ -433,8 +433,8 @@
                   <button
                     type="button"
                     @click="sp.toggleHold()"
-                    class="py-2 rounded-xl text-xs font-semibold flex flex-col items-center gap-1 transition"
-                    :class="sp.activeCall.held ? 'bg-white text-accent-ink' : 'bg-white/15 hover:bg-white/25 text-white'"
+                    class="py-2.5 rounded-2xl border text-xs font-semibold flex flex-col items-center gap-1 transition"
+                    :class="sp.activeCall.held ? 'bg-accent border-accent text-white' : 'bg-white border-stone-200 text-stone-700 hover:border-accent hover:text-accent-ink'"
                   >
                     <i :class="sp.activeCall.held ? 'fa-solid fa-play' : 'fa-solid fa-pause'"></i>
                     <span>{{ sp.activeCall.held ? 'Tiếp tục' : 'Giữ máy' }}</span>
@@ -443,8 +443,8 @@
                   <button
                     type="button"
                     @click="showTransfer = !showTransfer"
-                    class="py-2 rounded-xl text-xs font-semibold flex flex-col items-center gap-1 transition"
-                    :class="showTransfer ? 'bg-white text-accent-ink' : 'bg-white/15 hover:bg-white/25 text-white'"
+                    class="py-2.5 rounded-2xl border text-xs font-semibold flex flex-col items-center gap-1 transition"
+                    :class="showTransfer ? 'bg-accent border-accent text-white' : 'bg-white border-stone-200 text-stone-700 hover:border-accent hover:text-accent-ink'"
                   >
                     <i class="fa-solid fa-share"></i>
                     <span>Chuyển</span>
@@ -455,23 +455,18 @@
                   <input
                     v-model="transferTo"
                     type="text"
-                    placeholder="Số máy nhận chuyển (102)"
-                    class="flex-1 rounded-full px-3.5 py-1.5 text-xs text-stone-900 bg-white focus:outline-none"
+                    placeholder="Chuyển tới số máy"
+                    aria-label="Số máy nhận cuộc gọi chuyển"
+                    class="flex-1 min-w-0 rounded-full border border-stone-200 px-3.5 py-2 text-xs text-stone-900 bg-white focus:outline-none focus:border-accent"
                     @keyup.enter="onTransfer"
                   />
-                  <button
-                    type="button"
-                    @click="onTransfer"
-                    class="px-3.5 py-1.5 rounded-full bg-white text-accent-ink text-xs font-bold hover:bg-accent-soft"
-                  >
-                    Gửi
-                  </button>
+                  <BaseButton size="sm" :disabled="!transferTo.trim()" @click="onTransfer">Chuyển</BaseButton>
                 </div>
 
                 <button
                   type="button"
                   @click="sp.hangup()"
-                  class="w-full py-2.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition"
+                  class="w-full py-3 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition"
                 >
                   <i class="fa-solid fa-phone-slash"></i>
                   <span>Kết thúc cuộc gọi</span>
@@ -507,7 +502,7 @@
                   aria-label="Số điện thoại hoặc máy nhánh cần gọi"
                   placeholder="Nhập số cần gọi..."
                   @keyup.enter="callNumber(dialNumber)"
-                  class="w-full bg-stone-50 border border-stone-200 rounded-2xl py-2.5 pl-4 pr-10 text-center font-mono text-lg font-bold text-stone-900 tracking-wider focus:outline-none focus:bg-white focus:border-accent"
+                  class="w-full bg-stone-50 border border-stone-200 rounded-2xl py-2.5 pl-4 pr-10 text-center font-mono text-lg font-bold text-stone-900 tracking-wider placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal focus:outline-none focus:bg-white focus:border-accent"
                 />
                 <button
                   v-if="dialNumber"
@@ -544,7 +539,7 @@
             </template>
 
             <details v-if="!sp.isOnline && !['connecting', 'reconnecting'].includes(sp.regStatus)" class="text-xs rounded-2xl border border-stone-200 p-3">
-              <summary class="cursor-pointer">Kiểm tra đường mạng</summary>
+              <summary class="cursor-pointer list-none flex items-center justify-between font-medium text-stone-700">Kiểm tra đường mạng<i class="fa-solid fa-chevron-down text-[10px] text-stone-400"></i></summary>
               <label class="flex gap-2 items-center mt-3"><input v-model="sp.forceRelay" type="checkbox" />Bắt buộc dùng TURN relay</label>
               <BaseSelect v-if="sp.forceRelay" v-model="sp.turnTransport" label="Kết nối tới TURN" class="mt-3">
                 <option value="auto">Tự chọn đường TURN</option>
@@ -588,7 +583,7 @@ import { RouterLink } from 'vue-router';
 import { apiFetch } from '../api/client';
 import { useSoftphoneStore } from '../stores/softphone';
 import { clock, dateTime } from '../components/ai/labels';
-import { dispositionLook } from '../components/ui/disposition';
+import { dispositionLook, hasNumber, partyLabel } from '../components/ui/disposition';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
@@ -692,6 +687,7 @@ const dialNumber = ref('');
 const showTransfer = ref(false);
 const transferTo = ref('');
 const showKeypad = ref(false);
+const phonePane = ref<HTMLElement>();
 const activePanel = ref<'notes' | 'history' | 'callbacks'>('notes');
 const activityTabs = [
   { id: 'notes', label: 'Ghi chú', icon: 'fa-regular fa-note-sticky' },
@@ -805,8 +801,10 @@ async function callNumber(num: string) {
   const target = num.trim();
   if (!target) return;
   dialNumber.value = target;
+  // Màn hình hẹp xếp dọc: đưa khung điện thoại vào tầm nhìn để thấy cuộc gọi hoặc thông báo lỗi.
+  if (window.innerWidth < 1280) phonePane.value?.scrollIntoView({ behavior: 'smooth' });
   if (!sp.isOnline) {
-    sp.errorMsg = 'Hãy kết nối máy nhánh ở khung Softphone bên phải trước khi gọi.';
+    sp.errorMsg = 'Hãy kết nối máy nhánh ở khung Điện thoại trước khi gọi.';
     return;
   }
   await sp.call(target).catch(() => undefined);
@@ -886,6 +884,7 @@ onMounted(() => {
   }
   .workspace-details {
     min-height: 0;
+    padding-right: 0.375rem;
     overflow-y: auto;
   }
   /* Mỗi cột chỉ có một vùng cuộn; không cuộn lồng danh sách trong hồ sơ. */
@@ -907,7 +906,6 @@ onMounted(() => {
   .workspace-details,
   .workspace-phone-body {
     overscroll-behavior: contain;
-    scrollbar-gutter: stable;
     scrollbar-width: thin;
   }
   .workspace-dial-action {

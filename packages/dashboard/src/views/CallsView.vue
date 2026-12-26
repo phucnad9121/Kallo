@@ -89,9 +89,9 @@
           <tr v-for="c in items" :key="c.id" class="hover:bg-stone-50/70 transition">
             <td class="px-4 sm:px-6 py-3.5">
               <div class="flex flex-wrap items-center gap-x-2 font-mono text-stone-800">
-                <span class="font-bold">{{ c.caller }}</span>
+                <span class="font-bold">{{ partyLabel(c.caller) }}</span>
                 <i class="fa-solid fa-arrow-right text-[10px] text-stone-400" aria-label="gọi tới"></i>
-                <span>{{ c.callee }}</span>
+                <span>{{ partyLabel(c.callee) }}</span>
               </div>
               <div class="xl:hidden mt-0.5 text-xs text-stone-500">{{ dateTime(c.ended_at) }}</div>
               <div class="sm:hidden mt-1.5 flex items-center gap-2">
@@ -156,7 +156,7 @@ import { computed, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { apiFetch } from '../api/client';
 import { clock, dateTime } from '../components/ai/labels';
-import { DISPOSITION, dispositionLook as look } from '../components/ui/disposition';
+import { DISPOSITION, dispositionLook as look, partyLabel } from '../components/ui/disposition';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';

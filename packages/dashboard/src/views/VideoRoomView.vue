@@ -1,13 +1,14 @@
 <template>
   <div class="space-y-6">
-    <PageHeader title="Phòng gọi video" :subtitle="call?.guest_name ? `Khách: ${call.guest_name}` : 'Kiểm tra camera và micro trước khi vào.'">
+    <!-- Đang gọi trên điện thoại thì nhường chỗ cho hình và hàng nút. -->
+    <PageHeader :class="live ? 'max-sm:hidden' : ''" title="Phòng gọi video" :subtitle="call?.guest_name ? `Khách: ${call.guest_name}` : 'Kiểm tra camera và micro trước khi vào.'">
       <template #actions><BaseButton size="sm" variant="ghost" icon="fa-solid fa-list" @click="back">Danh sách</BaseButton></template>
     </PageHeader>
 
     <EmptyState v-if="problem" icon="fa-solid fa-video-slash" title="Không vào được phòng" :description="problem">
       <template #action><BaseButton variant="secondary" @click="back">Về danh sách</BaseButton></template>
     </EmptyState>
-    <VideoStage v-else-if="call" :join="join" peer-label="Khách" @failed="onFailed">
+    <VideoStage v-else-if="call" :join="join" peer-label="Khách" @failed="onFailed" @live="live = $event">
       <template #setup>
         <InviteLink v-if="link" :url="link" />
         <p v-if="guestWaiting" class="flex items-center gap-2 text-sm font-medium text-accent-ink"><i class="fa-solid fa-user-clock"></i>Khách đang chờ bạn trong phòng</p>
@@ -51,6 +52,7 @@ const link = getLink(id);
 const call = ref<VideoCall | null>(null);
 const problem = ref('');
 const ending = ref(false);
+const live = ref(false);
 const guestWaiting = computed(() => !!(rt.videoCalls[id] ?? call.value)?.guest_present);
 const busyOnPhone = computed(() => !!(sp.activeCall || sp.incomingCall));
 
