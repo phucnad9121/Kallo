@@ -33,6 +33,11 @@ func (s *Server) handleCreateExtension(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "number is required")
 		return
 	}
+	// Dialplan chỉ gọi nội bộ tới _1XX: số khác vẫn đăng ký được nhưng không ai gọi tới.
+	if !reCRMExtension.MatchString(req.Number) {
+		writeError(w, http.StatusBadRequest, "number must match 1XX (100-199)")
+		return
+	}
 	ext := domain.Extension{
 		ID:          extensionID(c.TenantID, req.Number),
 		TenantID:    c.TenantID,

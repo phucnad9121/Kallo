@@ -50,6 +50,7 @@ const ERROR_VI: Record<string, string> = {
   'invalid credentials': 'Email hoặc mật khẩu không đúng.',
   'too many login attempts': 'Đăng nhập sai quá nhiều lần. Hãy đợi ít phút rồi thử lại.',
   'number is required': 'Hãy nhập số máy nhánh.',
+  'number must match 1XX (100-199)': 'Số máy nhánh phải từ 100 đến 199.',
   'extension already exists': 'Số máy nhánh này đã có.',
   'extension not found': 'Không tìm thấy máy nhánh.',
   'extension is required': 'Hãy nhập số máy nhánh.',

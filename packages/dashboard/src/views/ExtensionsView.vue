@@ -50,7 +50,7 @@
           <form @submit.prevent="onCreate" class="space-y-4">
             <BaseInput
               v-model="number"
-              label="Số máy nhánh"
+              label="Số máy nhánh (100 đến 199)"
               placeholder="Ví dụ: 104"
               icon="fa-solid fa-hashtag"
               required

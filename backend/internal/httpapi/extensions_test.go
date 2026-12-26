@@ -57,4 +57,25 @@ func TestCreateExtensionProvisionsPJSIP(t *testing.T) {
 	if reloader.count != 1 {
 		t.Fatalf("ReloadPJSIP count = %d, want 1", reloader.count)
 	}
+
+	// Số ngoài 1XX không gọi tới được nên bị từ chối; tên không chèn được cấu hình vào file PJSIP.
+	create := func(body string) int {
+		r := httptest.NewRequest(http.MethodPost, "/api/v1/extensions", strings.NewReader(body))
+		r.Header.Set("Authorization", "Bearer "+adminTok)
+		w := httptest.NewRecorder()
+		srv.ServeHTTP(w, r)
+		return w.Code
+	}
+	for _, bad := range []string{"1099", "99", "abc", `10\n[x]`} {
+		if code := create(`{"number":"` + bad + `","display_name":"X"}`); code != http.StatusBadRequest {
+			t.Fatalf("số %q: %d, muốn 400", bad, code)
+		}
+	}
+	if code := create(`{"number":"105","display_name":"Lan; \"A\"\n[evil]\ntype=endpoint"}`); code != http.StatusCreated {
+		t.Fatalf("tạo 105: %d", code)
+	}
+	raw, _ = os.ReadFile(outFile)
+	if strings.Contains(string(raw), "\n[evil]") || !strings.Contains(string(raw), `callerid="Lan A [evil] type=endpoint" <105>`) {
+		t.Fatalf("tên hiển thị phá file cấu hình: %s", raw)
+	}
 }

@@ -259,7 +259,7 @@ async function main() {
   ok('Webhook giả, người chưa đăng nhập và mã mời sai đều bị từ chối');
 
   // Nhân viên thử: máy nhánh riêng, nằm trong queue sales.
-  const agent = { extension: String(randomInt(970000, 979999)), name: 'Nhân viên kiểm tra video',
+  const agent = { extension: String(randomInt(180, 200)), name: 'Nhân viên kiểm tra video',
     email: `video-${randomBytes(4).toString('hex')}@kallo.local`, password: randomBytes(12).toString('hex') };
   let member = '';
   const undo = [];
