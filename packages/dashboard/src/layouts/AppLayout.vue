@@ -31,11 +31,12 @@
         </div>
 
         <RouterLink
-          to="/app/workspace"
-          title="Mở nhanh Bàn làm việc & Softphone"
+          to="/app/workspace?dial=1"
+          title="Gọi nhanh"
+          aria-label="Gọi nhanh"
           class="w-10 h-10 rounded-full bg-accent hover:bg-accent-hover text-white flex items-center justify-center shadow-sm transition shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-accent"
         >
-          <i class="fa-solid fa-plus text-sm"></i>
+          <i class="fa-solid fa-keyboard text-sm"></i>
         </RouterLink>
       </div>
 

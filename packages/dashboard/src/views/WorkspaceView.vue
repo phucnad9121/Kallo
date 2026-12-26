@@ -479,11 +479,14 @@
               </BaseButton>
               <BaseButton v-if="!sp.activeCall && !sp.incomingCall" variant="ghost" size="sm" icon="fa-solid fa-right-from-bracket" title="Ngắt kết nối máy nhánh" aria-label="Ngắt kết nối máy nhánh" @click="sp.disconnect()" />
               </div>
+            </template>
 
+              <!-- Chưa kết nối vẫn nhập số được: bấm Gọi sẽ tự kết nối rồi gọi. -->
               <div v-if="showKeypad" id="workspace-dialpad" class="space-y-3">
               <!-- Chỉ nhập số đích khi chưa gọi; trong cuộc gọi dùng phím DTMF. -->
               <div v-if="!sp.activeCall" class="relative">
                 <input
+                  ref="dialInput"
                   v-model="dialNumber"
                   type="text"
                   aria-label="Số điện thoại hoặc máy nhánh cần gọi"
@@ -518,12 +521,12 @@
 
               <!-- Dial & Disconnect Row -->
               <div v-if="!sp.activeCall" class="workspace-dial-action flex gap-2">
-                <BaseButton icon="fa-solid fa-phone" class="flex-1" :disabled="!dialNumber.trim() || !!sp.incomingCall" @click="callNumber(dialNumber)">
-                  Gọi ngay
+                <BaseButton icon="fa-solid fa-phone" class="flex-1" :disabled="!dialNumber.trim() || !!sp.incomingCall || !!sp.pendingTarget" @click="callNumber(dialNumber)">
+                  {{ sp.pendingTarget ? 'Đang kết nối...' : 'Gọi ngay' }}
                 </BaseButton>
               </div>
+              <p v-if="!sp.activeCall && sp.dialIssue && sp.dialIssue.target === dialNumber.trim()" role="alert" class="text-xs text-red-700"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ sp.dialIssue.message }}</p>
               </div>
-            </template>
 
             <details v-if="!sp.isOnline && !['connecting', 'reconnecting'].includes(sp.regStatus)" class="text-xs rounded-2xl border border-stone-200 p-3">
               <summary class="cursor-pointer list-none flex items-center justify-between font-medium text-stone-700">Kiểm tra đường mạng<i class="fa-solid fa-chevron-down text-[10px] text-stone-400"></i></summary>
@@ -565,9 +568,9 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { RouterLink, useRoute } from 'vue-router';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { apiFetch, errorText } from '../api/client';
 import { agentName } from '../composables/useAgentNames';
 import { useAuthStore } from '../stores/auth';
@@ -640,9 +643,11 @@ const dialNumber = ref('');
 const showTransfer = ref(false);
 const transferTo = ref('');
 const showKeypad = ref(false);
+const dialInput = ref<HTMLInputElement>();
 const phonePane = ref<HTMLElement>();
 const activePanel = ref<'notes' | 'history'>('notes');
 const route = useRoute();
+const router = useRouter();
 const directory = ref<'customers' | 'callbacks'>(route.query.view === 'callbacks' ? 'callbacks' : 'customers');
 const directoryTabs = [
   { id: 'customers', label: 'Khách hàng' },
@@ -655,10 +660,21 @@ const activityTabs = [
 ] as const;
 
 
-watch([() => sp.isOnline, () => sp.activeCall?.id], () => {
-  showKeypad.value = false;
+watch([() => sp.isOnline, () => sp.activeCall?.id], ([online, call], [, before]) => {
+  // Vừa kết nối xong thì giữ bàn phím đang mở và số đang gõ.
+  if (!online || call !== before) showKeypad.value = false;
   showTransfer.value = false;
 });
+
+// Nút "Gọi nhanh" trên thanh đầu: mở bàn phím, đặt con trỏ vào ô số rồi bỏ tham số để bấm lần sau vẫn chạy.
+watch(() => route.query.dial, async (dial) => {
+  if (!dial || route.name !== 'workspace') return;
+  showKeypad.value = true;
+  await router.replace({ query: { ...route.query, dial: undefined } });
+  await nextTick();
+  dialInput.value?.focus({ preventScroll: true });
+  if (window.innerWidth < 1280) phonePane.value?.scrollIntoView({ behavior: 'smooth' });
+}, { immediate: true, flush: 'post' });
 
 // Ghi chú lưu mã tài khoản user-x của nhân viên agent-x. Nhân viên thường không xem được danh sách tên.
 function noteAuthor(userId: string) {
