@@ -6,7 +6,8 @@ import LoginView from '../views/LoginView.vue';
 import HomeView from '../views/HomeView.vue';
 import WorkspaceView from '../views/WorkspaceView.vue';
 import CallsView from '../views/CallsView.vue';
-import CallDetailView from '../views/CallDetailView.vue';
+import InsightsView from '../views/InsightsView.vue';
+import InsightDetailView from '../views/InsightDetailView.vue';
 import CampaignsView from '../views/CampaignsView.vue';
 import AnalyticsView from '../views/AnalyticsView.vue';
 import SettingsView from '../views/SettingsView.vue';
@@ -28,7 +29,9 @@ const router = createRouter({
         { path: '', name: 'home', component: HomeView },
         { path: 'workspace', name: 'workspace', component: WorkspaceView },
         { path: 'calls', name: 'calls', component: CallsView },
-        { path: 'calls/:id', name: 'call-detail', component: CallDetailView },
+        { path: 'calls/:id', name: 'call-detail', component: InsightDetailView, props: (r) => ({ callId: r.params.id }) },
+        { path: 'insights', name: 'insights', component: InsightsView },
+        { path: 'insights/:id', name: 'insight-detail', component: InsightDetailView, props: (r) => ({ analysisId: r.params.id }) },
         { path: 'campaigns', name: 'campaigns', component: CampaignsView },
         { path: 'video', name: 'video', component: () => import('../views/VideoCallsView.vue') },
         { path: 'video/:id', name: 'video-room', component: VideoRoomView },

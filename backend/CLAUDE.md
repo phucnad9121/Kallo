@@ -6,6 +6,7 @@
 - `internal/httpapi/`: REST API, JWT/RBAC, CORS, `loginLimiter` (HTTP 429), phát ghi âm hỗ trợ `Range`.
 - `internal/realtime/`: WebSocket Hub phân phòng theo tenant, Redis Presence có TTL.
 - `internal/campaign/`: chiến dịch gọi ra (bộ quay số nhân viên trước, khách sau); kiểm tra bằng `node scripts/verify-campaign.mjs`.
+- `internal/video/`: gọi video 1-1 qua LiveKit (token, webhook, đối chiếu phòng, tạm dừng queue); kiểm tra bằng `node scripts/verify-video.mjs`.
 - `cmd/ai-worker` + `internal/ai/`: Kallo AI, tiến trình riêng nối với API qua bảng `ai_jobs`. Mỗi thư mục con một việc:
   `service` (cửa vào của backend), `worker` (lắp ráp), `jobs` (hàng đợi, thử lại), `pipeline` (các bước), `transcribe` (chép lời), `sensitive` (che số cá nhân),
   `analyze` (LLM), `verify` (kiểm chứng bằng code), `review` (phần người sửa), `profile`, `usage`, `store`, `model` (hợp đồng dữ liệu).
