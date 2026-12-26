@@ -356,7 +356,7 @@ import { useAuthStore } from '../stores/auth';
 import { useCustomersStore } from '../stores/customers';
 import { useSoftphoneStore } from '../stores/softphone';
 import { useRealtimeStore } from '../stores/realtime';
-import { useConfirm } from '../composables/useConfirm';
+import { useCallShortcuts } from '../composables/useCallShortcuts';
 import { useToast, type Toast, type ToastType } from '../composables/useToast';
 import { apiFetch } from '../api/client';
 import { canOpen } from '../router/access';
@@ -523,6 +523,7 @@ const modules = computed(() => iconModules.flatMap((m) => {
   return groups.length ? [{ ...m, groups }] : [];
 }));
 
+useCallShortcuts();
 const paletteOpen = ref(false);
 const pages = computed(() => modules.value.flatMap((m): { label: string; to: string; icon: string }[] => (m.groups.length ? m.groups.flatMap((g) => g.items.filter((i) => !i.soon)) : [m])));
 
