@@ -27,8 +27,8 @@
         <dt>Giao thức candidate</dt><dd class="text-right">{{ stats.transportProtocol || 'Chưa có' }}</dd>
         <dt>Trình duyệt tới TURN</dt><dd class="text-right">{{ stats.relayProtocol || 'Chưa có' }}</dd>
       </dl>
-      <p class="mt-3 text-[11px] leading-relaxed">Mất gói tính tích lũy; RTT là độ trễ mạng đi/về, không phải toàn bộ độ trễ giọng nói. Dấu — là chưa có số liệu. Khoảng lặng không đồng nghĩa mất tiếng.</p>
-      <p class="mt-1 text-[11px]">Mẫu gần nhất: {{ new Date(stats.sampledAt).toLocaleTimeString('vi-VN') }}</p>
+      <p class="mt-3 text-xs leading-relaxed">Mất gói tính tích lũy; RTT là độ trễ mạng đi/về, không phải toàn bộ độ trễ giọng nói. Dấu — là chưa có số liệu. Khoảng lặng không đồng nghĩa mất tiếng.</p>
+      <p class="mt-1 text-xs">Mẫu gần nhất: {{ new Date(stats.sampledAt).toLocaleTimeString('vi-VN') }}</p>
     </details>
   </section>
 </template>

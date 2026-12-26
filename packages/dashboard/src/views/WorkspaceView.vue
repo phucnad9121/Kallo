@@ -71,7 +71,7 @@
               :key="t"
               type="button"
               @click="tierFilter = t"
-              class="px-2 xl:px-1.5 2xl:px-2 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition"
+              class="px-2 xl:px-1.5 2xl:px-2 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition"
               :class="tierFilter === t ? 'bg-accent text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 hover:text-accent-ink'"
             >
               {{ t }}
@@ -115,8 +115,8 @@
               </span>
               <span class="min-w-0">
                 <span class="block text-xs font-bold text-stone-900 truncate">{{ c.name }}</span>
-                <span class="block text-[11px] text-stone-500 truncate">{{ c.company || 'Khách lẻ' }}</span>
-                <span class="block font-mono text-[11px] font-semibold text-stone-800">{{ c.phone }}</span>
+                <span class="block text-xs text-stone-500 truncate">{{ c.company || 'Khách lẻ' }}</span>
+                <span class="block font-mono text-xs font-semibold text-stone-800">{{ c.phone }}</span>
               </span>
             </button>
             <button
@@ -154,7 +154,7 @@
             </span>
             <div>
               <div class="text-xs font-bold text-amber-900">Số lạ đang gọi: <span class="font-mono">{{ unknownCallerNumber }}</span></div>
-              <div class="text-[11px] text-amber-700">Chưa có hồ sơ trong danh bạ khách hàng</div>
+              <div class="text-xs text-amber-700">Chưa có hồ sơ trong danh bạ khách hàng</div>
             </div>
           </div>
           <BaseButton size="sm" icon="fa-solid fa-user-plus" @click="prefillNewCustomer(unknownCallerNumber)">
@@ -240,7 +240,7 @@
                   class="p-3 rounded-2xl bg-stone-50 border border-stone-100 text-xs space-y-1"
                 >
                   <div class="text-stone-700 leading-relaxed whitespace-pre-line break-words">{{ n.text }}</div>
-                  <div class="text-[10px] text-stone-400">
+                  <div class="text-xs text-stone-400">
                     <i class="fa-regular fa-clock mr-1"></i>{{ dateTime(n.created_at) }}, {{ noteAuthor(n.created_by) }}
                   </div>
                 </div>
@@ -270,7 +270,7 @@
                   <div class="font-mono font-semibold text-stone-800">
                     {{ partyLabel(call.caller) }} <i class="fa-solid fa-arrow-right text-[10px] text-stone-400 mx-1"></i> {{ partyLabel(call.callee) }}
                   </div>
-                  <div class="text-[11px] text-stone-500 mt-0.5">{{ dateTime(call.ended_at) }}, {{ clock(call.duration) }}</div>
+                  <div class="text-xs text-stone-500 mt-0.5">{{ dateTime(call.ended_at) }}, {{ clock(call.duration) }}</div>
                 </div>
                 <div class="flex items-center gap-2">
                   <BaseBadge :tone="dispositionLook(call.disposition).tone" :icon="dispositionLook(call.disposition).icon">
@@ -310,7 +310,7 @@
               </span>
               <div class="min-w-0">
                 <div class="text-sm font-bold text-stone-900">Điện thoại</div>
-                <div class="text-[11px] text-stone-500">{{ sp.isOnline ? `Máy nhánh ${sp.extension}` : 'Chưa có máy nhánh' }}</div>
+                <div class="text-xs text-stone-500">{{ sp.isOnline ? `Máy nhánh ${sp.extension}` : 'Chưa có máy nhánh' }}</div>
               </div>
             </div>
 
@@ -333,7 +333,7 @@
                   <i class="fa-solid fa-phone-volume"></i>
                 </span>
                 <div class="min-w-0">
-                  <div class="text-[11px] font-bold uppercase text-accent-ink">Cuộc gọi đến</div>
+                  <div class="text-xs font-bold uppercase text-accent-ink">Cuộc gọi đến</div>
                   <div class="text-sm font-extrabold text-stone-900 break-words">
                     {{ callerDisplayName(sp.incomingCall.remoteNumber) }}
                   </div>
@@ -360,7 +360,7 @@
               <p v-if="sp.openInOtherTab" class="text-xs text-stone-600 bg-stone-50 border border-stone-200 rounded-2xl px-3.5 py-2.5">
                 Điện thoại đang mở ở một tab Kallo khác. Nếu kết nối thêm ở đây, cả hai tab cùng đổ chuông.
               </p>
-              <p class="text-[11px] text-stone-500 leading-relaxed">
+              <p class="text-xs text-stone-500 leading-relaxed">
                 <i class="fa-solid fa-shield-halved mr-1"></i>
                 Không cần mật khẩu: hệ thống cấp khóa tạm thời cho máy nhánh khi bạn kết nối.
               </p>
@@ -515,7 +515,7 @@
                   class="min-h-11 py-1.5 rounded-2xl bg-stone-50 border border-stone-100 hover:bg-stone-100 hover:border-stone-200 hover:text-accent-ink transition flex flex-col items-center justify-center active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <span class="text-base font-bold leading-none">{{ k.d }}</span>
-                  <span v-if="k.s" class="text-[9px] text-stone-400 font-semibold mt-0.5">{{ k.s }}</span>
+                  <span v-if="k.s" class="text-xs text-stone-400 font-semibold mt-0.5">{{ k.s }}</span>
                 </button>
               </div>
 

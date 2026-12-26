@@ -81,7 +81,7 @@
           <i class="fa-solid fa-tower-broadcast text-sm" :class="rt.connected ? '' : 'text-stone-300'"></i>
           <span
             v-if="activeCallCount"
-            class="absolute -top-0.5 -right-0.5 px-1 min-w-[18px] h-[18px] rounded-full bg-accent text-[11px] font-bold flex items-center justify-center text-white"
+            class="absolute -top-0.5 -right-0.5 px-1 min-w-[18px] h-[18px] rounded-full bg-accent text-xs font-bold flex items-center justify-center text-white"
           >
             {{ activeCallCount }}
           </span>
@@ -124,7 +124,7 @@
           >
             <i :class="mod.icon" class="text-[15px]"></i>
           </span>
-          <span class="text-[11px] font-semibold leading-none whitespace-nowrap">{{ mod.short }}</span>
+          <span class="text-xs font-semibold leading-none whitespace-nowrap">{{ mod.short }}</span>
         </RouterLink>
 
         <div class="mt-auto pb-1">
@@ -152,7 +152,7 @@
             <button
               v-if="grp.title"
               type="button"
-              class="w-full px-4 pt-2 pb-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-stone-400 hover:text-stone-700 transition"
+              class="w-full px-4 pt-2 pb-1.5 flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wider text-stone-400 hover:text-stone-700 transition"
               @click="toggleGroup(grp.title)"
             >
               <span class="truncate">{{ grp.title }}</span>
@@ -236,7 +236,7 @@
         <div v-if="hasSubMenu" class="pt-3 border-t border-stone-100 space-y-2">
           <div class="px-3 text-xs font-bold uppercase tracking-wider text-accent-ink">{{ activeSubHeader }}</div>
           <div v-for="grp in activeSubGroups" :key="grp.title || 'm'" class="space-y-0.5">
-            <div v-if="grp.title" class="px-3 pt-1 text-[11px] font-semibold uppercase text-stone-400">{{ grp.title }}</div>
+            <div v-if="grp.title" class="px-3 pt-1 text-xs font-semibold uppercase text-stone-400">{{ grp.title }}</div>
             <RouterLink
               v-for="link in grp.items"
               :key="link.to"
@@ -314,7 +314,7 @@
           <i class="fa-solid fa-phone-volume text-sm"></i>
         </span>
         <div class="min-w-0">
-          <div class="text-[10px] font-bold uppercase tracking-wider text-accent-ink">Cuộc gọi đến</div>
+          <div class="text-xs font-bold uppercase tracking-wider text-accent-ink">Cuộc gọi đến</div>
           <div class="text-sm font-bold text-stone-900 truncate">
             {{ book.nameOf(sp.incomingCall.remoteNumber) || sp.incomingCall.remoteName || sp.incomingCall.remoteNumber }}
           </div>
