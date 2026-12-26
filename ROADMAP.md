@@ -138,8 +138,8 @@ Lõi AI không gắn ngành nào; khác biệt giữa các web nằm trong *hồ
 - [x] **AI-12:** Bảng `ai_jobs`, tiến trình `ai-worker`, thử lại có khoảng chờ, cắt đoạn ghi âm dài, bỏ im lặng nhưng giữ mốc giây gốc → tắt worker giữa chừng, bật lại, việc chạy tiếp và phần đã lưu không phải chép lời lại.
 
 ### Kallo AI — Giai đoạn 1: Đo chất lượng
-- [ ] **AI-13:** Bộ 20 cuộc gọi mẫu giọng người trong `samples/private/` và script chấm (`make ai-eval` đã có, mới chạy trên 4 mẫu giọng máy) → một lệnh ra tỷ lệ sai từ và số giá trị sai.
-- [ ] **AI-14:** So ít nhất 3 lựa chọn speech-to-text, có và không có từ vựng → bảng kết quả kèm chi phí (mới có 2, giọng máy, sai từ có/không từ vựng: `turbo` 4,2%/5,0%, 0,034 USD/giờ; `large-v3` 4,5%/5,2%, 0,094 USD/giờ).
+- [ ] **AI-13:** Bộ 20 cuộc gọi mẫu giọng người trong `samples/private/` và script chấm (`make ai-eval` đã có, mới chạy trên 4 mẫu giọng máy và 20 cuộc ghép từ giọng người đọc tin bằng `scripts/make-ai-voice-samples.py`; còn thiếu cuộc gọi thật kèm số liệu đúng) → một lệnh ra tỷ lệ sai từ và số giá trị sai.
+- [x] **AI-14:** So ít nhất 3 lựa chọn speech-to-text, có và không có từ vựng → bảng kết quả kèm chi phí. Sai từ có/không từ vựng trên 4 mẫu giọng máy, rồi trên 20 cuộc giọng người (không từ vựng): `turbo` 4,2%/5,0%, chưa đo giọng người, 0,034 USD/giờ; `large-v3` 4,5%/5,2%, 8,4%, 0,094–0,11 USD/giờ; PhoWhisper-medium tự chạy (`scripts/local-stt-server.py`) 6,6%/7,1%, 9,1%, không tốn phí API nhưng mất 43 giây CPU cho mỗi cuộc 87 giây. Giữ `turbo` làm mặc định.
 - [x] **AI-15:** So LLM trên cùng bản chữ → chọn model theo số liệu (`gpt-oss-120b`: đủ cảnh báo, không chấm sai; `gpt-oss-20b` bỏ sót và lẫn tiếng Anh).
 
 ### Kallo AI — Giai đoạn 2: Phân tích có bằng chứng

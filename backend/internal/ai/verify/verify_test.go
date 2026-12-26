@@ -13,21 +13,23 @@ import (
 
 func TestFindMoney(t *testing.T) {
 	cases := map[string][]int64{
-		"liệu trình là 6 triệu 500 nghìn đồng, có soi da": {6500000},
-		"chỗ khác báo 4 triệu 800 nghìn thôi":             {4800000},
-		"khoảng 4,8 triệu":                                {4800000},
-		"4 triệu 8 thôi em":                               {4800000},
-		"4 triệu 85.":                                     {4850000},
-		"1 triệu rưỡi nhé":                                {1500000},
-		"6.500.000 đồng một liệu trình":                   {6500000},
-		"giá 6.500.000":                                   {6500000},
-		"giảm còn 500k":                                   {500000},
-		"12 triệu 1 năm":                                  {12000000},
-		"1 tỷ 200 triệu":                                  {1200000000},
-		"từ 5 triệu đến 7 triệu":                          {5000000, 7000000},
-		"6 triệu 5 triệu đều được":                        {6000000, 5000000},
-		"hẹn ngày 9 tháng 1 năm 2027 lúc 10 giờ":          nil,
-		"giảm 10% trong 5 buổi":                           nil,
+		"liệu trình là 6 triệu 500 nghìn đồng, có soi da":     {6500000},
+		"chỗ khác báo 4 triệu 800 nghìn thôi":                 {4800000},
+		"khoảng 4,8 triệu":                                    {4800000},
+		"4 triệu 8 thôi em":                                   {4800000},
+		"là sáu triệu năm trăm nghìn đồng, bớt ba trăm nghìn": {6500000, 300000},
+		"khoảng hai ba triệu":                                 nil,
+		"4 triệu 85.":                                         {4850000},
+		"1 triệu rưỡi nhé":                                    {1500000},
+		"6.500.000 đồng một liệu trình":                       {6500000},
+		"giá 6.500.000":                                       {6500000},
+		"giảm còn 500k":                                       {500000},
+		"12 triệu 1 năm":                                      {12000000},
+		"1 tỷ 200 triệu":                                      {1200000000},
+		"từ 5 triệu đến 7 triệu":                              {5000000, 7000000},
+		"6 triệu 5 triệu đều được":                            {6000000, 5000000},
+		"hẹn ngày 9 tháng 1 năm 2027 lúc 10 giờ":              nil,
+		"giảm 10% trong 5 buổi":                               nil,
 	}
 	for in, want := range cases {
 		var got []int64
@@ -46,7 +48,8 @@ func TestDatesAndWeekdays(t *testing.T) {
 		"thứ 7 ngày 9 tháng 1 năm 2027": "2027-01-09",
 		"ngày 9 tháng 1":                "2027-01-09",
 		"hẹn 28/12 nhé":                 "2026-12-28",
-		"hẹn 09-01-2027":                "2027-01-09",
+		"ngày chín tháng một năm hai nghìn không trăm hai mươi bảy": "2027-01-09",
+		"hẹn 09-01-2027": "2027-01-09",
 	} {
 		ds := FindDates(in)
 		if len(ds) != 1 || ds[0].Resolve(from).Format("2006-01-02") != want {

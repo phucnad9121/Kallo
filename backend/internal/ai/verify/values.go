@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/phucnad9121/kallo/backend/internal/ai/numbers"
 )
 
 // Money là một số tiền tìm thấy trong văn bản.
@@ -33,8 +35,9 @@ func parseNumber(s string) float64 {
 }
 
 // FindMoney đọc số tiền viết theo cách nói tiếng Việt: "6 triệu 500 nghìn đồng", "4 triệu 8", "4,8 triệu",
-// "1 triệu rưỡi", "500k", "6.500.000".
+// "1 triệu rưỡi", "500k", "6.500.000", "sáu triệu năm trăm nghìn".
 func FindMoney(text string) []Money {
+	text = numbers.ToDigits(text)
 	var out []Money
 	for pos := 0; pos < len(text); {
 		m := reMoneyUnit.FindStringSubmatchIndex(text[pos:])
@@ -100,6 +103,7 @@ var (
 
 // FindDates trả các ngày nói rõ trong câu.
 func FindDates(text string) []Date {
+	text = numbers.ToDigits(text)
 	var out []Date
 	add := func(d, m, y, raw string) {
 		day, _ := strconv.Atoi(d)

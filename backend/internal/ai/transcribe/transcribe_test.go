@@ -140,3 +140,10 @@ func TestDriftedFirstWordStaysWithSentence(t *testing.T) {
 		t.Fatalf("got %+v", us)
 	}
 }
+
+func TestSelfHostedModelGetsMoreTime(t *testing.T) {
+	groq, local := NewClient("", "k", ""), NewClient("http://localhost:9100/v1", "k", "m")
+	if groq.HTTP.Timeout.Seconds() >= MaxChunkSeconds || local.HTTP.Timeout.Seconds() <= MaxChunkSeconds {
+		t.Errorf("groq %v, tự chạy %v", groq.HTTP.Timeout, local.HTTP.Timeout)
+	}
+}
