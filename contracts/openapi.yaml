@@ -470,6 +470,145 @@ paths:
         "410":
           description: URL đã hết hạn
 
+  /video/calls:
+    get:
+      operationId: listVideoCalls
+      summary: Lịch sử gọi video, mới nhất trước (agent chỉ thấy cuộc mình tạo)
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/VideoCallStatus" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoCallListResponse"
+    post:
+      operationId: createVideoCall
+      summary: Tạo cuộc gọi video và link mời khách (admin, supervisor, agent)
+      description: Phản hồi có Cache-Control no-store. Link mời chỉ trả đúng một lần vì DB chỉ lưu mã băm.
+      responses:
+        "201":
+          description: Đã tạo, trạng thái waiting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateVideoCallResponse"
+        "503":
+          description: Chưa cấu hình hoặc không kết nối được LiveKit
+
+  /video/calls/{id}:
+    get:
+      operationId: getVideoCall
+      summary: Chi tiết một cuộc gọi video
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoCall"
+        "404":
+          description: Không tìm thấy, thuộc tenant khác, hoặc là cuộc của người khác khi vai trò là agent
+
+  /video/calls/{id}/join:
+    post:
+      operationId: joinVideoCall
+      summary: Người tạo vào phòng (vào lại được tới khi cuộc gọi kết thúc)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Thông tin vào phòng, Cache-Control no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoJoin"
+        "403":
+          description: Không phải người tạo cuộc gọi
+        "404":
+          description: Không tìm thấy, thuộc tenant khác, hoặc là cuộc của người khác khi vai trò là agent
+        "410":
+          description: Cuộc gọi đã kết thúc hoặc hết hạn
+        "409":
+          description: Người tạo đang ở trong một phòng video khác
+        "429":
+          description: Đã đủ số phòng đồng thời (VIDEO_MAX_ACTIVE)
+        "503":
+          description: Chưa cấu hình hoặc không kết nối được LiveKit
+
+  /video/calls/{id}/end:
+    post:
+      operationId: endVideoCall
+      summary: Kết thúc cuộc gọi, ngắt cả hai bên (người tạo, admin, supervisor)
+      description: Gọi lại trên cuộc đã kết thúc vẫn trả 200 và không đổi dữ liệu.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Đã kết thúc
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoCall"
+        "404":
+          description: Không tìm thấy, thuộc tenant khác, hoặc là cuộc của người khác khi vai trò là agent
+        "503":
+          description: Chưa cấu hình hoặc không kết nối được LiveKit
+
+  /video/guest/join:
+    post:
+      operationId: joinVideoCallAsGuest
+      security: []
+      summary: Khách vào phòng bằng mã mời, không cần đăng nhập
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestJoinRequest"
+      responses:
+        "200":
+          description: Thông tin vào phòng, Cache-Control no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoJoin"
+        "400":
+          description: Thiếu hoặc sai định dạng mã mời, tên
+        "404":
+          description: Mã mời không tồn tại
+        "410":
+          description: Cuộc gọi đã kết thúc hoặc link hết hạn
+        "429":
+          description: Thử quá nhiều lần hoặc đã đủ số phòng đồng thời
+        "503":
+          description: Chưa cấu hình hoặc không kết nối được LiveKit
+
+  /video/webhook:
+    post:
+      operationId: receiveLiveKitWebhook
+      security: []
+      summary: LiveKit báo người vào, ra và phòng đóng (chỉ LiveKit gọi)
+      description: >
+        Xác thực bằng JWT trong header Authorization, ký bằng LIVEKIT_API_SECRET, có claim sha256
+        của body. Sự kiện lạ hoặc của phòng không tồn tại vẫn trả 204 để LiveKit không gửi lại.
+      requestBody:
+        required: true
+        content:
+          application/webhook+json:
+            schema:
+              type: object
+      responses:
+        "204":
+          description: Đã nhận
+        "401":
+          description: Chữ ký hoặc checksum sai
+
   /integration/verify:
     get:
       operationId: verifyApiKey
@@ -802,6 +941,61 @@ components:
         recording_url_expires_at:
           type: string
           format: date-time
+
+    VideoCallStatus:
+      type: string
+      enum: [waiting, active, ended, expired]
+
+    VideoCall:
+      type: object
+      required: [id, tenant_id, created_by, status, agent_present, guest_present, invite_expires_at, created_at, duration]
+      properties:
+        id: { type: string }
+        tenant_id: { type: string }
+        created_by: { type: string, description: ID người dùng tạo cuộc gọi }
+        guest_name: { type: string, description: Tên khách tự nhập; không có khi khách chưa vào }
+        status: { $ref: "#/components/schemas/VideoCallStatus" }
+        end_reason:
+          type: string
+          enum: [hangup, cancelled, empty, max_duration, server_lost]
+          description: Chỉ có khi status là ended
+        agent_present: { type: boolean }
+        guest_present: { type: boolean }
+        invite_expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time, description: Lần đầu có đủ hai bên }
+        ended_at: { type: string, format: date-time }
+        duration: { type: integer, minimum: 0, description: Số giây từ started_at tới ended_at; 0 khi chưa kết thúc hoặc chưa đủ hai bên }
+
+    VideoCallListResponse:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/VideoCall" } }
+        total: { type: integer }
+        page: { type: integer }
+        page_size: { type: integer }
+
+    CreateVideoCallResponse:
+      type: object
+      required: [call, invite_url]
+      properties:
+        call: { $ref: "#/components/schemas/VideoCall" }
+        invite_url: { type: string, description: "https://<tên miền>/v#<mã mời>" }
+
+    GuestJoinRequest:
+      type: object
+      required: [invite, name]
+      properties:
+        invite: { type: string, pattern: "^[0-9a-f]{64}$", description: Mã mời sau dấu thăng trong link }
+        name: { type: string, minLength: 1, maxLength: 80 }
+
+    VideoJoin:
+      type: object
+      required: [url, token]
+      properties:
+        url: { type: string, description: Địa chỉ WebSocket LiveKit (ws:// hoặc wss://) }
+        token: { type: string, description: "Token LiveKit sống 10 phút, chỉ vào đúng một phòng" }
 
     ApiKeyVerify:
       type: object

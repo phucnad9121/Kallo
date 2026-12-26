@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.." || exit 2
 
 ENV=.env
 # Tên biến và độ dài tối thiểu, khớp backend/internal/config (Validate).
-SECRETS="POSTGRES_PASSWORD:16 AMI_SECRET:16 TURN_PASSWORD:16 JWT_SECRET:32 REDIS_PASSWORD:16 ADMIN_PASSWORD:12"
+SECRETS="POSTGRES_PASSWORD:16 AMI_SECRET:16 TURN_PASSWORD:16 JWT_SECRET:32 REDIS_PASSWORD:16 ADMIN_PASSWORD:12 LIVEKIT_API_SECRET:32"
 WEAK='doi_|change|dev-only|admin123|password|secret|123456'
 
 [ -f "$ENV" ] || { [ "${1:-}" = --check ] && { echo "Thiếu $ENV"; exit 1; }; cp .env.example "$ENV"; echo "Đã tạo $ENV từ .env.example"; }
