@@ -75,6 +75,7 @@
             <option value="" disabled>{{ trunks.length || !loaded ? 'Chọn trunk' : 'Chưa có trunk' }}</option>
             <option v-for="t in trunks" :key="t.name" :value="t.name">{{ t.name }}</option>
           </BaseSelect>
+          <p v-if="loaded && !trunks.length" class="text-[13px] text-stone-600">Đầu số phải gắn với một trunk. <RouterLink to="/app/settings?tab=trunks" class="font-semibold text-accent-ink hover:underline">Thêm trunk trước</RouterLink></p>
           <BaseButton type="submit" icon="fa-solid fa-plus" class="w-full" :disabled="!trunks.length">Thêm đầu số</BaseButton>
         </form>
       </BaseCard>
@@ -145,6 +146,8 @@
                 <option v-for="g in ringGroups" :key="g.number" :value="g.number">{{ g.number }} {{ g.name }}</option>
               </BaseSelect>
               <p v-else class="col-span-2 text-xs text-stone-500">Khách nghe lời chào IVR của doanh nghiệp (Cài đặt &gt; Lời chào IVR), bấm 1 vào hàng đợi sales.</p>
+              <p v-if="!dids.length" class="col-span-2 text-[13px] text-stone-600">Chưa có đầu số để định tuyến. <RouterLink to="/app/settings?tab=dids" class="font-semibold text-accent-ink hover:underline">Thêm đầu số</RouterLink></p>
+              <p v-else-if="missingTarget" class="col-span-2 text-[13px] text-stone-600">{{ missingTarget.text }} <RouterLink :to="`/app/settings?tab=${missingTarget.tab}`" class="font-semibold text-accent-ink hover:underline">{{ missingTarget.action }}</RouterLink></p>
               <BaseButton type="submit" size="sm" icon="fa-solid fa-plus" class="col-span-2" :disabled="!dids.length">Lưu định tuyến</BaseButton>
             </form>
           </div>
@@ -168,6 +171,7 @@
                 <option value="">Mặc định</option>
                 <option v-for="d in dids" :key="d.number" :value="d.number">{{ d.number }}</option>
               </BaseSelect>
+              <p v-if="!trunks.length" class="sm:col-span-3 text-[13px] text-stone-600">Gọi ra ngoài cần một trunk. <RouterLink to="/app/settings?tab=trunks" class="font-semibold text-accent-ink hover:underline">Thêm trunk</RouterLink></p>
               <BaseButton type="submit" size="sm" icon="fa-solid fa-plus" class="sm:col-span-3" :disabled="!trunks.length">Lưu định tuyến</BaseButton>
             </form>
           </div>
@@ -182,6 +186,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { RouterLink } from 'vue-router';
 import { api, apiFetch } from '../../api/client';
 import { useToast } from '../../composables/useToast';
 import { useAuthStore } from '../../stores/auth';
@@ -242,6 +247,14 @@ const trunkForm = reactive({ name: '', provider: 'Viettel', host: '', port: '506
 const didForm = reactive({ number: '', kind: 'hotline', trunk: '' });
 const inForm = reactive({ did: '', target_type: 'queue' as Inbound['target_type'], target: '' });
 const outForm = reactive({ prefix: '', trunk: '', caller_id: '' });
+
+// Đích đang chọn chưa có mục nào thì chỉ luôn chỗ tạo.
+const missingTarget = computed(() => {
+  if (inForm.target_type === 'queue' && !queues.value.length) return { text: 'Chưa có hàng đợi nào.', action: 'Tạo hàng đợi', tab: 'queues' };
+  if (inForm.target_type === 'extension' && !extensions.value.length) return { text: 'Chưa có máy nhánh nào.', action: 'Tạo máy nhánh', tab: 'extensions' };
+  if (inForm.target_type === 'ringgroup' && !ringGroups.value.length) return { text: 'Chưa có ring group nào.', action: 'Tạo ring group', tab: 'ring-groups' };
+  return null;
+});
 
 watch(() => inForm.target_type, (t) => (inForm.target = t === 'ivr' ? 'main' : ''));
 
