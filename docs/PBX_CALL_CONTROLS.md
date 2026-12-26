@@ -96,14 +96,14 @@ Phần này là căn cứ để làm các hạng mục `VID` trong [ROADMAP](../
 | `waiting` → `active` | Lần đầu có đủ hai bên trong phòng; ghi `started_at`. Một bên rớt vẫn là `active` để vào lại |
 | `active` → `ended` | Nhân viên/quản lý bấm kết thúc, phòng đóng sau 60 giây không còn ai, hoặc quá 120 phút |
 | `waiting` → `ended` / `expired` | Nhân viên hủy / quá 24 giờ. Phòng trống tự đóng khi đang `waiting` không làm hỏng link |
-- Mỗi 60 giây backend đối chiếu `ListRooms`, đóng cuộc `active` không còn phòng để bù webhook bị mất. Cập nhật trạng thái phải an toàn khi webhook tới trùng hoặc sai thứ tự.
+- Mỗi 30 giây backend đối chiếu `ListRooms`, đóng cuộc `active` không còn phòng để bù webhook bị mất; hai lần liên tiếp không gọi được LiveKit thì coi như mất máy chủ. Cập nhật trạng thái phải an toàn khi webhook tới trùng hoặc sai thứ tự.
 
 ### API (`/api/v1/video`)
 | Endpoint | Ai gọi | Kết quả |
 | --- | --- | --- |
 | `POST /calls`, `GET /calls`, `GET /calls/{id}` | Đã đăng nhập; `agent` chỉ thấy cuộc của mình, `admin`/`supervisor` thấy cả tenant | Tạo, danh sách phân trang, chi tiết |
-| `POST /calls/{id}/join` | Người tạo | `{url, token}` |
-| `POST /calls/{id}/end` | Người tạo, `admin`, `supervisor` | Gọi `DeleteRoom`, chuyển `ended` |
+| `POST /calls/{id}/join` | Người tạo | `{url, token}`; đang ở phòng khác 409 |
+| `POST /calls/{id}/end` | Người tạo, `admin`, `supervisor` | Chuyển `ended`, gọi `DeleteRoom`; LiveKit lỗi thì vẫn kết thúc và xóa phòng ở lần đối chiếu sau |
 | `POST /guest/join` `{invite, name}` | Khách, không đăng nhập | `{url, token}`; mã sai 404, đã kết thúc hoặc hết hạn 410 |
 | `POST /webhook` | LiveKit | Chữ ký hoặc checksum sai 401 |
 
