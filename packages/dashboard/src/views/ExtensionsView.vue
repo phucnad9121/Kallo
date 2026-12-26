@@ -119,7 +119,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { api } from '../api/client';
+import { api, errorText } from '../api/client';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -165,7 +165,7 @@ async function load() {
   try {
     items.value = (await api.listExtensions<Extension[]>()) || [];
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = errorText(e);
   }
 }
 
@@ -178,7 +178,7 @@ async function onCreate() {
     displayName.value = '';
     await load();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = errorText(e);
   } finally {
     saving.value = false;
   }
@@ -191,7 +191,7 @@ async function onDelete(ext: Extension) {
     await api.deleteExtension(ext.id);
     await load();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = errorText(e);
   }
 }
 

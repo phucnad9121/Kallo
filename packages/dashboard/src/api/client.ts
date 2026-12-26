@@ -45,3 +45,33 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
+
+const ERROR_VI: Record<string, string> = {
+  'invalid credentials': 'Email hoặc mật khẩu không đúng.',
+  'too many login attempts': 'Đăng nhập sai quá nhiều lần. Hãy đợi ít phút rồi thử lại.',
+  'number is required': 'Hãy nhập số máy nhánh.',
+  'extension already exists': 'Số máy nhánh này đã có.',
+  'extension not found': 'Không tìm thấy máy nhánh.',
+  'extension is required': 'Hãy nhập số máy nhánh.',
+  'queue already exists': 'Tên hàng đợi này đã có.',
+  'queue not found': 'Không tìm thấy hàng đợi, hãy làm mới danh sách.',
+  "name must be lowercase letters, digits, '-' or '_' (max 32)": 'Tên hàng đợi chỉ gồm chữ thường không dấu, số, dấu - hoặc _ (tối đa 32 ký tự).',
+};
+
+// Đổi lỗi của apiFetch / api ("HTTP 401: {...}") thành câu người dùng hiểu được.
+export function errorText(e: unknown): string {
+  const [, status, body] = /^HTTP (\d+): ([\s\S]*)$/.exec(e instanceof Error ? e.message : '') || [];
+  let key = '';
+  try { key = JSON.parse(body).error || ''; } catch { /* máy chủ trả về không phải JSON */ }
+  if (ERROR_VI[key]) return ERROR_VI[key];
+  switch (Number(status || 0)) {
+    case 0: return 'Không kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.';
+    case 400: return 'Thông tin chưa hợp lệ, hãy kiểm tra lại các ô vừa nhập.';
+    case 401: return 'Phiên đăng nhập đã hết hạn, hãy đăng nhập lại.';
+    case 403: return 'Tài khoản của bạn không có quyền làm việc này.';
+    case 404: return 'Không tìm thấy dữ liệu, hãy làm mới trang.';
+    case 409: return 'Dữ liệu bị trùng hoặc vừa được người khác thay đổi.';
+    case 429: return 'Thao tác quá nhanh, hãy đợi ít phút rồi thử lại.';
+    default: return 'Máy chủ đang gặp lỗi, hãy thử lại sau.';
+  }
+}

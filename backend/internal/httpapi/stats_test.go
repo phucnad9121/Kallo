@@ -45,3 +45,22 @@ func TestDailyAndAgentStats(t *testing.T) {
 		t.Fatalf("unexpected agent stats: %+v", agents)
 	}
 }
+
+// Cuộc gọi lúc 1h sáng giờ Việt Nam phải tính vào đúng ngày đó, không phải hôm trước (UTC).
+func TestDailyStatsUsesVietnamDay(t *testing.T) {
+	store, tm := repository.NewMemoryStore(), auth.NewTokenManager("test-secret")
+	_, _ = store.UpsertCallLog(domain.CallLog{
+		ID: "c1", TenantID: "t1", Disposition: "ANSWERED",
+		EndedAt: time.Date(2026, 12, 23, 18, 0, 0, 0, time.UTC),
+	})
+	tok, _ := tm.Sign(auth.Claims{Sub: "u", TenantID: "t1", Role: "admin"}, time.Hour)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/stats/daily", nil)
+	req.Header.Set("Authorization", "Bearer "+tok)
+	rr := httptest.NewRecorder()
+	NewServer(nil, WithStore(store), WithTokenManager(tm)).ServeHTTP(rr, req)
+	var out []DailyStat
+	_ = json.Unmarshal(rr.Body.Bytes(), &out)
+	if len(out) != 1 || out[0].Date != "2026-12-24" {
+		t.Fatalf("muốn 1 dòng ngày 2026-12-24, nhận %+v", out)
+	}
+}

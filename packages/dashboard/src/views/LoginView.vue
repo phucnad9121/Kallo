@@ -65,6 +65,7 @@
 import BrandLogo from '../components/ui/BrandLogo.vue';
 import { ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
+import { errorText } from '../api/client';
 import { useAuthStore } from '../stores/auth';
 import BaseInput from '../components/ui/BaseInput.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -84,7 +85,7 @@ async function onSubmit() {
     await auth.login(email.value, password.value);
     await router.push('/app');
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Đăng nhập thất bại';
+    error.value = errorText(e);
   } finally {
     loading.value = false;
   }

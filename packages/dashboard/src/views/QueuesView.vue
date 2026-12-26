@@ -132,7 +132,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { api } from '../api/client';
+import { api, errorText } from '../api/client';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -166,7 +166,7 @@ async function load() {
   try {
     queues.value = (await api.listQueues<QueueItem[]>()) || [];
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = errorText(e);
   }
 }
 
@@ -177,7 +177,7 @@ async function onCreateQueue() {
     name.value = '';
     await load();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = errorText(e);
   }
 }
 
@@ -190,7 +190,7 @@ async function onAddMember(queueId: string) {
     memberInputs[queueId] = '';
     await load();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = errorText(e);
   }
 }
 
@@ -200,7 +200,7 @@ async function onRemoveMember(queueId: string, ext: string) {
     await api.removeQueueMember(queueId, { extension: ext });
     await load();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = errorText(e);
   }
 }
 
