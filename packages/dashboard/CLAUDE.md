@@ -5,6 +5,7 @@
 - `src/components/ui/`: các component tái sử dụng (`BaseCard`, `BaseButton`, `BaseBadge`, `BaseInput`, `BaseSelect`, `PageHeader`, `StatCard`, `BrandLogo`).
 - `src/views/`: `HomeView`, `MonitorView`, `ExtensionsView`, `QueuesView`, `CallsView`, `InsightsView` (báo cáo AI), `InsightDetailView` (chi tiết cuộc gọi/phân tích), `StatsView`, `IvrView`, `LoginView`, `AgentsView` (tab Nhân viên trong Cài đặt: tài khoản + gán máy nhánh).
 - `src/components/ai/` + `src/api/ai.ts`: toàn bộ phần Kallo AI; nhãn và màu trạng thái chỉ khai báo ở `labels.ts`, bộ lọc ở `filter.ts`.
+- `src/views/video/`: phòng gọi video dùng chung cho nhân viên (`VideoRoomView`) và khách (`VideoGuestView`, không đăng nhập); chỉ thư mục này được import `livekit-client`, các trang khác không tải nó.
 - `packages/shared/contracts/`: client API và kiểu sự kiện tự sinh từ `mingw32-make gen` (không sửa tay).
 
 ## Quy tắc giao diện (đồng bộ với `CLAUDE.md` gốc & Landing Page)
