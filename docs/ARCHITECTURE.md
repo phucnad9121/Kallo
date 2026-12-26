@@ -102,3 +102,9 @@ SIPp gọi vào endpoint tạm `loadtest` (tự tạo/xóa), số 1001 = phát �
 - Nới tạm dải RTP 10000–20000: 100/200/400/600/800 cuộc đều đạt 100%, CPU đỉnh ~1,9 lõi, RAM ~340 MB ở 800 cuộc.
 - Nút thắt là dải cổng RTP, không phải CPU. Production cần nới `rtpstart/rtpend` + cổng compose + tường lửa (mỗi cuộc 2 cổng/kênh).
 - Chưa tính: WebRTC DTLS-SRTP (tốn CPU hơn), cuộc gọi bắc cầu 2 bên, ghi CDR/AI của backend; cần đo lại trên VPS đích.
+
+### Gọi video kèm thoại (`node scripts/load-test-video.mjs`)
+Đo ngày 2026-12-26 trên cùng máy dev 4 vCPU, bộ tạo tải chạy chung máy, 60 giây; mỗi phòng thử nặng hơn cuộc 1-1 thật khoảng 1,5 lần:
+- 10 phòng video + 5 cuộc thoại: LiveKit trung bình 54%, đỉnh 100% của một lõi, RAM 441 MB, gửi ra 47 Mbps, mất gói video cao nhất 0,17%.
+- Thoại không mất gói; gói trễ trên 100 ms là 0,17%, bằng lúc không có video.
+- 20 phòng: mất gói video lên 1,4%, thoại vẫn đủ gói. Vì vậy giữ `VIDEO_MAX_ACTIVE=10`; đo lại trên VPS trước khi nâng.
