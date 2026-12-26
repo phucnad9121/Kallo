@@ -4,6 +4,8 @@
 //   docker compose --profile video up -d --build --wait
 //   node scripts/verify-video.mjs          đường chính UDP 7882
 //   node scripts/verify-video.mjs --tcp    tạm chặn UDP 7882 bằng iptables trong container, phải tự đi TCP 7881
+//   node scripts/verify-video.mjs --turn   trình duyệt không tới được LiveKit, phải đi vòng Coturn TURN/TLS 5349
+//                                          (khởi động lại Coturn nên ngắt cuộc thoại đang đi qua TURN)
 //   node scripts/verify-video.mjs --outage tắt đột ngột LiveKit giữa cuộc, cuộc phải được đóng trong 2 phút
 // Tự tạo một nhân viên có máy nhánh trong queue để kiểm tra tạm dừng nhận cuộc, xong thì xóa.
 //   Thêm --shots=<thư mục> để lưu ảnh màn hình từng bước.
@@ -18,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 process.chdir(path.join(path.dirname(fileURLToPath(import.meta.url)), '..'));
 const tcpOnly = process.argv.includes('--tcp');
+const turnOnly = process.argv.includes('--turn');
 const outage = process.argv.includes('--outage');
 const env = Object.fromEntries(fs.readFileSync('.env', 'utf8').split(/\r?\n/)
   .map((line) => line.match(/^([A-Z_]+)=(.*)$/)).filter(Boolean).map((m) => [m[1], m[2]]));
@@ -47,12 +50,13 @@ async function api(method, url, body, auth = true) {
 
 // Luật nằm trong network namespace của riêng container LiveKit: không đụng tường lửa máy thật, và
 // tự mất khi container khởi động lại. Dùng image fail2ban của dự án vì có sẵn iptables.
+const netRules = (script) => execFileSync('docker', ['run', '--rm', '--network', 'container:kallo-livekit', '--cap-add', 'NET_ADMIN',
+  '--entrypoint', 'sh', 'crazymax/fail2ban:1.1.1', '-c', script], { stdio: ['ignore', 'ignore', 'inherit'] });
 function udpBlock(on) {
   const rules = [['INPUT', '--dport'], ['OUTPUT', '--sport']].map(([chain, port]) => `${chain} -p udp ${port} 7882 -j DROP`);
   // Luôn gỡ hết luật cũ trước, kể cả luật sót lại do lần chạy trước bị ngắt giữa chừng.
   const script = rules.map((r) => `while iptables -D ${r} 2>/dev/null; do :; done; ${on ? `iptables -I ${r};` : ''}`).join(' ');
-  execFileSync('docker', ['run', '--rm', '--network', 'container:kallo-livekit', '--cap-add', 'NET_ADMIN',
-    '--entrypoint', 'sh', 'crazymax/fail2ban:1.1.1', '-c', script], { stdio: ['ignore', 'ignore', 'inherit'] });
+  netRules(script);
 }
 
 // wslrelay cũng đứng trước 127.0.0.1:7881 và có lúc nhận kết nối rồi nuốt luôn, nhất là sau khi container
@@ -60,6 +64,31 @@ function udpBlock(on) {
 function startLiveKit(nodeIp) {
   execFileSync('docker', ['compose', '--profile', 'video', 'up', '-d', '--wait', '--no-deps', 'livekit'],
     { stdio: 'ignore', env: { ...process.env, ...(nodeIp ? { LIVEKIT_NODE_IP: nodeIp } : {}) } });
+}
+
+// Bật thật docker-compose.network.yml với chứng chỉ tự ký, rồi chặn 7882/udp và 7881/tcp với mọi máy
+// trừ Coturn: trình duyệt chỉ còn đường TURN/TLS. Luật mất khi stopTurn tạo lại container LiveKit.
+let turnTls = '';
+function startTurn() {
+  const host = lanIp || '127.0.0.1';
+  turnTls = fs.mkdtempSync(path.join(os.tmpdir(), 'kallo-turn-'));
+  execFileSync('docker', ['run', '--rm', '-v', `${turnTls}:/tls`, '--user', '0', '--entrypoint', 'sh', 'coturn/coturn:4.19.2-r0', '-c',
+    // Coturn chạy bằng user 65534: khóa quyền 0600 của root thì nó tắt TLS mà vẫn báo healthy.
+    `openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=kallo-turn-test -addext subjectAltName=IP:${host} \
+      -keyout /tls/privkey.pem -out /tls/fullchain.pem && chmod 644 /tls/privkey.pem`], { stdio: 'ignore' });
+  const ipOf = (name) => execFileSync('docker', ['inspect', '-f', '{{(index .NetworkSettings.Networks "kallo-net").IPAddress}}', name], { encoding: 'utf8' }).trim();
+  execFileSync('docker', ['compose', '-f', 'docker-compose.yml', '-f', 'docker-compose.network.yml', '--profile', 'video',
+    'up', '-d', '--wait', '--no-deps', 'coturn', 'livekit'],
+  { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, TURN_TLS_DIR: turnTls, LIVEKIT_TURN_HOST: host, LIVEKIT_NODE_IP: ipOf('kallo-livekit') } });
+  const coturn = ipOf('kallo-coturn');
+  netRules(['udp 7882', 'tcp 7881'].flatMap((rule) => {
+    const [proto, port] = rule.split(' ');
+    return [`-I INPUT -p ${proto} --dport ${port} ! -s ${coturn} -j DROP`, `-I OUTPUT -p ${proto} --sport ${port} ! -d ${coturn} -j DROP`];
+  }).map((r) => `iptables ${r}`).join(' && '));
+}
+function stopTurn() {
+  execFileSync('docker', ['compose', '--profile', 'video', 'up', '-d', '--wait', '--no-deps', 'coturn', 'livekit'], { stdio: 'ignore' });
+  if (turnTls) fs.rmSync(turnTls, { recursive: true, force: true });
 }
 
 // ------------------------------------------------------------------ Chrome qua DevTools Protocol
@@ -73,7 +102,7 @@ const checkCamera = () => { if (cameraCrashed) throw new Error('Camera giả c�
 async function openChrome(profile) {
   cameraCrashed = false;
   const child = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    ...bypassRelay, '--disable-gpu', '--no-first-run', '--mute-audio', '--enable-logging=stderr', '--use-fake-device-for-media-stream=fps=30',
+    ...bypassRelay, ...(turnOnly ? ['--ignore-certificate-errors'] : []), '--disable-gpu', '--no-first-run', '--mute-audio', '--enable-logging=stderr', '--use-fake-device-for-media-stream=fps=30',
     '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling',
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', 'about:blank'],
   { stdio: ['ignore', 'ignore', 'pipe'] });
@@ -182,8 +211,9 @@ function pageCode(session) {
       const all = [...(await pc.getStats()).values()];
       const pair = all.find((s) => s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded');
       const remote = all.find((s) => s.id === pair?.remoteCandidateId);
+      const local = all.find((s) => s.id === pair?.localCandidateId);
       for (const rtp of all.filter((s) => s.type === 'inbound-rtp' && s.packetsReceived)) {
-        out.path = remote && `${remote.protocol}:${remote.port} (${remote.candidateType})`;
+        out.path = local?.candidateType === 'relay' ? `TURN/${local.relayProtocol} ${local.url}` : remote && `${remote.protocol}:${remote.port} (${remote.candidateType})`;
         if (rtp.kind === 'video') {
           Object.assign(out, { width: rtp.frameWidth, height: rtp.frameHeight, frames: rtp.framesDecoded, codec: all.find((s) => s.id === rtp.codecId)?.mimeType });
         } else Object.assign(out, { energy: rtp.totalAudioEnergy, packets: rtp.packetsReceived });
@@ -213,7 +243,7 @@ async function measureBoth(pages) {
     assert(fps >= 24, `${line}: hình quá giật`);
     assert(m.energy > before[i].energy && m.packets > before[i].packets, `${line}: không có tiếng`);
     // prflx: Docker Desktop đổi cổng nguồn UDP của LiveKit nên trình duyệt thấy cổng khác 7882.
-    assert.match(m.path ?? '', tcpOnly ? /^tcp:7881 / : /^udp:(7882 |\d+ \(prflx\))/, line);
+    assert.match(m.path ?? '', turnOnly ? /^TURN\/tls turns:/ : tcpOnly ? /^tcp:7881 / : /^udp:(7882 |\d+ \(prflx\))/, line);
     return `${line}, có tiếng`;
   });
 }
@@ -376,7 +406,8 @@ async function main() {
 }
 
 try {
-  if (outage) assert(!tcpOnly, 'Chạy --outage và --tcp riêng');
+  assert([outage, tcpOnly, turnOnly].filter(Boolean).length <= 1, 'Chạy --tcp, --turn và --outage riêng từng lượt');
+  if (turnOnly) startTurn();
   if (tcpOnly && lanIp) startLiveKit(lanIp);
   udpBlock(tcpOnly);
   for (let i = 1; ; i++) {
@@ -386,11 +417,12 @@ try {
       console.log(`LƯU Ý | Camera giả của Chrome bị sập, chạy lại từ đầu lần ${i}`);
     }
   }
-  console.log(`KẾT QUẢ VIDEO (${tcpOnly ? 'TCP' : outage ? 'MẤT MÁY CHỦ' : 'UDP'}): TẤT CẢ PASS`);
+  console.log(`KẾT QUẢ VIDEO (${turnOnly ? 'TURN/TLS' : tcpOnly ? 'TCP' : outage ? 'MẤT MÁY CHỦ' : 'UDP'}): TẤT CẢ PASS`);
 } catch (error) {
   console.error(`FAIL | ${error.message}`);
   process.exitCode = 1;
 } finally {
+  if (turnOnly) stopTurn();
   if (tcpOnly) udpBlock(false);
   if (outage || (tcpOnly && lanIp)) startLiveKit();
 }

@@ -252,7 +252,7 @@ Phạm vi, quyết định và quy tắc: phần "Gọi video 1-1" trong [PBX_CA
 - [x] **VID-9:** Mở rộng `scripts/verify-video.mjs` qua API thật, chạy trọn luồng tạo, hai bên vào, kết thúc, có lịch sử → đạt; `verify-e2e.mjs` vẫn đạt khi LiveKit bật và khi LiveKit tắt. *(Đạt cả UDP và `--tcp` trên máy dev, camera giả; chưa thử điện thoại thật, xem VID-10.)*
 - [ ] **VID-10:** Triển khai staging: Caddy `/rtc*`, tường lửa 7881/tcp và 7882/udp, `NODE_IP` công khai → từ ngoài không vào được 7880 và `/twirp`; nhân viên trên máy tính gọi khách trên Android Chrome và iPhone Safari, qua Wi-Fi và 4G, mỗi tổ hợp 3 cuộc 10 phút có hình và tiếng hai chiều. *(Cấu hình Caddy và tường lửa đã có, cách bật ở `docs/DEMO_RUNBOOK.md` mục 5; còn chạy trên máy chủ và điện thoại thật.)*
 - [ ] **VID-11:** Đo chất lượng và tải trên staging → mạng tải lên từ 3 Mbps nhận 1280×720 và ≥ 24 hình/giây (theo `getStats`); 10 phòng video cùng 5 cuộc thoại mà thoại không mất tiếng; ghi CPU, băng thông và ngưỡng vào `docs/ARCHITECTURE.md`, chỉnh `VIDEO_MAX_ACTIVE` theo số đo.
-- [ ] **VID-12:** TURN/TLS qua Coturn (`rtc.turn_servers`, overlay `docker-compose.network.yml`) cho mạng chặn cả 7882/udp lẫn 7881/tcp → chặn hai cổng đó ở máy khách mà cuộc gọi vẫn có hình và tiếng.
+- [x] **VID-12:** TURN/TLS qua Coturn (`rtc.turn_servers`, overlay `docker-compose.network.yml`) cho mạng chặn cả 7882/udp lẫn 7881/tcp → chặn hai cổng đó ở máy khách mà cuộc gọi vẫn có hình và tiếng. *(Kiểm tra: `node scripts/verify-video.mjs --turn`; máy dev đạt 1280×720 ~30 hình/giây qua `turns:…:5349` với chứng chỉ tự ký.)*
 
 ## Thứ tự gợi ý (nhiều làn chạy song song)
 - **Làn viễn thông:** `INF-1..3` → `TEL-1..9`. Đây là nền, vì `TEL-9` tạo dữ liệu mẫu cho khối adapter.
