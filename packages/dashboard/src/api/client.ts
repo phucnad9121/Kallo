@@ -73,6 +73,8 @@ export function errorText(e: unknown): string {
   let key = '';
   try { key = JSON.parse(body).error || ''; } catch { /* máy chủ trả về không phải JSON */ }
   if (ERROR_VI[key]) return ERROR_VI[key];
+  // Asterisk chỉ cho nghỉ những máy đang nằm trong một hàng đợi.
+  if (key.startsWith('sync queue pause failed') && key.includes('Interface not found')) return 'Máy nhánh này chưa thuộc hàng đợi nào. Hãy nhờ quản trị viên thêm ở mục Nhóm & Hàng đợi.';
   switch (Number(status || 0)) {
     case 0: return 'Không kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.';
     case 400: return 'Thông tin chưa hợp lệ, hãy kiểm tra lại các ô vừa nhập.';

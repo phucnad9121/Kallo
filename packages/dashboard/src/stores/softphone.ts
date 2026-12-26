@@ -7,6 +7,7 @@ import { useToast } from '../composables/useToast';
 import { useAuthStore } from './auth';
 
 const AUTO_KEY = 'kallo_sip_auto';
+const BREAK_KEY = 'kallo_sip_break';
 
 export const useSoftphoneStore = defineStore('softphone', () => {
   const sdk = new VoiceSDK();
@@ -123,6 +124,8 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     localStorage.setItem(AUTO_KEY, auth.email);
     openInOtherTab.value = false;
     void claimTab();
+    // Tổng đài vẫn giữ trạng thái nghỉ sau khi tải lại trang nhưng không gửi lại, nên nhớ theo máy nhánh.
+    agentStatus.value = localStorage.getItem(BREAK_KEY) === p.extension ? 'break' : 'available';
   });
 
   sdk.on('connectionLost', ({ attempt }) => {
@@ -352,6 +355,12 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     }
   }
 
+  function rememberStatus(status: 'available' | 'break') {
+    agentStatus.value = status;
+    if (status === 'break') localStorage.setItem(BREAK_KEY, extension.value);
+    else localStorage.removeItem(BREAK_KEY);
+  }
+
   async function setAgentStatus(status: 'available' | 'break') {
     const before = agentStatus.value;
     agentStatus.value = status;
@@ -362,6 +371,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
         method: 'POST',
         body: JSON.stringify({ extension: ext, status }),
       });
+      rememberStatus(status);
     } catch (e) {
       // Máy chủ chưa nhận: trả nút về trạng thái cũ để không hiện sai so với tổng đài.
       agentStatus.value = before;
@@ -408,5 +418,6 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     transfer,
     sendDTMF,
     setAgentStatus,
+    rememberStatus,
   };
 });

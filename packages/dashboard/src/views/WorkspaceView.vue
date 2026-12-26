@@ -10,30 +10,6 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <div
-          v-if="sp.isOnline"
-          class="inline-flex items-center bg-white border border-stone-200 rounded-full p-1 text-xs font-semibold shadow-xs"
-        >
-          <button
-            type="button"
-            @click="sp.setAgentStatus('available')"
-            class="px-3 py-1 rounded-full transition inline-flex items-center gap-1.5"
-            :class="sp.agentStatus === 'available' ? 'bg-accent text-white' : 'text-stone-600 hover:text-stone-900'"
-          >
-            <i class="fa-solid fa-circle-check text-[11px]"></i>
-            <span>Sẵn sàng</span>
-          </button>
-          <button
-            type="button"
-            @click="sp.setAgentStatus('break')"
-            class="px-3 py-1 rounded-full transition inline-flex items-center gap-1.5"
-            :class="sp.agentStatus === 'break' ? 'bg-amber-500 text-white' : 'text-stone-600 hover:text-stone-900'"
-          >
-            <i class="fa-solid fa-mug-hot text-[11px]"></i>
-            <span>Tạm nghỉ</span>
-          </button>
-        </div>
-
         <BaseButton variant="secondary" size="sm" icon="fa-solid fa-user-plus" @click="showAddForm = !showAddForm">
           {{ showAddForm ? 'Đóng biểu mẫu' : 'Thêm khách hàng' }}
         </BaseButton>

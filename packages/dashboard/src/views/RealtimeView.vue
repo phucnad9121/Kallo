@@ -41,79 +41,13 @@
 
     <!-- Bento Main Grid -->
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
-      <!-- Left: Agent Status Control -->
-      <div class="xl:col-span-4 space-y-5">
         <BaseCard
-          title="Đổi trạng thái máy nhánh"
-          icon="fa-solid fa-sliders"
-        >
-          <div class="space-y-4">
-            <BaseInput
-              v-model="myExt"
-              label="Số máy nhánh của bạn"
-              placeholder="101"
-              icon="fa-solid fa-phone"
-            />
-            <div class="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                @click="setStatus('available')"
-                :disabled="updating"
-                class="p-3.5 rounded-2xl border text-left transition flex flex-col gap-2"
-                :class="
-                  lastStatus === 'available'
-                    ? 'bg-accent-soft border-accent text-accent-ink'
-                    : 'bg-white border-stone-200 hover:border-stone-400 text-stone-700'
-                "
-              >
-                <span class="w-8 h-8 rounded-xl bg-accent text-white flex items-center justify-center text-sm">
-                  <i class="fa-solid fa-circle-check"></i>
-                </span>
-                <div>
-                  <div class="text-xs font-bold">Sẵn sàng</div>
-                  <div class="text-[11px] text-stone-500">Nhận cuộc gọi</div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                @click="setStatus('break')"
-                :disabled="updating"
-                class="p-3.5 rounded-2xl border text-left transition flex flex-col gap-2"
-                :class="
-                  lastStatus === 'break'
-                    ? 'bg-amber-50 border-amber-400 text-amber-800'
-                    : 'bg-white border-stone-200 hover:border-amber-300 text-stone-700'
-                "
-              >
-                <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-sm">
-                  <i class="fa-solid fa-mug-hot"></i>
-                </span>
-                <div>
-                  <div class="text-xs font-bold">Tạm nghỉ</div>
-                  <div class="text-[11px] text-stone-500">Không nhận cuộc mới</div>
-                </div>
-              </button>
-            </div>
-
-            <div
-              v-if="feedback"
-              class="text-xs text-stone-800 bg-stone-100 border border-stone-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2"
-            >
-              <i class="fa-solid fa-circle-check"></i>
-              <span>{{ feedback }}</span>
-            </div>
-          </div>
-        </BaseCard>
-      </div>
-
-      <!-- Right: Live Calls & Agents -->
-      <div class="xl:col-span-8 space-y-6">
-        <BaseCard
+          class="xl:col-span-7 !h-auto"
           title="Cuộc gọi đang diễn ra"
           :subtitle="`${callList.length} kênh đang kết nối`"
           icon="fa-solid fa-phone-volume"
         >
+          <p v-if="feedback" role="status" class="mb-3 text-[13px] text-stone-700 bg-stone-50 border border-stone-200 rounded-2xl px-3.5 py-2.5">{{ feedback }}</p>
           <div v-if="callList.length" class="space-y-3">
             <div
               v-for="c in callList"
@@ -175,11 +109,12 @@
         </BaseCard>
 
         <BaseCard
+          class="xl:col-span-5 !h-auto"
           title="Nhân viên trực tuyến"
           :subtitle="`${agentList.length} máy nhánh đã ghi nhận trạng thái`"
           icon="fa-solid fa-users"
         >
-          <div v-if="agentList.length" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div v-if="agentList.length" class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1">
             <div
               v-for="a in agentList"
               :key="a.extension"
@@ -196,19 +131,26 @@
                   </div>
                 </div>
               </div>
-              <BaseBadge :tone="agentTone(a.status)">
-                {{ agentLabel(a.status) }}
-              </BaseBadge>
+              <div class="flex items-center gap-2 shrink-0">
+                <BaseBadge :tone="agentTone(a.status)">{{ agentLabel(a.status) }}</BaseBadge>
+                <IconButton
+                  v-if="canManage && !isOffline(a.status)"
+                  :icon="a.paused ? 'fa-solid fa-circle-play' : 'fa-solid fa-mug-hot'"
+                  :label="a.paused ? `Cho máy ${a.extension} nhận cuộc` : `Cho máy ${a.extension} tạm nghỉ`"
+                  :disabled="updating === a.extension"
+                  class="disabled:opacity-40"
+                  @click="setStatus(a.extension, a.paused ? 'available' : 'break')"
+                />
+              </div>
             </div>
           </div>
           <EmptyState
             v-else
             icon="fa-solid fa-user-clock"
             title="Chưa có nhân viên nào trực tuyến"
-            description="Hãy đổi trạng thái ở khung Đổi trạng thái máy nhánh hoặc đăng nhập Webphone để trạng thái hiện tại đây."
+            description="Trạng thái hiện tại đây khi nhân viên kết nối máy nhánh ở Bàn làm việc."
           />
         </BaseCard>
-      </div>
     </div>
   </div>
 </template>
@@ -216,20 +158,25 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { apiFetch, errorText } from '../api/client';
+import { useAuthStore } from '../stores/auth';
 import { useRealtimeStore } from '../stores/realtime';
+import { useSoftphoneStore } from '../stores/softphone';
+import { useToast } from '../composables/useToast';
 import { partyLabel } from '../components/ui/disposition';
 import { agentName } from '../composables/useAgentNames';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
-import BaseInput from '../components/ui/BaseInput.vue';
+import IconButton from '../components/ui/IconButton.vue';
 import MetricTile from '../components/ui/MetricTile.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 
 const rt = useRealtimeStore();
-const myExt = ref('101');
-const updating = ref(false);
-const lastStatus = ref<'available' | 'break' | ''>('');
+const sp = useSoftphoneStore();
+const auth = useAuthStore();
+const { show } = useToast();
+const canManage = computed(() => auth.role === 'admin' || auth.role === 'supervisor');
+const updating = ref('');
 const feedback = ref('');
 
 const isOffline = (status: string) => !status || status === 'offline';
@@ -238,28 +185,35 @@ const agentList = computed(() => Object.values(rt.agents));
 const availableCount = computed(() => agentList.value.filter((a) => a.status === 'available').length);
 const busyOrBreakCount = computed(() => agentList.value.filter((a) => a.status !== 'available' && !isOffline(a.status)).length);
 
-async function setStatus(status: 'available' | 'break') {
-  updating.value = true;
-  feedback.value = '';
+// Đổi trạng thái giúp nhân viên khác; trạng thái của chính mình nằm trên thanh đầu trang.
+async function setStatus(extension: string, status: 'available' | 'break') {
+  updating.value = extension;
   try {
-    await apiFetch('/agents/status', {
-      method: 'POST',
-      body: JSON.stringify({ extension: myExt.value.trim(), status }),
-    });
-    lastStatus.value = status;
-    feedback.value =
-      status === 'available'
-        ? `Máy nhánh ${myExt.value.trim()} đã chuyển sang Sẵn sàng.`
-        : `Máy nhánh ${myExt.value.trim()} đã chuyển sang Tạm nghỉ.`;
+    await apiFetch('/agents/status', { method: 'POST', body: JSON.stringify({ extension, status }) });
+    show(`${agentName(extension)} đã chuyển sang ${agentLabel(status)}`, 'fa-solid fa-circle-check');
+  } catch (e) {
+    show(`Chưa đổi được trạng thái. ${errorText(e)}`, 'fa-solid fa-triangle-exclamation');
   } finally {
-    updating.value = false;
+    updating.value = '';
   }
 }
 
 async function startSpy(targetExt: string, mode: 'listen' | 'whisper') {
-  const sup = myExt.value.trim();
-  if (!sup || !targetExt) return;
+  if (!targetExt) return;
   feedback.value = '';
+  // Tổng đài gọi vào máy của người giám sát nên máy đó phải đang kết nối.
+  if (!sp.isOnline) {
+    if (auth.role !== 'agent' && !sp.extension) {
+      feedback.value = 'Hãy kết nối máy nhánh của bạn ở Bàn làm việc trước khi nghe.';
+      return;
+    }
+    feedback.value = 'Đang kết nối máy nhánh của bạn...';
+    try { await sp.connect(); } catch {
+      feedback.value = `Chưa kết nối được máy nhánh. ${sp.errorMsg}`;
+      return;
+    }
+  }
+  const sup = sp.extension;
   try {
     await apiFetch('/calls/chanspy', {
       method: 'POST',

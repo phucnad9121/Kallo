@@ -41,8 +41,20 @@
 
       <!-- Right: Softphone Pill + Gateway Status + User Pill (Uniform 40px height) -->
       <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+        <label
+          v-if="sp.isOnline"
+          class="h-10 flex items-center gap-1.5 pl-3 pr-2 rounded-full border text-[13px] font-medium cursor-pointer transition focus-within:ring-2 focus-within:ring-accent"
+          :class="sp.agentStatus === 'break' ? 'bg-amber-50 border-amber-300 text-amber-800' : 'bg-white border-stone-200/90 text-stone-700 hover:border-accent'"
+        >
+          <i class="text-xs" :class="sp.agentStatus === 'break' ? 'fa-solid fa-mug-hot' : 'fa-solid fa-circle-check text-green-500'"></i>
+          <select :value="sp.agentStatus" aria-label="Trạng thái nhận cuộc gọi của bạn" class="bg-transparent cursor-pointer focus:outline-none" @change="changeStatus">
+            <option value="available">Sẵn sàng</option>
+            <option value="break">Tạm nghỉ</option>
+          </select>
+        </label>
         <RouterLink
           to="/app/workspace"
+          :class="{ 'max-sm:!hidden': sp.isOnline }"
           class="h-10 inline-flex items-center gap-2 px-3 sm:px-4 rounded-full bg-white border border-stone-200/90 hover:border-accent whitespace-nowrap text-[13px] font-medium text-stone-700 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           <span
@@ -73,9 +85,9 @@
           </span>
         </RouterLink>
 
-        <div class="hidden sm:flex h-10 items-center gap-2.5 pl-4 pr-2 rounded-full bg-white border border-stone-200/90 text-[13px]">
+        <div :title="auth.email" class="hidden sm:flex h-10 items-center gap-2.5 pl-4 pr-2 rounded-full bg-white border border-stone-200/90 text-[13px]">
           <i class="fa-solid fa-building text-stone-400 text-xs"></i>
-          <span class="font-medium text-stone-700 max-w-[160px] truncate">{{ auth.email }}</span>
+          <span class="hidden lg:inline font-medium text-stone-700 max-w-[160px] truncate">{{ auth.email }}</span>
           <button
             @click="onLogout"
             title="Đăng xuất"
@@ -553,6 +565,17 @@ async function onLogout() {
   await router.push('/');
   await stopped.catch(() => undefined);
 }
+
+async function changeStatus(e: Event) {
+  const el = e.target as HTMLSelectElement;
+  await sp.setAgentStatus(el.value as 'available' | 'break');
+  el.value = sp.agentStatus; // máy chủ từ chối thì ô chọn quay về trạng thái thật
+}
+// Quản lý có thể đổi hộ: ô chọn đi theo. Sự kiện thiết bị (agent_id là số máy) không nói gì về việc nghỉ.
+watch(() => rt.agents[sp.extension], (a) => {
+  if (a?.paused || a?.status === 'break') sp.rememberStatus('break');
+  else if (a?.status === 'available' && a.agent_id !== a.extension) sp.rememberStatus('available');
+});
 
 const guestWaiting = computed(() => Object.values(rt.videoCalls).find((c) =>
   c.owner_user_id === auth.userId && c.guest_present && !c.agent_present && route.path !== `/app/video/${c.call_id}`));

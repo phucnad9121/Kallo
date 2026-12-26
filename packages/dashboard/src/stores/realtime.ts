@@ -123,7 +123,11 @@ export const useRealtimeStore = defineStore('realtime', () => {
       }
       case 'agent.status': {
         const p = msg.payload as AgentPresence;
-        agents.value[p.extension || p.agent_id] = p;
+        const key = p.extension || p.agent_id;
+        // Sự kiện thiết bị của Asterisk (agent_id là số máy) chỉ biết máy rảnh hay bận, không biết người đó
+        // đang nghỉ: giữ trạng thái nghỉ cho tới khi có người bấm nhận cuộc lại.
+        const resting = p.agent_id === p.extension && agents.value[key]?.paused;
+        agents.value[key] = resting ? { ...p, paused: true, status: p.status === 'available' ? 'break' : p.status } : p;
         break;
       }
       case 'call.ai_done': {
