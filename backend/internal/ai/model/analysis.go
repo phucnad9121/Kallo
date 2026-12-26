@@ -72,7 +72,7 @@ type Review struct {
 	ActionItems *[]ActionItem            `json:"action_items,omitempty"`
 	Entities    map[string]EntityReview  `json:"entities,omitempty"` // khóa: loại|giá trị gốc
 	Fields      map[string]string        `json:"fields,omitempty"`
-	Segments    map[string]SegmentReview `json:"segments,omitempty"` // khóa: kênh|mốc giây
+	Segments    map[string]SegmentReview `json:"segments,omitempty"` // khóa: kênh|mốc giây|mã câu
 }
 
 type EntityReview struct {

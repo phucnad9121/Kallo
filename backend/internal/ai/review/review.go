@@ -8,6 +8,7 @@ import (
 	"math"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -78,7 +79,9 @@ func entries(a model.Analysis) []entry {
 	return out
 }
 
-func segmentKey(s model.Segment) string { return fmt.Sprintf("%s|%.2f", s.Channel, s.Start) }
+func segmentKey(s model.Segment) string {
+	return fmt.Sprintf("%s|%.2f|%s", s.Channel, s.Start, s.ID)
+}
 
 // Apply kiểm tra patch và trả bản sửa mới; không động tới a.
 func Apply(a model.Analysis, p Patch, user string, now time.Time) (*model.Review, error) {
@@ -349,30 +352,41 @@ func hide(s string) string {
 	return b.String() + s[last:]
 }
 
-// matchSegments gắn câu đã sửa vào bản chữ hiện tại. Chép lời lại có thể lệch mốc nên chấp nhận sai số 1 giây.
+// matchSegments gắn câu đã sửa vào bản chữ hiện tại. Chép lời lại có thể đổi mã câu và lệch mốc, nên tìm trong
+// khoảng 1 giây cùng kênh: ưu tiên câu còn nguyên lời gốc, sau đó tới câu gần nhất.
 func matchSegments(segs []model.Segment, edits map[string]model.SegmentReview) map[int]model.SegmentReview {
+	keys := make([]string, 0, len(edits))
+	for k := range edits {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
 	out := map[int]model.SegmentReview{}
-	for k, e := range edits {
-		best, gap := -1, 1.0
+	for _, k := range keys {
+		part := strings.SplitN(k, "|", 3)
+		if len(part) != 3 {
+			continue
+		}
+		at, err := strconv.ParseFloat(part[1], 64)
+		if err != nil {
+			continue
+		}
+		best, lowest := -1, 4.0
 		for i, s := range segs {
-			if segmentKey(s) == k {
-				best = i
-				break
-			}
-			ch, at, _ := strings.Cut(k, "|")
-			var sec float64
-			if _, err := fmt.Sscanf(at, "%f", &sec); err != nil || ch != s.Channel {
+			gap := math.Abs(s.Start - at)
+			if _, taken := out[i]; taken || s.Channel != part[0] || gap > 1 {
 				continue
 			}
-			if _, used := edits[segmentKey(s)]; used {
-				continue
+			if s.Text != edits[k].Original {
+				gap += 2
+			} else if s.ID == part[2] {
+				gap = -1
 			}
-			if d := math.Abs(s.Start - sec); d <= gap {
-				best, gap = i, d
+			if gap < lowest {
+				best, lowest = i, gap
 			}
 		}
 		if best >= 0 {
-			out[best] = e
+			out[best] = edits[k]
 		}
 	}
 	return out

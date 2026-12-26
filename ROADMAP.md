@@ -149,9 +149,9 @@ Lõi AI không gắn ngành nào; khác biệt giữa các web nằm trong *hồ
 - [ ] **AI-19:** Màn hình xem, sửa và xác nhận trên Dashboard → chạy lại không mất bản sửa.
 
 ### Kallo AI — Giai đoạn 3: Mở cho mọi web
-- [ ] **AI-20:** API gửi file và API key đọc kết quả → một script ngoài Kallo gửi file và nhận kết quả.
+- [x] **AI-20:** API gửi file và API key đọc kết quả → một script ngoài Kallo gửi file và nhận kết quả.
 - [ ] **AI-21:** Widget `<kallo-insight>` → chạy trong trang HTML trống và trong trang CRM demo.
-- [ ] **AI-22:** Webhook có `schema_version`, tài liệu trong `openapi.yaml` → `make gen` không có thay đổi lạ.
+- [x] **AI-22:** Webhook có `schema_version`, tài liệu trong `openapi.yaml` → `make gen` không có thay đổi lạ.
 
 ### Kallo AI — Giai đoạn 4: Báo cáo và chạy thử
 - [ ] **AI-23:** Báo cáo tổng hợp → số liệu khớp khi đếm lại từ danh sách cuộc gọi.
