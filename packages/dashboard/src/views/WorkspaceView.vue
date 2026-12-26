@@ -95,7 +95,7 @@
           <div
             v-for="c in filteredCustomers"
             :key="c.id"
-            class="px-3 py-1.5 transition flex items-center justify-between gap-1 border-l-2"
+            class="px-3 py-1.5 transition flex flex-wrap items-center justify-between gap-1 border-l-2"
             :class="selectedId === c.id ? 'bg-accent-soft border-l-accent' : 'hover:bg-stone-50 border-l-transparent'"
           >
             <button type="button" :aria-pressed="selectedId === c.id" @click="selectedId = c.id" class="flex flex-1 items-center gap-2.5 min-w-0 text-left py-2 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
@@ -114,13 +114,14 @@
             <button
               type="button"
               @click="callNumber(c.phone)"
-              :disabled="!!sp.activeCall || !!sp.incomingCall"
+              :disabled="callBusy"
               :aria-label="`Gọi ${c.name}`"
               :title="`Gọi ${c.name}`"
               class="w-8 h-8 rounded-full bg-white text-stone-600 hover:bg-accent hover:text-white flex items-center justify-center transition shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <i class="fa-solid fa-phone text-xs"></i>
+              <i class="fa-solid text-xs" :class="sp.pendingTarget === c.phone ? 'fa-spinner fa-spin' : 'fa-phone'"></i>
             </button>
+            <p v-if="sp.dialIssue?.target === c.phone && selectedCustomer?.id !== c.id" role="alert" class="basis-full pb-1 text-xs text-red-700"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ sp.dialIssue.message }}</p>
           </div>
 
           <EmptyState
@@ -184,11 +185,12 @@
                 <BaseButton v-if="auth.role !== 'agent'" variant="ghost" icon="fa-solid fa-trash" size="sm" @click="removeCustomer(selectedCustomer.id)">
                   {{ confirmDelete === selectedCustomer.id ? 'Bấm lần nữa để xóa' : 'Xóa' }}
                 </BaseButton>
-                <BaseButton icon="fa-solid fa-phone" size="sm" :disabled="!!sp.activeCall || !!sp.incomingCall" @click="callNumber(selectedCustomer.phone)">
-                  Gọi khách hàng
+                <BaseButton icon="fa-solid fa-phone" size="sm" :loading="sp.pendingTarget === selectedCustomer.phone" :disabled="callBusy" @click="callNumber(selectedCustomer.phone)">
+                  {{ sp.pendingTarget === selectedCustomer.phone ? 'Đang kết nối...' : 'Gọi khách hàng' }}
                 </BaseButton>
               </div>
             </div>
+            <p v-if="sp.dialIssue?.target === selectedCustomer.phone" role="alert" class="text-xs text-red-700"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ sp.dialIssue.message }}</p>
           </div>
 
           <nav aria-label="Nội dung chăm sóc khách hàng" class="flex gap-1 p-1 bg-stone-100/80 rounded-2xl">
@@ -310,7 +312,7 @@
                   <div class="text-[11px] text-stone-500 mt-0.5">{{ dateTime(cb.missed_at) }}</div>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  <BaseButton v-if="hasNumber(cb.caller)" size="sm" icon="fa-solid fa-phone" :disabled="!!sp.activeCall || !!sp.incomingCall" @click="callNumber(cb.caller)">Gọi lại</BaseButton>
+                  <BaseButton v-if="hasNumber(cb.caller)" size="sm" icon="fa-solid fa-phone" :loading="sp.pendingTarget === cb.caller" :disabled="callBusy" @click="callNumber(cb.caller)">{{ sp.pendingTarget === cb.caller ? 'Đang kết nối...' : 'Gọi lại' }}</BaseButton>
                   <button
                     type="button"
                     :disabled="completing === cb.call_id"
@@ -321,6 +323,7 @@
                     <i class="fa-solid fa-check text-xs"></i>
                   </button>
                 </div>
+                <p v-if="sp.dialIssue?.target === cb.caller" role="alert" class="basis-full text-xs text-red-700"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ sp.dialIssue.message }}</p>
               </div>
             </div>
             <LoadState v-else-if="!callbacksLoaded" :error="callbacksError" :loading="callbacksLoading" @retry="loadCallbacks" />
@@ -379,7 +382,9 @@
 
             <!-- Connect Extension Form -->
             <form v-if="!sp.isOnline && !sp.activeCall && !sp.incomingCall" @submit.prevent="onConnectSoftphone" class="space-y-3.5">
+              <p v-if="auth.role === 'agent'" class="text-sm text-stone-600">Bấm kết nối để dùng máy nhánh đã gán cho bạn. Bấm Gọi ở hồ sơ khách cũng tự kết nối.</p>
               <BaseInput
+                v-else
                 v-model="extInput"
                 label="Số máy nhánh"
                 placeholder="101"
@@ -387,6 +392,9 @@
                 :disabled="sp.regStatus === 'connecting' || sp.regStatus === 'reconnecting'"
                 required
               />
+              <p v-if="sp.openInOtherTab" class="text-xs text-stone-600 bg-stone-50 border border-stone-200 rounded-2xl px-3.5 py-2.5">
+                Điện thoại đang mở ở một tab Kallo khác. Nếu kết nối thêm ở đây, cả hai tab cùng đổ chuông.
+              </p>
               <p class="text-[11px] text-stone-500 leading-relaxed">
                 <i class="fa-solid fa-shield-halved mr-1"></i>
                 Không cần mật khẩu: hệ thống cấp khóa tạm thời cho máy nhánh khi bạn kết nối.
@@ -681,7 +689,8 @@ const callsLoaded = ref(false);
 const callsError = ref('');
 const pendingCallbacks = ref<CallbackItem[]>([]);
 
-const extInput = ref(sp.extension || '101');
+const extInput = ref(sp.extension);
+const callBusy = computed(() => !!sp.activeCall || !!sp.incomingCall || !!sp.pendingTarget);
 const dialNumber = ref('');
 const showTransfer = ref(false);
 const transferTo = ref('');
@@ -864,11 +873,9 @@ async function callNumber(num: string) {
   dialNumber.value = target;
   // Màn hình hẹp xếp dọc: đưa khung điện thoại vào tầm nhìn để thấy cuộc gọi hoặc thông báo lỗi.
   if (window.innerWidth < 1280) phonePane.value?.scrollIntoView({ behavior: 'smooth' });
-  if (!sp.isOnline) {
-    sp.errorMsg = 'Hãy kết nối máy nhánh ở khung Điện thoại trước khi gọi.';
-    return;
-  }
-  await sp.call(target).catch(() => undefined);
+  // Đã gõ số máy nhánh nhưng chưa bấm Kết nối thì dùng luôn số đó.
+  if (!sp.isOnline && !sp.pendingTarget && extInput.value.trim()) sp.extension = extInput.value.trim();
+  await sp.dial(target);
 }
 
 async function onTransfer() {
