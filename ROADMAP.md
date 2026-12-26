@@ -134,7 +134,7 @@ Lõi AI không gắn ngành nào; khác biệt giữa các web nằm trong *hồ
 - [x] **AI-8:** Lưu cài đặt quyền riêng tư vào Postgres; đọc lỗi thì không gửi dữ liệu ra ngoài → tắt AI, khởi động lại, vẫn tắt.
 - [x] **AI-9:** Sửa bộ che dữ liệu → giữ nguyên `6.500.000 đồng` và `09-01-2027`, vẫn che số điện thoại, CCCD, số thẻ.
 - [x] **AI-10:** Gắn nhãn người nói theo chiều gọi, thêm `channel` (`caller`/`callee`) → đúng ở gọi vào, gọi ra, nội bộ và chiến dịch; cuộc gọi nội bộ không chấm điểm.
-- [ ] **AI-11:** Lưu đủ kết quả vào Postgres → tải lại trang vẫn bấm câu để tua được.
+- [x] **AI-11:** Lưu đủ kết quả vào Postgres → tải lại trang vẫn bấm câu để tua được.
 - [x] **AI-12:** Bảng `ai_jobs`, tiến trình `ai-worker`, thử lại có khoảng chờ, cắt đoạn ghi âm dài, bỏ im lặng nhưng giữ mốc giây gốc → tắt worker giữa chừng, bật lại, việc chạy tiếp và phần đã lưu không phải chép lời lại.
 
 ### Kallo AI — Giai đoạn 1: Đo chất lượng
@@ -143,10 +143,10 @@ Lõi AI không gắn ngành nào; khác biệt giữa các web nằm trong *hồ
 - [x] **AI-15:** So LLM trên cùng bản chữ → chọn model theo số liệu (`gpt-oss-120b`: đủ cảnh báo, không chấm sai; `gpt-oss-20b` bỏ sót và lẫn tiếng Anh).
 
 ### Kallo AI — Giai đoạn 2: Phân tích có bằng chứng
-- [ ] **AI-16:** Hồ sơ phân tích và hồ sơ chung mặc định → đổi hồ sơ là đổi kết quả, không sửa code.
-- [ ] **AI-17:** Dữ liệu quan trọng và quy tắc cảnh báo; số cá nhân mặc định trả bản che → không có số sai nào thiếu cảnh báo trong bộ mẫu.
+- [x] **AI-16:** Hồ sơ phân tích và hồ sơ chung mặc định → đổi hồ sơ là đổi kết quả, không sửa code.
+- [x] **AI-17:** Dữ liệu quan trọng và quy tắc cảnh báo; số cá nhân mặc định trả bản che → không có số sai nào thiếu cảnh báo trong bộ mẫu (đo trên 4 mẫu giọng máy, đo lại khi có `AI-13`).
 - [x] **AI-18:** Tóm tắt, việc cần làm, chấm điểm, cảnh báo cảm xúc kèm bằng chứng → câu trích không tồn tại thì bị loại.
-- [ ] **AI-19:** Màn hình xem, sửa và xác nhận trên Dashboard → chạy lại không mất bản sửa.
+- [x] **AI-19:** Màn hình xem, sửa và xác nhận trên Dashboard → chạy lại không mất bản sửa.
 
 ### Kallo AI — Giai đoạn 3: Mở cho mọi web
 - [x] **AI-20:** API gửi file và API key đọc kết quả → một script ngoài Kallo gửi file và nhận kết quả.
@@ -154,8 +154,8 @@ Lõi AI không gắn ngành nào; khác biệt giữa các web nằm trong *hồ
 - [x] **AI-22:** Webhook có `schema_version`, tài liệu trong `openapi.yaml` → `make gen` không có thay đổi lạ.
 
 ### Kallo AI — Giai đoạn 4: Báo cáo và chạy thử
-- [ ] **AI-23:** Báo cáo tổng hợp → số liệu khớp khi đếm lại từ danh sách cuộc gọi.
-- [ ] **AI-24:** Hạn mức chi phí theo doanh nghiệp → vượt hạn mức thì dừng và báo rõ.
+- [x] **AI-23:** Báo cáo tổng hợp → số liệu khớp khi đếm lại từ danh sách cuộc gọi.
+- [x] **AI-24:** Hạn mức chi phí theo doanh nghiệp → vượt hạn mức thì dừng và báo rõ.
 - [ ] **AI-25:** Chạy thử nhóm 3–5 người trong 3–5 ngày làm việc → ghi lại tỷ lệ kết quả phải sửa.
 
 ## SDK — Webphone SDK

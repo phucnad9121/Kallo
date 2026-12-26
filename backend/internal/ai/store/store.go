@@ -65,12 +65,15 @@ type Filter struct {
 	Status       string
 	Topic        string
 	Sentiment    string
-	Alert        string
+	Alert        string // AnyAlert = có ít nhất một cảnh báo
 	Criterion    string // kèm CriterionResult
 	Result       string
 	NeedsReview  bool
 	ExternalRef  string
 }
+
+// AnyAlert không thể trùng khóa cảnh báo vì khóa chỉ gồm chữ, số, _ và -.
+const AnyAlert = "*"
 
 // Match áp các điều kiện nằm trong kết quả AI.
 func (f Filter) Match(a model.Analysis) bool {
@@ -91,7 +94,7 @@ func (f Filter) Match(a model.Analysis) bool {
 	x := a.Findings
 	return (f.Topic == "" || has(len(x.Topics), func(i int) bool { return x.Topics[i] == f.Topic })) &&
 		(f.Sentiment == "" || x.Sentiment == f.Sentiment) &&
-		(f.Alert == "" || has(len(x.Alerts), func(i int) bool { return x.Alerts[i].Type == f.Alert })) &&
+		(f.Alert == "" || has(len(x.Alerts), func(i int) bool { return f.Alert == AnyAlert || x.Alerts[i].Type == f.Alert })) &&
 		(f.Criterion == "" || has(len(x.Scorecard), func(i int) bool {
 			return x.Scorecard[i].Key == f.Criterion && (f.Result == "" || x.Scorecard[i].Result == f.Result)
 		})) &&
