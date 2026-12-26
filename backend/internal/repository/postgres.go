@@ -2,18 +2,16 @@ package repository
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/phucnad9121/kallo/backend/internal/ai"
 	"github.com/phucnad9121/kallo/backend/internal/domain"
 )
 
-// PostgresStore cài đặt Store và ai.InsightStore trên PostgreSQL thật qua driver pgx/v5.
+// PostgresStore cài đặt Store trên PostgreSQL thật qua driver pgx/v5.
 type PostgresStore struct {
 	db *sql.DB
 }
@@ -409,36 +407,4 @@ func (p *PostgresStore) GetCallLog(id string) (domain.CallLog, error) {
 		return domain.CallLog{}, ErrNotFound
 	}
 	return c, err
-}
-
-// Save lưu kết quả phân tích AI vào bảng call_ai_insights (triển khai ai.InsightStore).
-func (p *PostgresStore) Save(ins ai.Insight) error {
-	transcript := ins.Transcript
-	if transcript == "" && len(ins.Segments) > 0 {
-		if raw, err := json.Marshal(ins.Segments); err == nil {
-			transcript = string(raw)
-		}
-	}
-	_, err := p.db.Exec(
-		`INSERT INTO call_ai_insights (id, tenant_id, call_id, status, transcript, summary, sentiment, agent_score, updated_at)
-		 VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW())
-		 ON CONFLICT (call_id) DO UPDATE SET
-		   status=EXCLUDED.status, transcript=EXCLUDED.transcript, summary=EXCLUDED.summary,
-		   sentiment=EXCLUDED.sentiment, agent_score=EXCLUDED.agent_score, updated_at=NOW()`,
-		"ins-"+ins.CallID, ins.TenantID, ins.CallID, ins.Status, transcript, ins.Summary, ins.Sentiment, ins.AgentScore,
-	)
-	return err
-}
-
-func (p *PostgresStore) Get(callID string) (ai.Insight, error) {
-	var ins ai.Insight
-	err := p.db.QueryRow(
-		`SELECT call_id, tenant_id, status, COALESCE(transcript,''), COALESCE(summary,''), COALESCE(sentiment,''), COALESCE(agent_score,0)
-		 FROM call_ai_insights WHERE call_id = $1`,
-		callID,
-	).Scan(&ins.CallID, &ins.TenantID, &ins.Status, &ins.Transcript, &ins.Summary, &ins.Sentiment, &ins.AgentScore)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ai.Insight{}, ai.ErrInsightNotFound
-	}
-	return ins, err
 }

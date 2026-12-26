@@ -8,6 +8,7 @@ import type {
   CallEnded,
   CallRinging,
   EventEnvelope,
+  VideoUpdated,
 } from '../../../shared/contracts/events.gen';
 
 export interface ActiveCall {
@@ -24,6 +25,8 @@ export const useRealtimeStore = defineStore('realtime', () => {
   const activeCalls = ref<Record<string, ActiveCall>>({});
   const agents = ref<Record<string, AgentPresence>>({});
   const lastAIDone = ref<CallAIDone | null>(null);
+  const videoCalls = ref<Record<string, VideoUpdated>>({}); // cuộc gọi video chưa kết thúc
+  const videoRevision = ref(0); // tăng mỗi khi có thay đổi để trang danh sách tải lại
 
   let ws: WebSocket | null = null;
   let pingTimer: ReturnType<typeof setInterval> | null = null;
@@ -38,7 +41,7 @@ export const useRealtimeStore = defineStore('realtime', () => {
     pingTimer = null; pongTimer = null;
     connected.value = false;
     // Dữ liệu cũ không còn là bằng chứng cuộc gọi/thiết bị đang hoạt động.
-    activeCalls.value = {}; agents.value = {};
+    activeCalls.value = {}; agents.value = {}; videoCalls.value = {};
   }
   function retry() {
     if (!wanted || retryTimer || !getStoredToken()) return;
@@ -127,7 +130,17 @@ export const useRealtimeStore = defineStore('realtime', () => {
         lastAIDone.value = msg.payload as CallAIDone;
         break;
       }
+      case 'video.updated': {
+        setVideoCall(msg.payload as VideoUpdated);
+        break;
+      }
     }
+  }
+
+  function setVideoCall(p: VideoUpdated) {
+    if (p.status === 'waiting' || p.status === 'active') videoCalls.value[p.call_id] = p;
+    else delete videoCalls.value[p.call_id];
+    videoRevision.value += 1;
   }
 
   function disconnect() {
@@ -140,5 +153,5 @@ export const useRealtimeStore = defineStore('realtime', () => {
     clearTransport(); old?.close();
   }
 
-  return { connected, activeCalls, agents, lastAIDone, connect, disconnect };
+  return { connected, activeCalls, agents, lastAIDone, videoCalls, videoRevision, setVideoCall, connect, disconnect };
 });

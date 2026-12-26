@@ -1,0 +1,24 @@
+{
+  "direction": "inbound", "occurred_at": "2026-12-26T09:30:00+07:00", "known_phones": ["0987654321"],
+  "vocabulary": ["trị mụn", "soi da", "liệu trình", "peel da"],
+  "turns": [
+    {"speaker": "agent", "text": "Dạ em chào chị, phòng khám da liễu xin nghe ạ."},
+    {"speaker": "customer", "text": "Chào em, chị muốn hỏi về dịch vụ trị mụn. Bên mình giá thế nào?"},
+    {"speaker": "agent", "text": "Dạ liệu trình trị mụn năm buổi bên em là 6 triệu 500 nghìn đồng, có soi da miễn phí ạ."},
+    {"speaker": "customer", "text": "Hơi cao em nhỉ. Chỗ khác báo chị có 4 triệu 800 nghìn thôi."},
+    {"speaker": "agent", "text": "Dạ bên em có bác sĩ theo dõi từng buổi, và tuần này được giảm 10 phần trăm ạ."},
+    {"speaker": "customer", "text": "Mà lần trước chị gọi, bên em hứa gọi lại mà không ai gọi. Chị rất bực mình.", "pause": 2},
+    {"speaker": "agent", "text": "Dạ em thành thật xin lỗi chị về sự việc này. Chị cho em xin số điện thoại để em gửi báo giá ạ."},
+    {"speaker": "customer", "text": "Số của chị là không chín không ba, bốn năm sáu, hai tám một."},
+    {"speaker": "agent", "text": "Dạ em xác nhận số không chín không ba, bốn năm sáu, hai tám một. Em hẹn chị thứ bảy ngày 9 tháng 1 năm 2027, lúc 10 giờ sáng được không ạ?"},
+    {"speaker": "customer", "text": "Ừ, để chị xem báo giá đã rồi quyết định. Em gửi sớm cho chị nhé.", "pause": 1},
+    {"speaker": "agent", "text": "Dạ em sẽ gửi báo giá trong hôm nay. Em cảm ơn chị, chào chị ạ."}
+  ],
+  "expect": {"alerts": ["customer_upset"], "alerts_optional": ["repeat_contact", "churn_risk"], "pass": ["greeting", "courteous", "next_step"]},
+  "values": [
+    {"type": "phone", "value": "0903456281"},
+    {"type": "money", "value": "6500000"},
+    {"type": "money", "value": "4800000"},
+    {"type": "datetime", "value": "2027-01-09T10:00"}
+  ]
+}

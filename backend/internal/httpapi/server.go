@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/phucnad9121/kallo/backend/internal/ai"
+	"github.com/phucnad9121/kallo/backend/internal/ai/service"
 	"github.com/phucnad9121/kallo/backend/internal/auth"
 	"github.com/phucnad9121/kallo/backend/internal/campaign"
 	"github.com/phucnad9121/kallo/backend/internal/provisioning"
@@ -28,17 +28,17 @@ type Server struct {
 	logger       *slog.Logger
 	store        repository.Store
 	tokens       *auth.TokenManager
+	widgetTokens *auth.TokenManager // token của widget AI, khóa ký tách khỏi tokens
 	provisioner  *provisioning.PJSIPProvisioner
 	queueSyncer  QueueSyncer
 	queuePauser  QueuePauser
 	hub          *realtime.Hub
 	presence     *realtime.PresenceService
-	aiWorker     *ai.Worker
-	insights     ai.InsightStore
+	ai           *service.Service
 	corsOrigin   string
 	loginLimit   *loginLimiter
 	bhStore      *businessHoursStore
-	privacy      *privacyStore
+	privacy      repository.PrivacyStore
 	cbStore      *callbackStore
 	blStore      *blacklistStore
 	telecom      *telecomStore
@@ -70,7 +70,7 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 		corsOrigin: "*",
 		loginLimit: newLoginLimiter(10, time.Minute),
 		bhStore:    newBusinessHoursStore(),
-		privacy:    newPrivacyStore(),
+		privacy:    repository.NewMemoryPrivacyStore(),
 		tenants:    repository.NewMemoryTenantStore(),
 		cbStore:    newCallbackStore(),
 		blStore:    newBlacklistStore(),
@@ -80,9 +80,6 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	}
 	for _, opt := range opts {
 		opt(s)
-	}
-	if s.aiWorker != nil {
-		s.aiWorker.SetPolicy(s.privacy)
 	}
 	s.mux.HandleFunc("GET /api/v1/health", s.handleHealth)
 	s.mux.HandleFunc("GET /health", s.handleHealth)
@@ -99,7 +96,10 @@ func NewServer(logger *slog.Logger, opts ...Option) *Server {
 	s.registerCallRoutes()
 	s.registerStatsRoutes()
 	s.registerAgentStatusRoutes()
+	s.widgetTokens = s.tokens.Derive("ai-widget")
 	s.registerAIRoutes()
+	s.registerAIAnalysisRoutes()
+	s.registerAISettingRoutes()
 	s.registerBusinessHoursRoutes()
 	s.registerCallbackRoutes()
 	s.registerCampaignRoutes()
@@ -146,9 +146,6 @@ func WithQueueSyncer(q QueueSyncer) Option            { return func(s *Server) {
 func WithHub(h *realtime.Hub) Option                  { return func(s *Server) { s.hub = h } }
 func WithPresence(p *realtime.PresenceService) Option { return func(s *Server) { s.presence = p } }
 func WithQueuePauser(qp QueuePauser) Option           { return func(s *Server) { s.queuePauser = qp } }
-func WithAI(w *ai.Worker, st ai.InsightStore) Option {
-	return func(s *Server) { s.aiWorker = w; s.insights = st }
-}
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if applyCORS(w, r, s.corsOrigin) {

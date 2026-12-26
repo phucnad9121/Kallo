@@ -94,3 +94,5 @@ Tài liệu hướng dẫn trình diễn hệ thống Kallo từ đầu đến c
    `TURN_EXTERNAL_IP=<IP công khai>`, `TURN_URLS=turn:<domain>:3478?transport=udp,turn:<domain>:3478?transport=tcp`, `WEBHOOK_ALLOW_HTTP=false`.
 3. `make secrets && docker compose --profile prod up -d --build`, sau đó bật fail2ban (`--profile security`).
 4. Kiểm tra: `https://<domain>/api/v1/health` trả 200; widget đăng ký qua `wss://<domain>/sip`; ép `relay` vẫn có tiếng.
+5. Gọi video: đặt `LIVEKIT_NODE_IP=<IP công khai>` rồi chạy lại `make firewall` (mở 7881/tcp, 7882/udp; security group cũng phải mở) và thêm
+   `--profile video` vào lệnh ở bước 3. `https://<domain>/rtc/validate` trả 401 là đúng, 502 là LiveKit chưa chạy.
