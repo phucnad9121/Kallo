@@ -44,7 +44,7 @@ import { CONTACT_STATUS, OUTCOME, RESULT, errMsg, formatTime, type CampaignConta
 
 defineProps<{ items: CampaignContact[] }>();
 const emit = defineEmits<{ changed: [] }>();
-const { show } = useToast();
+const toast = useToast();
 const editing = ref('');
 const form = reactive({ outcome: 'success', note: '', at: '' });
 const live = (k: CampaignContact) => k.status === 'ringing' || k.status === 'dialing';
@@ -59,8 +59,8 @@ async function save(k: CampaignContact) {
       body: JSON.stringify({ outcome: form.outcome, note: form.note, ...(form.outcome === 'callback' ? { callback_at: new Date(form.at).toISOString() } : {}) }),
     });
     editing.value = '';
-    show('Đã lưu kết quả', 'fa-solid fa-circle-check');
+    toast.success('Đã lưu kết quả');
     emit('changed');
-  } catch (e) { show(errMsg(e), 'fa-solid fa-triangle-exclamation'); }
+  } catch (e) { toast.error(errMsg(e)); }
 }
 </script>

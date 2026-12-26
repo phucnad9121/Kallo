@@ -48,7 +48,7 @@ import BaseBadge from '../../components/ui/BaseBadge.vue';
 import LoadState from '../../components/ui/LoadState.vue';
 import { useLoad } from '../../composables/useLoad';
 
-const { show } = useToast();
+const toast = useToast();
 const auth = useAuthStore();
 const status = reactive<{ custom: boolean; size?: number; updated_at?: string }>({ custom: false });
 const file = ref<File | null>(null);
@@ -75,7 +75,7 @@ async function preview() {
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
     audioUrl.value = URL.createObjectURL(await res.blob());
   } catch (e) {
-    show(`Chưa nghe thử được. ${errorText(e)}`, 'fa-solid fa-triangle-exclamation');
+    toast.error(`Chưa nghe thử được. ${errorText(e)}`);
   }
 }
 async function upload() {
@@ -83,13 +83,13 @@ async function upload() {
   busy.value = true;
   try {
     await apiFetch('/pbx/greeting', { method: 'PUT', body: file.value, headers: { 'Content-Type': 'audio/wav' } });
-    show('Đã cập nhật lời chào', 'fa-solid fa-circle-check');
+    toast.success('Đã cập nhật lời chào');
     file.value = null;
     await load();
   } catch (e) {
     const raw = e instanceof Error ? e.message : String(e);
     const key = raw.match(/"error"\s*:\s*"([^"]+)"/)?.[1] || raw;
-    show(ERROR_VI[key] || key, 'fa-solid fa-triangle-exclamation');
+    toast.error(ERROR_VI[key] || key);
   } finally {
     busy.value = false;
   }
@@ -97,9 +97,9 @@ async function upload() {
 async function removeGreeting() {
   try {
     await apiFetch('/pbx/greeting', { method: 'DELETE' });
-    show('Đã quay về lời chào mặc định', 'fa-solid fa-circle-check');
+    toast.success('Đã quay về lời chào mặc định');
   } catch (e) {
-    show(`Chưa đổi được lời chào. ${errorText(e)}`, 'fa-solid fa-triangle-exclamation');
+    toast.error(`Chưa đổi được lời chào. ${errorText(e)}`);
   }
   await load();
 }

@@ -16,10 +16,10 @@ import { useToast } from '../../composables/useToast';
 import { copyText } from './video';
 
 const props = defineProps<{ url: string }>();
-const { show } = useToast();
+const toast = useToast();
 const select = (e: MouseEvent) => { if (e.target instanceof HTMLInputElement) e.target.select(); };
 async function copy() {
-  if (await copyText(props.url)) show('Đã sao chép link mời', 'fa-solid fa-circle-check');
-  else show('Không tự sao chép được, hãy bấm vào ô link rồi sao chép', 'fa-solid fa-triangle-exclamation');
+  if (await copyText(props.url)) toast.success('Đã sao chép link mời');
+  else toast.error('Không tự sao chép được, hãy bấm vào ô link rồi sao chép');
 }
 </script>

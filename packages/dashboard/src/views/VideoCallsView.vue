@@ -54,7 +54,7 @@ const PAGE_SIZE = 20;
 const auth = useAuthStore();
 const rt = useRealtimeStore();
 const router = useRouter();
-const { show } = useToast();
+const toast = useToast();
 const calls = ref<VideoCall[]>([]);
 const total = ref(0), page = ref(1);
 const loaded = ref(false), creating = ref(false);
@@ -62,7 +62,7 @@ const error = ref(''), confirming = ref('');
 const pages = computed(() => Math.ceil(total.value / PAGE_SIZE));
 
 const open = (id: string) => router.push({ name: 'video-room', params: { id } });
-const warn = (e: unknown) => show(videoError(e), 'fa-solid fa-triangle-exclamation');
+const warn = (e: unknown) => toast.error(videoError(e));
 
 async function load() {
   try {
@@ -87,7 +87,7 @@ async function create() {
   } catch (e) { warn(e); } finally { creating.value = false; }
 }
 async function copy(id: string) {
-  if (await copyText(getLink(id))) show('Đã sao chép link mời', 'fa-solid fa-circle-check');
+  if (await copyText(getLink(id))) toast.success('Đã sao chép link mời');
   else await open(id); // trang phòng gọi có ô link để tự sao chép
 }
 async function end(c: VideoCall) {

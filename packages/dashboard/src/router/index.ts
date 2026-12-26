@@ -64,7 +64,7 @@ router.beforeEach((to) => {
     return startPage(auth.role);
   }
   if (!to.meta.public && !canOpen(auth, to.path, to.query.tab)) {
-    useToast().show('Tài khoản của bạn không có quyền mở trang này', 'fa-solid fa-lock');
+    useToast().warning('Tài khoản của bạn không có quyền mở trang này');
     return startPage(auth.role);
   }
   return true;

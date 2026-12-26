@@ -70,7 +70,7 @@ import { CONTACT_STATUS, OUTCOME, RESULT, errMsg, formatTime, parseContacts, typ
 const SIZE = 50, CHUNK = 1000; // chia nhỏ để không vượt giới hạn 1 MiB mỗi request
 const props = defineProps<{ campaign: Campaign }>();
 const emit = defineEmits<{ close: []; changed: [] }>();
-const { show } = useToast();
+const toast = useToast();
 const text = ref(''), report = ref(''), status = ref('');
 const importing = ref(false);
 const items = ref<CampaignContact[]>([]);
@@ -82,7 +82,7 @@ async function load() {
     const r = await apiFetch<{ items: CampaignContact[]; total: number }>(`/campaigns/${props.campaign.id}/contacts?status=${status.value}&page=${page.value}&page_size=${SIZE}`);
     items.value = r.items;
     total.value = r.total;
-  } catch (e) { show(errMsg(e), 'fa-solid fa-triangle-exclamation'); }
+  } catch (e) { toast.error(errMsg(e)); }
 }
 async function readFile(ev: Event) {
   const input = ev.target as HTMLInputElement;
@@ -100,7 +100,7 @@ async function importRows() {
       added += r.added; duplicates += r.duplicates; invalid.push(...r.invalid);
     }
     text.value = '';
-  } catch (e) { show(errMsg(e), 'fa-solid fa-triangle-exclamation'); } finally {
+  } catch (e) { toast.error(errMsg(e)); } finally {
     importing.value = false;
     report.value = `Đã thêm ${added} khách` + (duplicates ? `, bỏ qua ${duplicates} số trùng` : '')
       + (invalid.length ? `, ${invalid.length} số không hợp lệ: ${invalid.slice(0, 5).join(', ')}${invalid.length > 5 ? '…' : ''}` : '') + '.';

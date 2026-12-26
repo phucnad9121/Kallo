@@ -43,7 +43,7 @@ import { WEEKDAYS, errMsg, type Campaign } from './campaigns';
 
 const props = defineProps<{ campaign: Campaign | null; extensions: { number: string; display_name?: string }[] }>();
 const emit = defineEmits<{ close: []; saved: [campaign: Campaign] }>();
-const { show } = useToast();
+const toast = useToast();
 const saving = ref(false);
 const c = props.campaign;
 const form = reactive({
@@ -70,10 +70,10 @@ async function save() {
       method: c ? 'PUT' : 'POST',
       body: JSON.stringify({ ...form, max_attempts: Number(form.max_attempts), retry_minutes: Number(form.retry_minutes), wrap_up_seconds: Number(form.wrap_up_seconds) }),
     });
-    show('Đã lưu chiến dịch', 'fa-solid fa-circle-check');
+    toast.success('Đã lưu chiến dịch');
     emit('saved', saved);
   } catch (e) {
-    show(errMsg(e), 'fa-solid fa-triangle-exclamation');
+    toast.error(errMsg(e));
   } finally { saving.value = false; }
 }
 </script>

@@ -6,7 +6,7 @@ const POLL_MS = 4000;
 
 // Đọc một phân tích (theo cuộc gọi hoặc theo mã), tự hỏi lại khi AI còn chạy, và lưu phần người dùng sửa.
 export function useAnalysis(source: { callId?: string; analysisId?: string }) {
-  const { show } = useToast();
+  const toast = useToast();
   const analysis = ref<Analysis | null>(null);
   const loading = ref(true);
   const saving = ref(false);
@@ -15,7 +15,7 @@ export function useAnalysis(source: { callId?: string; analysisId?: string }) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
 
-  const fail = (e: unknown) => show(aiErrorMessage(e), 'fa-solid fa-circle-exclamation');
+  const fail = (e: unknown) => toast.error(aiErrorMessage(e));
 
   async function load() {
     clearTimeout(timer);

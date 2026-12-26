@@ -375,7 +375,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     } catch (e) {
       // Máy chủ chưa nhận: trả nút về trạng thái cũ để không hiện sai so với tổng đài.
       agentStatus.value = before;
-      useToast().show(`Chưa đổi được trạng thái. ${errorText(e)}`, 'fa-solid fa-triangle-exclamation');
+      useToast().error(`Chưa đổi được trạng thái. ${errorText(e)}`);
     }
   }
 

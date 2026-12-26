@@ -888,7 +888,7 @@ async function completeCallbacks(key: string, ids: string[]) {
   try {
     await Promise.all(ids.map((id) => apiFetch(`/callbacks/${encodeURIComponent(id)}/complete`, { method: 'POST' })));
   } catch (e) {
-    useToast().show(`Chưa đánh dấu được. ${errorText(e)}`, 'fa-solid fa-triangle-exclamation');
+    useToast().error(`Chưa đánh dấu được. ${errorText(e)}`);
   } finally {
     await loadCallbacks();
     completing.value = '';

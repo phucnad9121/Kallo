@@ -174,7 +174,7 @@ import EmptyState from '../components/ui/EmptyState.vue';
 const rt = useRealtimeStore();
 const sp = useSoftphoneStore();
 const auth = useAuthStore();
-const { show } = useToast();
+const toast = useToast();
 const canManage = computed(() => auth.role === 'admin' || auth.role === 'supervisor');
 const updating = ref('');
 const feedback = ref('');
@@ -190,9 +190,9 @@ async function setStatus(extension: string, status: 'available' | 'break') {
   updating.value = extension;
   try {
     await apiFetch('/agents/status', { method: 'POST', body: JSON.stringify({ extension, status }) });
-    show(`${agentName(extension)} đã chuyển sang ${agentLabel(status)}`, 'fa-solid fa-circle-check');
+    toast.success(`${agentName(extension)} đã chuyển sang ${agentLabel(status)}`);
   } catch (e) {
-    show(`Chưa đổi được trạng thái. ${errorText(e)}`, 'fa-solid fa-triangle-exclamation');
+    toast.error(`Chưa đổi được trạng thái. ${errorText(e)}`);
   } finally {
     updating.value = '';
   }

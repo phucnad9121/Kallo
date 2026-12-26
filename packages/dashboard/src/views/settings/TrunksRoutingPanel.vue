@@ -208,7 +208,7 @@ interface Outbound { id: string; prefix: string; trunk: string; caller_id: strin
 
 const props = defineProps<{ section: 'trunks' | 'dids' | 'routing' }>();
 const auth = useAuthStore();
-const { show } = useToast();
+const toast = useToast();
 
 const PROVIDERS = ['Viettel', 'VNPT', 'FPT Telecom', 'CMC Telecom', 'Khác'];
 const KIND_LABEL: Record<Did['kind'], string> = { hotline: '1900 / 1800', fixed: 'Cố định', mobile: 'Di động SIP' };
@@ -299,11 +299,11 @@ const { loading, loaded, error, load } = useLoad(async () => {
 async function send(path: string, method: string, body?: object, ok?: string) {
   try {
     await apiFetch(path, { method, body: body ? JSON.stringify(body) : undefined });
-    if (ok) show(ok, 'fa-solid fa-circle-check');
+    if (ok) toast.success(ok);
     await load();
     return true;
   } catch (e) {
-    show(errMsg(e), 'fa-solid fa-triangle-exclamation');
+    toast.error(errMsg(e));
     return false;
   }
 }
@@ -318,7 +318,7 @@ async function addDid() {
   if (await send('/pbx/dids', 'POST', didForm, 'Đã thêm đầu số')) didForm.number = '';
 }
 async function addInbound() {
-  if (!inForm.target) return show('Chọn đích chuyển cuộc gọi', 'fa-solid fa-triangle-exclamation');
+  if (!inForm.target) return void toast.warning('Chọn đích chuyển cuộc gọi');
   await send('/pbx/routes/inbound', 'PUT', inForm, 'Đã lưu định tuyến vào');
 }
 async function addOutbound() {
