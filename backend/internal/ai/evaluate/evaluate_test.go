@@ -23,7 +23,11 @@ func TestGrade(t *testing.T) {
 	if got.Words != 6 || got.WordErrors != 1 || got.Found != 1 || got.Unflagged != 1 || got.Flagged != 1 || got.AlertsFound != 0 || got.AlertsExtra != 1 || got.CriteriaWrong != 1 {
 		t.Fatalf("got %+v", got)
 	}
-	if g := Grade(s, model.Result{Status: "failed"}); g.Failed != 1 {
+	if g := Grade(s, model.Result{Status: "failed"}); g.Failed != 1 || g.Words != 0 {
+		t.Fatalf("got %+v", g)
+	}
+	// Chép lời xong nhưng LLM hỏng: vẫn có tỷ lệ sai từ.
+	if g := Grade(s, model.Result{Status: "failed", Segments: []model.Segment{{Speaker: "customer", Text: "chị muốn trị mụn"}}}); g.Failed != 1 || g.Words != 6 || g.WordErrors != 2 {
 		t.Fatalf("got %+v", g)
 	}
 }

@@ -110,7 +110,11 @@ func main() {
 		if o.vocab {
 			v = "có"
 		}
-		fmt.Printf("| %s | %s | %s | %.1f%% | %d/%d | %d | %d | %d/%d, thừa %d | %d, %d / %d | %d | %.4f | %.1f |\n", o.stt, v, o.llm, total.WER(), total.Found, total.Expected,
+		wer := "--" // không mẫu nào chép lời được
+		if total.Words > 0 {
+			wer = fmt.Sprintf("%.1f%%", total.WER())
+		}
+		fmt.Printf("| %s | %s | %s | %s | %d/%d | %d | %d | %d/%d, thừa %d | %d, %d / %d | %d | %.4f | %.1f |\n", o.stt, v, o.llm, wer, total.Found, total.Expected,
 			total.Flagged, total.Unflagged, total.AlertsFound, total.AlertsExpected, total.AlertsExtra, total.CriteriaWrong, total.CriteriaBlank, total.Criteria, total.Failed, perHour, total.Seconds/float64(n))
 		for _, x := range total.Notes {
 			notes = append(notes, fmt.Sprintf("[%s, từ vựng %s, %s] %s", o.stt, v, o.llm, x))

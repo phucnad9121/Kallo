@@ -157,25 +157,28 @@ func Grade(s Sample, r model.Result) Score {
 	note := func(format string, a ...any) {
 		out.Notes = append(out.Notes, s.Name+": "+fmt.Sprintf(format, a...))
 	}
+	// LLM hỏng thì bản chữ vẫn chấm được; chưa có bản chữ thì không tính, tránh ra tỷ lệ sai giả.
+	if len(r.Segments) > 0 || r.Status == model.StatusDone {
+		for _, who := range []string{model.SpeakerAgent, model.SpeakerCustomer} {
+			var want, got []string
+			for _, t := range s.Turns {
+				if t.Speaker == who {
+					want = append(want, words(t.Text)...)
+				}
+			}
+			for _, g := range r.Segments {
+				if g.Speaker == who {
+					got = append(got, words(g.Text)...)
+				}
+			}
+			out.Words += len(want)
+			out.WordErrors += distance(want, got)
+		}
+	}
 	if r.Status != model.StatusDone {
 		out.Failed = 1
 		note("không hoàn tất: %s", r.Error)
 		return out
-	}
-	for _, who := range []string{model.SpeakerAgent, model.SpeakerCustomer} {
-		var want, got []string
-		for _, t := range s.Turns {
-			if t.Speaker == who {
-				want = append(want, words(t.Text)...)
-			}
-		}
-		for _, g := range r.Segments {
-			if g.Speaker == who {
-				got = append(got, words(g.Text)...)
-			}
-		}
-		out.Words += len(want)
-		out.WordErrors += distance(want, got)
 	}
 
 	want := map[string]bool{}
