@@ -55,6 +55,13 @@ function udpBlock(on) {
     '--entrypoint', 'sh', 'crazymax/fail2ban:1.1.1', '-c', script], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
+// wslrelay cũng đứng trước 127.0.0.1:7881 và có lúc nhận kết nối rồi nuốt luôn, nhất là sau khi container
+// khởi động lại. Khi thử TCP trên Windows, tạm cho LiveKit quảng bá IP của máy, xong trả lại theo .env.
+function startLiveKit(nodeIp) {
+  execFileSync('docker', ['compose', '--profile', 'video', 'up', '-d', '--wait', '--no-deps', 'livekit'],
+    { stdio: 'ignore', env: { ...process.env, ...(nodeIp ? { LIVEKIT_NODE_IP: nodeIp } : {}) } });
+}
+
 // ------------------------------------------------------------------ Chrome qua DevTools Protocol
 const chromePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium',
@@ -370,6 +377,7 @@ async function main() {
 
 try {
   if (outage) assert(!tcpOnly, 'Chạy --outage và --tcp riêng');
+  if (tcpOnly && lanIp) startLiveKit(lanIp);
   udpBlock(tcpOnly);
   for (let i = 1; ; i++) {
     try { await main(); break; } catch (e) {
@@ -383,6 +391,6 @@ try {
   console.error(`FAIL | ${error.message}`);
   process.exitCode = 1;
 } finally {
-  if (outage) execFileSync('docker', ['start', 'kallo-livekit'], { stdio: 'ignore' });
   if (tcpOnly) udpBlock(false);
+  if (outage || (tcpOnly && lanIp)) startLiveKit();
 }
