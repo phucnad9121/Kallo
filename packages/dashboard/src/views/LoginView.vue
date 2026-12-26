@@ -66,6 +66,7 @@ import BrandLogo from '../components/ui/BrandLogo.vue';
 import { ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { errorText } from '../api/client';
+import { startPage } from '../router/access';
 import { useAuthStore } from '../stores/auth';
 import BaseInput from '../components/ui/BaseInput.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -83,7 +84,7 @@ async function onSubmit() {
   error.value = '';
   try {
     await auth.login(email.value, password.value);
-    await router.push('/app');
+    await router.push(startPage(auth.role));
   } catch (e) {
     error.value = errorText(e);
   } finally {

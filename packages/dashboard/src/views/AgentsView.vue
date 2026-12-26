@@ -24,8 +24,10 @@
       <span>{{ error }}</span>
     </div>
 
+    <ReadOnlyNote />
+
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-      <div class="lg:col-span-4">
+      <div v-if="auth.isAdmin" class="lg:col-span-4">
         <BaseCard title="Thêm nhân viên" icon="fa-solid fa-user-plus">
           <form @submit.prevent="onCreate" class="space-y-4">
             <BaseInput v-model="form.name" label="Họ tên" placeholder="Ví dụ: Nguyễn Minh Quân" icon="fa-solid fa-user" required />
@@ -67,7 +69,7 @@
         </BaseCard>
       </div>
 
-      <div class="lg:col-span-8">
+      <div :class="auth.isAdmin ? 'lg:col-span-8' : 'lg:col-span-12'">
         <BaseCard
           title="Danh sách nhân viên"
           :subtitle="`${items.length} nhân viên`"
@@ -102,7 +104,7 @@
                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-stone-100 text-stone-800 font-mono font-bold text-xs">
                   <i class="fa-solid fa-phone text-[10px]"></i>{{ a.extension }}
                 </span>
-                <div class="flex gap-1.5 ml-auto">
+                <div v-if="auth.isAdmin" class="flex gap-1.5 ml-auto">
                   <IconButton icon="fa-solid fa-pen" :label="`Sửa ${a.name}`" @click="startEdit(a)" />
                   <IconButton danger icon="fa-solid fa-trash" :label="`Xóa ${a.name}`" @click="onDelete(a)" />
                 </div>
@@ -113,7 +115,7 @@
             v-else
             icon="fa-solid fa-user-slash"
             title="Chưa có nhân viên nào"
-            description="Tạo tài khoản ở khung Thêm nhân viên. Người chưa có máy nhánh sẽ không nghe gọi được."
+            :description="auth.isAdmin ? 'Tạo tài khoản ở khung Thêm nhân viên. Người chưa có máy nhánh sẽ không nghe gọi được.' : 'Quản trị viên chưa tạo tài khoản nhân viên nào.'"
           />
         </BaseCard>
       </div>
@@ -124,6 +126,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { api } from '../api/client';
+import { useAuthStore } from '../stores/auth';
+import ReadOnlyNote from '../components/ui/ReadOnlyNote.vue';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -150,6 +154,7 @@ interface Extension {
 // Máy nhánh dev sinh từ file (make ext-gen) không có trong database nhưng vẫn gán được.
 const DEV_EXTENSIONS = ['101', '102'];
 
+const auth = useAuthStore();
 const items = ref<Agent[]>([]);
 const allExtensions = ref<string[]>([]);
 const saving = ref(false);

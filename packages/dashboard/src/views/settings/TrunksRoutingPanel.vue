@@ -1,10 +1,11 @@
 <template>
   <div class="space-y-6">
     <PageHeader :title="pageTitle" icon="fa-solid fa-network-wired" />
+    <ReadOnlyNote />
 
     <!-- SIP Trunks -->
     <div v-if="section === 'trunks'" class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-      <BaseCard class="lg:col-span-5" title="Thêm SIP Trunk" icon="fa-solid fa-tower-cell">
+      <BaseCard v-if="auth.isAdmin" class="lg:col-span-5" title="Thêm SIP Trunk" icon="fa-solid fa-tower-cell">
         <form class="space-y-3.5" @submit.prevent="addTrunk">
           <BaseInput v-model="trunkForm.name" label="Tên Trunk" placeholder="viettel-sip" required />
           <BaseSelect v-model="trunkForm.provider" label="Nhà cung cấp">
@@ -29,7 +30,7 @@
         </form>
       </BaseCard>
 
-      <div class="lg:col-span-7 space-y-5">
+      <div class="space-y-5" :class="auth.isAdmin ? 'lg:col-span-7' : 'lg:col-span-12'">
         <BaseCard title="Danh sách SIP Trunk" icon="fa-solid fa-list" no-padding>
           <table v-if="trunks.length" class="w-full text-sm text-left">
             <thead class="bg-[#FAFAF9] text-xs text-stone-500 uppercase border-b border-stone-100">
@@ -46,7 +47,7 @@
                 <td class="px-5 py-3 font-mono text-stone-700">{{ t.host }}:{{ t.port }}</td>
                 <td class="px-5 py-3"><BaseBadge tone="neutral">{{ t.auth_mode === 'ip' ? 'IP' : 'Register' }}</BaseBadge></td>
                 <td class="px-5 py-3 text-right">
-                  <BaseButton variant="danger" size="sm" icon="fa-solid fa-trash" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/trunks/${t.name}`)" />
+                  <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-trash" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/trunks/${t.name}`)" />
                 </td>
               </tr>
             </tbody>
@@ -62,7 +63,7 @@
 
     <!-- Đầu số DID -->
     <div v-else-if="section === 'dids'" class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-      <BaseCard class="lg:col-span-4" title="Thêm đầu số" icon="fa-solid fa-hashtag">
+      <BaseCard v-if="auth.isAdmin" class="lg:col-span-4" title="Thêm đầu số" icon="fa-solid fa-hashtag">
         <form class="space-y-3.5" @submit.prevent="addDid">
           <BaseInput v-model="didForm.number" label="Đầu số" placeholder="19001234" required />
           <BaseSelect v-model="didForm.kind" label="Loại">
@@ -78,7 +79,7 @@
         </form>
       </BaseCard>
 
-      <BaseCard class="lg:col-span-8" title="Danh sách đầu số" icon="fa-solid fa-list" no-padding>
+      <BaseCard :class="auth.isAdmin ? 'lg:col-span-8' : 'lg:col-span-12'" title="Danh sách đầu số" icon="fa-solid fa-list" no-padding>
         <table v-if="dids.length" class="w-full text-sm text-left">
           <thead class="bg-[#FAFAF9] text-xs text-stone-500 uppercase border-b border-stone-100">
             <tr>
@@ -96,7 +97,7 @@
               <td class="px-5 py-3 font-mono text-stone-600">{{ d.trunk }}</td>
               <td class="px-5 py-3 text-stone-600">{{ inboundLabel(d.number) }}</td>
               <td class="px-5 py-3 text-right">
-                <BaseButton variant="danger" size="sm" icon="fa-solid fa-trash" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/dids/${d.number}`)" />
+                <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-trash" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/dids/${d.number}`)" />
               </td>
             </tr>
           </tbody>
@@ -117,9 +118,10 @@
             <div v-for="r in inbound" :key="r.did" class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 flex items-center justify-between gap-2 text-sm">
               <span class="font-mono font-bold text-stone-800">{{ r.did }}</span>
               <span class="flex-1 text-stone-600"><i class="fa-solid fa-angle-right text-xs mx-2"></i>{{ TARGET_LABEL[r.target_type] }} {{ r.target }}</span>
-              <BaseButton variant="danger" size="sm" icon="fa-solid fa-xmark" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/routes/inbound/${r.did}`)" />
+              <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-xmark" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/routes/inbound/${r.did}`)" />
             </div>
-            <form class="grid grid-cols-2 gap-2 pt-2 border-t border-stone-100" @submit.prevent="addInbound">
+            <p v-if="!inbound.length && !auth.isAdmin" class="text-sm text-stone-500">Chưa có định tuyến vào.</p>
+            <form v-if="auth.isAdmin" class="grid grid-cols-2 gap-2 pt-2 border-t border-stone-100" @submit.prevent="addInbound">
               <BaseSelect v-model="inForm.did" label="Đầu số">
                 <option value="" disabled>{{ dids.length ? 'Chọn đầu số' : 'Chưa có đầu số' }}</option>
                 <option v-for="d in dids" :key="d.number" :value="d.number">{{ d.number }}</option>
@@ -153,9 +155,10 @@
             <div v-for="r in outbound" :key="r.id" class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 flex items-center justify-between gap-2 text-sm">
               <span class="font-mono font-bold text-stone-800">_{{ r.prefix }}</span>
               <span class="flex-1 text-stone-600"><i class="fa-solid fa-angle-right text-xs mx-2"></i>{{ r.trunk }}<span v-if="r.caller_id" class="font-mono"> · {{ r.caller_id }}</span></span>
-              <BaseButton variant="danger" size="sm" icon="fa-solid fa-xmark" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/routes/outbound/${r.id}`)" />
+              <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-xmark" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/routes/outbound/${r.id}`)" />
             </div>
-            <form class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-stone-100" @submit.prevent="addOutbound">
+            <p v-if="!outbound.length && !auth.isAdmin" class="text-sm text-stone-500">Chưa có định tuyến ra.</p>
+            <form v-if="auth.isAdmin" class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-stone-100" @submit.prevent="addOutbound">
               <BaseInput v-model="outForm.prefix" label="Mẫu số" placeholder="09X." required />
               <BaseSelect v-model="outForm.trunk" label="Trunk">
                 <option value="" disabled>{{ trunks.length ? 'Chọn trunk' : 'Chưa có trunk' }}</option>
@@ -181,6 +184,8 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { api, apiFetch } from '../../api/client';
 import { useToast } from '../../composables/useToast';
+import { useAuthStore } from '../../stores/auth';
+import ReadOnlyNote from '../../components/ui/ReadOnlyNote.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import BaseCard from '../../components/ui/BaseCard.vue';
 import BaseButton from '../../components/ui/BaseButton.vue';
@@ -197,6 +202,7 @@ interface Inbound { did: string; target_type: 'queue' | 'extension' | 'ringgroup
 interface Outbound { id: string; prefix: string; trunk: string; caller_id: string }
 
 const props = defineProps<{ section: 'trunks' | 'dids' | 'routing' }>();
+const auth = useAuthStore();
 const { show } = useToast();
 
 const PROVIDERS = ['Viettel', 'VNPT', 'FPT Telecom', 'CMC Telecom', 'Khác'];

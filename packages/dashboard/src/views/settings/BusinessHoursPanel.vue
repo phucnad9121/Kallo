@@ -6,11 +6,14 @@
       icon="fa-solid fa-business-time"
     />
 
+    <ReadOnlyNote />
+
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
       <BaseCard class="lg:col-span-7" title="Khung giờ làm việc" icon="fa-solid fa-clock">
         <!-- Chưa tải được thì không hiện form: lưu lúc này sẽ ghi đè cấu hình thật bằng giá trị mẫu. -->
         <LoadState v-if="!loaded" :error="error" :loading="loading" @retry="load" />
-        <form v-else @submit.prevent="onSave" class="space-y-4">
+        <form v-else @submit.prevent="onSave">
+          <fieldset :disabled="!auth.isAdmin" class="space-y-4 disabled:opacity-70">
           <div class="flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80">
             <div>
               <div class="text-xs font-semibold text-stone-800">Kích hoạt kiểm tra giờ làm việc</div>
@@ -32,7 +35,7 @@
           <BaseInput v-model="form.voicemail_box" label="Hộp thư thoại nhận tin nhắn" placeholder="1900@default" icon="fa-solid fa-voicemail" />
           <BaseInput v-model="form.after_hours_msg" label="Lời nhắn thông báo ngoài giờ" icon="fa-solid fa-comment-dots" />
 
-          <div class="flex flex-wrap items-center gap-3 pt-1">
+          <div v-if="auth.isAdmin" class="flex flex-wrap items-center gap-3 pt-1">
             <BaseButton type="submit" :loading="saving" icon="fa-solid fa-floppy-disk">
               {{ saving ? 'Đang lưu...' : 'Lưu giờ làm việc' }}
             </BaseButton>
@@ -43,6 +46,7 @@
               <i class="fa-solid fa-circle-exclamation mr-1"></i>{{ saveError }}
             </span>
           </div>
+          </fieldset>
         </form>
       </BaseCard>
 
@@ -67,6 +71,8 @@
 import { onMounted, reactive, ref } from 'vue';
 import { apiFetch, errorText } from '../../api/client';
 import { useLoad } from '../../composables/useLoad';
+import { useAuthStore } from '../../stores/auth';
+import ReadOnlyNote from '../../components/ui/ReadOnlyNote.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import BaseCard from '../../components/ui/BaseCard.vue';
 import BaseButton from '../../components/ui/BaseButton.vue';
@@ -74,6 +80,7 @@ import BaseInput from '../../components/ui/BaseInput.vue';
 import BaseSelect from '../../components/ui/BaseSelect.vue';
 import LoadState from '../../components/ui/LoadState.vue';
 
+const auth = useAuthStore();
 const form = reactive({
   enabled: true,
   days: 'mon-fri',

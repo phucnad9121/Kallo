@@ -1,6 +1,7 @@
 <template>
   <div class="space-y-6">
     <PageHeader title="Lời chào IVR" icon="fa-solid fa-sitemap" subtitle="Lời chào phát khi khách gọi vào tổng đài trong giờ làm việc (bấm phím 1 vào hàng đợi sales)." />
+    <ReadOnlyNote />
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
       <BaseCard title="Lời chào hiện tại" icon="fa-solid fa-volume-high">
         <LoadState v-if="!loaded" :error="error" :loading="loading" @retry="load" />
@@ -12,11 +13,11 @@
           <audio v-if="audioUrl" :src="audioUrl" controls class="w-full"></audio>
           <div class="flex gap-2">
             <BaseButton v-if="status.custom && !audioUrl" variant="secondary" icon="fa-solid fa-play" @click="preview">Nghe thử</BaseButton>
-            <BaseButton v-if="status.custom" variant="danger" icon="fa-solid fa-rotate-left" @click="removeGreeting">Dùng lời chào mặc định</BaseButton>
+            <BaseButton v-if="status.custom && auth.isAdmin" variant="danger" icon="fa-solid fa-rotate-left" @click="removeGreeting">Dùng lời chào mặc định</BaseButton>
           </div>
         </div>
       </BaseCard>
-      <BaseCard title="Tải lời chào mới" icon="fa-solid fa-upload">
+      <BaseCard v-if="auth.isAdmin" title="Tải lời chào mới" icon="fa-solid fa-upload">
         <div class="space-y-4">
           <label class="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border border-dashed border-stone-300 bg-[#FAFAF9] cursor-pointer hover:border-stone-400">
             <i class="fa-solid fa-file-audio text-2xl text-stone-400"></i>
@@ -38,6 +39,8 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { apiFetch, errorText, getStoredToken, API_BASE } from '../../api/client';
 import { useToast } from '../../composables/useToast';
+import { useAuthStore } from '../../stores/auth';
+import ReadOnlyNote from '../../components/ui/ReadOnlyNote.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import BaseCard from '../../components/ui/BaseCard.vue';
 import BaseButton from '../../components/ui/BaseButton.vue';
@@ -46,6 +49,7 @@ import LoadState from '../../components/ui/LoadState.vue';
 import { useLoad } from '../../composables/useLoad';
 
 const { show } = useToast();
+const auth = useAuthStore();
 const status = reactive<{ custom: boolean; size?: number; updated_at?: string }>({ custom: false });
 const file = ref<File | null>(null);
 const busy = ref(false);
