@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { api, isTokenExpired } from '../api/client';
+import { LINK_PREFIX } from '../views/video/video';
 
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(localStorage.getItem('kallo_token'));
@@ -10,6 +11,11 @@ export const useAuthStore = defineStore('auth', () => {
   // computed chỉ theo dõi token (Date.now() không reactive), nên hạn token được kiểm tra
   // lại trong checkExpiry() mỗi lần chuyển trang / quay lại tab.
   const isAuthenticated = computed(() => !!token.value);
+  // ID người dùng (trường sub của JWT), để nhận ra cuộc gọi video do chính mình tạo.
+  const userId = computed(() => {
+    try { return String(JSON.parse(atob(token.value!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || ''); }
+    catch { return ''; }
+  });
 
   // Token hết hạn (JWT backend sống 24h) hoặc hỏng: xoá phiên, buộc đăng nhập lại.
   function checkExpiry(): boolean {
@@ -37,6 +43,7 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('kallo_token');
     localStorage.removeItem('kallo_role');
     localStorage.removeItem('kallo_email');
+    Object.keys(sessionStorage).filter((k) => k.startsWith(LINK_PREFIX)).forEach((k) => sessionStorage.removeItem(k));
   }
 
   if (token.value) checkExpiry();
@@ -44,5 +51,5 @@ export const useAuthStore = defineStore('auth', () => {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkExpiry();
   });
-  return { token, role, email, isAuthenticated, checkExpiry, login, logout };
+  return { token, role, email, userId, isAuthenticated, checkExpiry, login, logout };
 });

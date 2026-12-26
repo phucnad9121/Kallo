@@ -261,6 +261,13 @@
       </div>
     </div>
 
+    <!-- Khách đang chờ trong phòng video -->
+    <div v-if="guestWaiting" role="status" class="fixed bottom-5 left-5 z-50 w-80 max-w-[calc(100vw-2.5rem)] bg-white border border-accent rounded-2xl shadow-xl p-4 flex items-center gap-3">
+      <span class="w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center shrink-0"><i class="fa-solid fa-video text-sm"></i></span>
+      <div class="min-w-0 flex-1 text-sm font-semibold text-stone-900">Khách đang chờ bạn trong phòng video</div>
+      <BaseButton size="sm" @click="router.push(`/app/video/${guestWaiting.call_id}`)">Vào</BaseButton>
+    </div>
+
     <!-- Global Incoming Call Toast -->
     <div
       v-if="sp.incomingCall && route.path !== '/app/workspace'"
@@ -299,12 +306,15 @@
 
 <script setup lang="ts">
 import BrandLogo from '../components/ui/BrandLogo.vue';
-import { computed, onMounted, ref } from 'vue';
+import BaseButton from '../components/ui/BaseButton.vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
 import { useSoftphoneStore } from '../stores/softphone';
 import { useRealtimeStore } from '../stores/realtime';
 import { useToast } from '../composables/useToast';
+import { apiFetch } from '../api/client';
+import type { VideoCall } from '../views/video/video';
 
 const auth = useAuthStore();
 const sp = useSoftphoneStore();
@@ -361,6 +371,7 @@ const iconModules: NavModule[] = [
       {
         items: [
           { to: '/app/workspace', label: 'Khách hàng & Softphone', icon: 'fa-solid fa-address-book', path: '/app/workspace' },
+          { to: '/app/video', label: 'Gọi video', icon: 'fa-solid fa-video', path: '/app/video' },
           { to: '/app/campaigns', label: 'Chiến dịch gọi ra', icon: 'fa-solid fa-bullhorn', path: '/app/campaigns' },
         ],
       },
@@ -489,6 +500,7 @@ function isGroupOpen(grp: SubGroup) {
 
 const currentTitle = computed(() => {
   if (route.path === '/app') return 'Bảng điều khiển';
+  if (route.path.startsWith('/app/video/')) return 'Phòng gọi video';
   if (route.path.startsWith('/app/calls/')) return 'Chi tiết cuộc gọi & AI';
   if (route.path.startsWith('/app/insights')) return 'Phân tích AI';
   for (const g of activeSubGroups.value) {
@@ -516,6 +528,17 @@ async function onLogout() {
   await router.push('/');
   await stopped.catch(() => undefined);
 }
+
+const guestWaiting = computed(() => Object.values(rt.videoCalls).find((c) =>
+  c.owner_user_id === auth.userId && c.guest_present && !c.agent_present && route.path !== `/app/video/${c.call_id}`));
+// Sự kiện video không được phát lại khi vừa kết nối: tự hỏi xem có khách nào đang chờ sẵn.
+watch(() => rt.connected, async (on) => {
+  if (!on) return;
+  const res = await apiFetch<{ items: VideoCall[] }>('/video/calls?status=waiting').catch(() => null);
+  res?.items.forEach((c) => {
+    if (!rt.videoCalls[c.id]) rt.setVideoCall({ call_id: c.id, owner_user_id: c.created_by, status: c.status, agent_present: c.agent_present, guest_present: c.guest_present });
+  });
+});
 
 onMounted(() => {
   rt.connect();
