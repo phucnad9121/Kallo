@@ -213,7 +213,7 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 ## VID — Gọi video 1-1 (nhân viên và khách)
 Phạm vi, quyết định và quy tắc: phần "Gọi video 1-1" trong [PBX_CALL_CONTROLS](docs/PBX_CALL_CONTROLS.md). Làm đúng thứ tự; mục trước chưa đạt thì chưa làm mục sau.
 - [x] **VID-1:** `[thử]` LiveKit trong Compose (`--profile video`, 7880 chỉ ở `127.0.0.1`, `NODE_IP`, `auto_create: false`), khóa sinh bằng `make secrets` → hai tab Chrome trên một máy thấy và nghe nhau ở 720p bằng token tạo tay; tắt UDP vẫn chạy qua 7881/tcp; không bật profile thì hệ thống chạy như cũ. *(Kiểm tra: `node scripts/verify-video.mjs`, thêm `--tcp` để chặn UDP; máy dev đạt 1280×720 ~30 hình/giây ở cả hai đường bằng camera giả.)*
-- [ ] **VID-2:** Hợp đồng: API `/api/v1/video/*` trong `openapi.yaml`, sự kiện `video.updated` trong `events.schema.json` → `make gen` chạy lại không có thay đổi lạ.
+- [x] **VID-2:** Hợp đồng: API `/api/v1/video/*` trong `openapi.yaml`, sự kiện `video.updated` trong `events.schema.json` → `make gen` chạy lại không có thay đổi lạ.
 - [ ] **VID-3:** Migration `video_calls` (có `tenant_id`), repository và logic chuyển trạng thái → test đủ mọi chuyển trạng thái, webhook trùng và sai thứ tự, tách tenant.
 - [ ] **VID-4:** Gói Go `internal/video`: ký token, gọi RoomService, kiểm chữ ký webhook, không thêm thư viện → test với server giả; LiveKit thật nhận token, tạo và xóa phòng được *(rủi ro cao)*.
 - [ ] **VID-5:** API tạo, danh sách, vào phòng, kết thúc, khách vào bằng mã mời, webhook; giới hạn tần suất và số phòng → test quyền từng vai trò, khác tenant bị từ chối, mã sai 404, hết hạn 410, vượt số phòng 429, thiếu cấu hình 503.
