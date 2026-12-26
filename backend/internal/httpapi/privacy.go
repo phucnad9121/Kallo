@@ -1,50 +1,38 @@
 package httpapi
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
-	"sync"
 
 	"github.com/phucnad9121/kallo/backend/internal/ai"
+	"github.com/phucnad9121/kallo/backend/internal/domain"
+	"github.com/phucnad9121/kallo/backend/internal/repository"
 )
 
 // PrivacySettings: quyền riêng tư dữ liệu cuộc gọi theo tenant.
-type PrivacySettings struct {
-	RecordingNotice bool `json:"recording_notice"` // phát thông báo ghi âm đầu cuộc gọi
-	AIEnabled       bool `json:"ai_enabled"`       // cho phép gửi audio sang STT/LLM bên ngoài
-	RedactPII       bool `json:"redact_pii"`       // che SĐT, CCCD, số thẻ, email trong transcript
-}
+type PrivacySettings = domain.PrivacySettings
 
-func defaultPrivacy() PrivacySettings {
-	return PrivacySettings{RecordingNotice: true, AIEnabled: true, RedactPII: true}
-}
+// privacyPolicy đọc thẳng kho lưu trữ mỗi lần hỏi, để thay đổi có hiệu lực ngay ở mọi tiến trình.
+type privacyPolicy struct{ store repository.PrivacyStore }
 
-type privacyStore struct {
-	mu    sync.RWMutex
-	byTen map[string]PrivacySettings
-}
-
-func newPrivacyStore() *privacyStore { return &privacyStore{byTen: map[string]PrivacySettings{}} }
-
-func (p *privacyStore) get(tenantID string) PrivacySettings {
-	p.mu.RLock()
-	defer p.mu.RUnlock()
-	if v, ok := p.byTen[tenantID]; ok {
-		return v
+// AIPolicy cài đặt ai.PolicySource. Đọc cài đặt lỗi thì coi như tenant đã tắt AI: thà bỏ lỡ một lần
+// phân tích còn hơn gửi dữ liệu ra ngoài khi không được phép.
+func (p privacyPolicy) AIPolicy(tenantID string) ai.Policy {
+	v, err := p.store.GetPrivacy(tenantID)
+	if err != nil {
+		return ai.Policy{AIEnabled: false, RedactPII: true}
 	}
-	return defaultPrivacy()
-}
-
-func (p *privacyStore) set(tenantID string, v PrivacySettings) {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.byTen[tenantID] = v
-}
-
-// AIPolicy cài đặt ai.PolicySource cho Worker.
-func (p *privacyStore) AIPolicy(tenantID string) ai.Policy {
-	v := p.get(tenantID)
 	return ai.Policy{AIEnabled: v.AIEnabled, RedactPII: v.RedactPII}
+}
+
+// WithPrivacyStore gắn kho lưu bền vững cài đặt quyền riêng tư (mặc định chỉ giữ trong bộ nhớ).
+func WithPrivacyStore(st repository.PrivacyStore) Option {
+	return func(s *Server) {
+		if st != nil {
+			s.privacy = st
+		}
+	}
 }
 
 func (s *Server) registerPrivacyRoutes() {
@@ -53,7 +41,13 @@ func (s *Server) registerPrivacyRoutes() {
 }
 
 func (s *Server) handleGetPrivacy(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, s.privacy.get(claimsFrom(r).TenantID))
+	v, err := s.privacy.GetPrivacy(claimsFrom(r).TenantID)
+	if err != nil {
+		s.logger.Error("read privacy settings failed", "error", err)
+		writeError(w, http.StatusServiceUnavailable, "read privacy settings failed")
+		return
+	}
+	writeJSON(w, http.StatusOK, v)
 }
 
 func (s *Server) handlePutPrivacy(w http.ResponseWriter, r *http.Request) {
@@ -63,17 +57,40 @@ func (s *Server) handlePutPrivacy(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	// Đồng bộ AstDB pbx/<tenant>/rec_notice để dialplan [sub-record] áp dụng ngay.
-	if s.blSyncer != nil {
-		v := "0"
-		if req.RecordingNotice {
-			v = "1"
-		}
-		if err := s.blSyncer.DBPut(r.Context(), "pbx/"+tenant, "rec_notice", v); err != nil {
-			writeError(w, http.StatusBadGateway, "sync privacy settings to asterisk failed")
-			return
+	if err := s.privacy.SavePrivacy(tenant, req); err != nil {
+		s.logger.Error("save privacy settings failed", "error", err)
+		writeError(w, http.StatusInternalServerError, "save privacy settings failed")
+		return
+	}
+	// Tắt AI đã có hiệu lực kể cả khi Asterisk đang mất kết nối; SyncPrivacy đẩy lại khi AMI nối lại.
+	if err := s.syncRecordingNotice(r.Context(), tenant, req); err != nil {
+		s.logger.Warn("sync recording notice to asterisk failed", "error", err)
+	}
+	writeJSON(w, http.StatusOK, req)
+}
+
+// syncRecordingNotice ghi AstDB pbx/<tenant>/rec_notice để dialplan [sub-record] áp dụng ngay.
+func (s *Server) syncRecordingNotice(ctx context.Context, tenant string, v PrivacySettings) error {
+	if s.blSyncer == nil {
+		return nil
+	}
+	val := "0"
+	if v.RecordingNotice {
+		val = "1"
+	}
+	return s.blSyncer.DBPut(ctx, "pbx/"+tenant, "rec_notice", val)
+}
+
+// SyncPrivacy đẩy lại cài đặt thông báo ghi âm của mọi tenant, vì AstDB mất khi container Asterisk được tạo lại.
+func (s *Server) SyncPrivacy(ctx context.Context) error {
+	all, err := s.privacy.ListPrivacy()
+	if err != nil {
+		return err
+	}
+	for tenant, v := range all {
+		if err := s.syncRecordingNotice(ctx, tenant, v); err != nil {
+			return err
 		}
 	}
-	s.privacy.set(tenant, req)
-	writeJSON(w, http.StatusOK, req)
+	return nil
 }

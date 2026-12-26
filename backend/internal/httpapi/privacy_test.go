@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/phucnad9121/kallo/backend/internal/ai"
 	"github.com/phucnad9121/kallo/backend/internal/auth"
+	"github.com/phucnad9121/kallo/backend/internal/domain"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
 )
 
@@ -34,7 +37,7 @@ func TestPrivacySettings(t *testing.T) {
 	var def PrivacySettings
 	rr := do(http.MethodGet, admin, nil)
 	_ = json.Unmarshal(rr.Body.Bytes(), &def)
-	if rr.Code != 200 || def != defaultPrivacy() {
+	if rr.Code != 200 || def != domain.DefaultPrivacy() {
 		t.Fatalf("mặc định sai: %d %+v", rr.Code, def)
 	}
 	if rr = do(http.MethodPut, agent, PrivacySettings{}); rr.Code != http.StatusForbidden {
@@ -46,7 +49,44 @@ func TestPrivacySettings(t *testing.T) {
 	if blSync.puts["pbx/t1/rec_notice"] != "0" {
 		t.Fatalf("AstDB rec_notice chưa đồng bộ: %+v", blSync.puts)
 	}
-	if p := srv.privacy.AIPolicy("t1"); p != (ai.Policy{AIEnabled: false, RedactPII: true}) {
+	if p := (privacyPolicy{srv.privacy}).AIPolicy("t1"); p != (ai.Policy{AIEnabled: false, RedactPII: true}) {
 		t.Fatalf("policy sai: %+v", p)
+	}
+}
+
+type brokenPrivacyStore struct{ repository.PrivacyStore }
+
+func (brokenPrivacyStore) GetPrivacy(string) (domain.PrivacySettings, error) {
+	return domain.PrivacySettings{}, errors.New("db down")
+}
+
+// Đọc cài đặt lỗi thì không được gửi dữ liệu ra ngoài.
+func TestAIPolicyFailsClosed(t *testing.T) {
+	if p := (privacyPolicy{brokenPrivacyStore{}}).AIPolicy("t1"); p.AIEnabled || !p.RedactPII {
+		t.Fatalf("phải tắt AI khi đọc cài đặt lỗi, got %+v", p)
+	}
+}
+
+// Tắt AI rồi khởi động lại backend: vẫn tắt, và thông báo ghi âm được đẩy lại sang Asterisk.
+func TestPrivacySurvivesRestart(t *testing.T) {
+	db := repository.NewMemoryPrivacyStore()
+	tm := auth.NewTokenManager("secret")
+	tok, _ := tm.Sign(auth.Claims{Sub: "a", TenantID: "t1", Role: "admin"}, time.Hour)
+	first := NewServer(nil, WithTokenManager(tm), WithPrivacyStore(db))
+	req := httptest.NewRequest(http.MethodPut, "/api/v1/pbx/privacy", bytes.NewBufferString(`{"recording_notice":false,"ai_enabled":false,"redact_pii":true}`))
+	req.Header.Set("Authorization", "Bearer "+tok)
+	rr := httptest.NewRecorder()
+	first.ServeHTTP(rr, req)
+	if rr.Code != 200 {
+		t.Fatalf("PUT expected 200, got %d", rr.Code)
+	}
+
+	sync := &fakeBlacklistSyncer{}
+	second := NewServer(nil, WithTokenManager(tm), WithPrivacyStore(db), WithBlacklistSyncer(sync))
+	if p := (privacyPolicy{second.privacy}).AIPolicy("t1"); p.AIEnabled {
+		t.Fatal("AI tự bật lại sau khi khởi động lại")
+	}
+	if err := second.SyncPrivacy(context.Background()); err != nil || sync.puts["pbx/t1/rec_notice"] != "0" {
+		t.Fatalf("chưa đẩy lại rec_notice: %v %+v", err, sync.puts)
 	}
 }
