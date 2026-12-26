@@ -21,26 +21,34 @@ const web = env.WEB_BASE || 'http://localhost:5173';
 const shots = process.argv.find((a) => a.startsWith('--shots='))?.slice(8);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Docker Desktop trên Windows: wslrelay đứng trước localhost thỉnh thoảng giữ request cả phút không đưa
+// tới nginx. Trang vẫn là localhost (để được dùng camera), nhưng kết nối đi thẳng qua IP của máy.
+const { hostname, port } = new URL(web);
+const lanIp = process.platform === 'win32' && hostname === 'localhost' && port
+  && Object.values(os.networkInterfaces()).flat().find((a) => a.family === 'IPv4' && !a.internal)?.address;
+const direct = lanIp ? `http://${lanIp}:${port}` : web;
+const bypassRelay = lanIp ? [`--host-resolver-rules=MAP localhost:${port} ${lanIp}:${port}`] : [];
+
 let token = '';
 async function api(method, url, body, auth = true) {
-  const request = () => fetch(`${web}/api/v1${url}`, {
+  const request = () => fetch(`${direct}/api/v1${url}`, {
     method, headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: `Bearer ${token}` } : {}) },
     body: body && JSON.stringify(body),
   });
   let res;
-  // Docker Desktop (wslrelay) hay ngắt kết nối ngay sau khi container được tạo lại; chỉ thử lại lỗi mạng.
+  // Kết nối hay bị ngắt ngay sau khi container được tạo lại; chỉ thử lại lỗi mạng.
   for (let i = 0; !res; i++) res = await request().catch(async (e) => { if (i >= 5) throw e; await sleep(2000); });
   return { status: res.status, body: await res.json().catch(() => ({})) };
 }
 
 // Luật nằm trong network namespace của riêng container LiveKit: không đụng tường lửa máy thật, và
 // tự mất khi container khởi động lại. Dùng image fail2ban của dự án vì có sẵn iptables.
-function udpBlock(action) {
-  for (const rule of [['INPUT', '--dport'], ['OUTPUT', '--sport']]) {
-    execFileSync('docker', ['run', '--rm', '--network', 'container:kallo-livekit', '--cap-add', 'NET_ADMIN',
-      '--entrypoint', 'iptables', 'crazymax/fail2ban:1.1.1', action, rule[0], '-p', 'udp', rule[1], '7882', '-j', 'DROP'],
-    { stdio: ['ignore', 'ignore', 'inherit'] });
-  }
+function udpBlock(on) {
+  const rules = [['INPUT', '--dport'], ['OUTPUT', '--sport']].map(([chain, port]) => `${chain} -p udp ${port} 7882 -j DROP`);
+  // Luôn gỡ hết luật cũ trước, kể cả luật sót lại do lần chạy trước bị ngắt giữa chừng.
+  const script = rules.map((r) => `while iptables -D ${r} 2>/dev/null; do :; done; ${on ? `iptables -I ${r};` : ''}`).join(' ');
+  execFileSync('docker', ['run', '--rm', '--network', 'container:kallo-livekit', '--cap-add', 'NET_ADMIN',
+    '--entrypoint', 'sh', 'crazymax/fail2ban:1.1.1', '-c', script], { stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 // ------------------------------------------------------------------ Chrome qua DevTools Protocol
@@ -48,13 +56,16 @@ const chromePath = [process.env.CHROME_PATH, 'C:/Program Files/Google/Chrome/App
   'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/usr/bin/google-chrome', '/usr/bin/chromium',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find((p) => p && fs.existsSync(p));
 
+let cameraCrashed = false;
+const checkCamera = () => { if (cameraCrashed) throw new Error('Camera giả của Chrome bị sập'); };
+
 async function openChrome(profile) {
+  cameraCrashed = false;
   const child = spawn(chromePath, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`,
-    '--no-first-run', '--mute-audio', '--enable-logging=stderr', '--use-fake-device-for-media-stream=fps=30',
+    ...bypassRelay, '--disable-gpu', '--no-first-run', '--mute-audio', '--enable-logging=stderr', '--use-fake-device-for-media-stream=fps=30',
     '--autoplay-policy=no-user-gesture-required', '--disable-background-timer-throttling',
     '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', 'about:blank'],
   { stdio: ['ignore', 'ignore', 'pipe'] });
-  let cameraCrashed = false;
   child.stderr.on('data', (d) => { cameraCrashed ||= String(d).includes('Detected crash of video capture service'); });
   const portFile = path.join(profile, 'DevToolsActivePort');
   for (let i = 0; i < 100 && !(fs.existsSync(portFile) && fs.readFileSync(portFile, 'utf8').includes('\n')); i++) await sleep(100);
@@ -102,13 +113,14 @@ async function openChrome(profile) {
     };
     const until = async (what, expression, seconds = 20) => {
       for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(200)) {
+        checkCamera();
         const value = await run(expression).catch(() => false);
         if (value) return value;
       }
       throw new Error(`Chờ quá lâu: ${what}. Trang đang hiện: ${(await run(`(document.querySelector('main') || document.body).innerText`)).slice(0, 800)}`
         + `\nRequest chưa xong: ${[...requests.values()].join(', ') || 'không có'}`);
     };
-    // Lớp chuyển tiếp localhost của Docker Desktop thỉnh thoảng giữ request không đưa tới nginx: mở lại và in ra.
+    // Trang tải không xong thì mở lại và in ra request bị kẹt.
     for (let i = 1; ; i++) {
       requests.clear();
       await cmd('Page.navigate', { url: 'about:blank' });
@@ -117,7 +129,7 @@ async function openChrome(profile) {
         await until('tải trang', `location.href !== 'about:blank' && document.readyState === 'complete'`, 8);
         break;
       } catch (e) {
-        if (i >= 3) throw e;
+        if (cameraCrashed || i >= 3) throw e;
         console.log(`LƯU Ý | Trang tải không xong, mở lại lần ${i}. ${e.message.split('\n').pop()}`);
       }
     }
@@ -142,7 +154,7 @@ async function openChrome(profile) {
     await Promise.race([exited, sleep(5000)]);
     if (child.exitCode === null) child.kill();
   }
-  return { openPage, close, cameraCrashed: () => cameraCrashed };
+  return { openPage, close };
 }
 
 // ------------------------------------------------------------------ Mã chạy trong trang
@@ -174,6 +186,7 @@ async function measureBoth(pages) {
   // Đợi cả hai lên 720p (WebRTC tăng dần độ nét), rồi đo 5 giây.
   let before;
   for (let i = 0; i < 40; i++) {
+    checkCamera();
     before = await Promise.all(pages.map((p) => p.run('measure()')));
     if (before.every((m) => m.height === 720 && m.energy > 0)) break;
     await sleep(1000);
@@ -291,9 +304,6 @@ async function main() {
     await staff.sees('Bấm kết thúc');
     await staff.shot('7-lich-su');
     ok('Link cũ không dùng lại được; lịch sử hiện trên Dashboard');
-  } catch (e) {
-    e.cameraCrashed = chrome?.cameraCrashed();
-    throw e;
   } finally {
     if (id) await api('POST', `/video/calls/${id}/end`).catch(() => {});
     await chrome?.close();
@@ -302,11 +312,11 @@ async function main() {
 }
 
 try {
-  if (tcpOnly) udpBlock('-I');
+  udpBlock(tcpOnly);
   for (let i = 1; ; i++) {
     try { await main(); break; } catch (e) {
       // Tiến trình camera giả của Chrome đôi khi tự sập (Chrome ghi log rõ); lỗi khác vẫn là hỏng.
-      if (!e.cameraCrashed || i >= 3) throw e;
+      if (!cameraCrashed || i >= 4) throw e;
       console.log(`LƯU Ý | Camera giả của Chrome bị sập, chạy lại từ đầu lần ${i}`);
     }
   }
@@ -315,5 +325,5 @@ try {
   console.error(`FAIL | ${error.message}`);
   process.exitCode = 1;
 } finally {
-  if (tcpOnly) udpBlock('-D');
+  if (tcpOnly) udpBlock(false);
 }
