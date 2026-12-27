@@ -12,6 +12,7 @@ import (
 	"github.com/phucnad9121/kallo/backend/internal/auth"
 	"github.com/phucnad9121/kallo/backend/internal/contracts"
 	"github.com/phucnad9121/kallo/backend/internal/realtime"
+	"github.com/phucnad9121/kallo/backend/internal/repository"
 )
 
 type fakeQueuePauser struct {
@@ -40,7 +41,9 @@ func TestAgentStatusSyncsPresenceAndQueuePause(t *testing.T) {
 	presence := realtime.NewPresenceService(kv, realtime.NewEventBridge(hub), 30*time.Second)
 	pauser := &fakeQueuePauser{}
 
-	srv := NewServer(nil, WithTokenManager(tm), WithHub(hub), WithPresence(presence), WithQueuePauser(pauser))
+	store := repository.NewMemoryStore()
+	store.SetAgentExtension("t1", "agent-1", "101")
+	srv := NewServer(nil, WithStore(store), WithTokenManager(tm), WithHub(hub), WithPresence(presence), WithQueuePauser(pauser))
 
 	// 1. Agent chuyển sang nghỉ (break) -> paused=true ở cả Redis Presence và QueuePause
 	reqBreak := httptest.NewRequest(http.MethodPost, "/api/v1/agents/status", strings.NewReader(`{"extension":"101","status":"break"}`))
@@ -77,5 +80,38 @@ func TestAgentStatusSyncsPresenceAndQueuePause(t *testing.T) {
 	}
 	if len(pauser.calls) != 2 || pauser.calls[1].paused {
 		t.Fatalf("expected QueuePause(101, false), got %+v", pauser.calls)
+	}
+}
+
+// Nhân viên chỉ đổi được trạng thái máy nhánh của mình; giám sát và quản trị đổi được mọi máy.
+func TestAgentStatusOwnExtensionOnly(t *testing.T) {
+	tm := auth.NewTokenManager("test-secret")
+	store := repository.NewMemoryStore()
+	store.SetAgentExtension("t1", "u-agent", "101")
+	pauser := &fakeQueuePauser{}
+	srv := NewServer(nil, WithStore(store), WithTokenManager(tm), WithQueuePauser(pauser))
+
+	for _, c := range []struct {
+		name, sub, role, ext string
+		code                 int
+	}{
+		{"máy của mình", "u-agent", "agent", "101", http.StatusOK},
+		{"máy người khác", "u-agent", "agent", "102", http.StatusForbidden},
+		{"chưa được gán máy", "u-new", "agent", "101", http.StatusForbidden},
+		{"giám sát", "u-sup", "supervisor", "102", http.StatusOK},
+		{"quản trị", "u-admin", "admin", "102", http.StatusOK},
+	} {
+		pauser.calls = nil
+		tok, _ := tm.Sign(auth.Claims{Sub: c.sub, TenantID: "t1", Role: c.role}, time.Hour)
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/agents/status", strings.NewReader(`{"extension":"`+c.ext+`","status":"break"}`))
+		req.Header.Set("Authorization", "Bearer "+tok)
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		if rec.Code != c.code {
+			t.Errorf("%s: mong đợi %d, nhận %d %s", c.name, c.code, rec.Code, rec.Body.String())
+		}
+		if synced := len(pauser.calls) > 0; synced != (c.code == http.StatusOK) {
+			t.Errorf("%s: đồng bộ sang Asterisk = %v", c.name, synced)
+		}
 	}
 }
