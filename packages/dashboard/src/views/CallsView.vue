@@ -117,6 +117,7 @@ import { apiFetch } from '../api/client';
 import { useLoad } from '../composables/useLoad';
 import { daysAgo, localDay, toQuery } from '../components/ai/filter';
 import { FIELD, clock, dateTime } from '../components/ai/labels';
+import { cleanPhone, phoneForms } from '../components/search';
 import { DISPOSITION, dispositionLook as look, partyLabel } from '../components/ui/disposition';
 import CallQuickView from '../components/CallQuickView.vue';
 import PageHeader from '../components/ui/PageHeader.vue';
@@ -197,7 +198,7 @@ function jump(e: Event) {
 let typing: ReturnType<typeof setTimeout> | undefined;
 function typed() {
   clearTimeout(typing);
-  typing = setTimeout(() => go({ caller: caller.value.trim(), callee: callee.value.trim() }, true), 300);
+  typing = setTimeout(() => go({ caller: cleanPhone(caller.value), callee: cleanPhone(callee.value) }, true), 300);
 }
 
 function query(extra: Record<string, string>) {
@@ -239,11 +240,14 @@ function reload() {
   void load();
 }
 
-// Ô tìm kiếm trên thanh đầu mở trang này với ?q=số: tìm theo số gọi, không có thì theo số nhận.
+// Ô tìm kiếm trên thanh đầu mở trang này với ?q=số: thử số gọi rồi số nhận, với mọi cách ghi của số đó.
 async function searchNumber(q: string) {
-  const asCaller = await apiFetch<CallPage>(`/calls?page_size=1&caller=${encodeURIComponent(q)}`).catch(() => null);
+  const forms = phoneForms(q);
+  const tries = (['caller', 'callee'] as const).flatMap((side) => forms.map((num) => ({ side, num })));
+  const totals = await Promise.all(tries.map(({ side, num }) => apiFetch<CallPage>(`/calls?page_size=1&${side}=${encodeURIComponent(num)}`).then((r) => r.total, () => 0)));
   if (str('q') !== q) return;
-  void router.replace({ query: asCaller && !asCaller.total ? { callee: q } : { caller: q } });
+  const hit = tries[Math.max(0, totals.findIndex((n) => n > 0))];
+  void router.replace({ query: { [hit.side]: hit.num } });
 }
 
 let restored = false;

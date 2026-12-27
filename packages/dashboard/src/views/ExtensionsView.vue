@@ -111,6 +111,7 @@ import { useConfirm } from '../composables/useConfirm';
 import { api, errorText } from '../api/client';
 import { useLoad } from '../composables/useLoad';
 import { useToast } from '../composables/useToast';
+import { matches } from '../components/search';
 import { useAuthStore } from '../stores/auth';
 import ReadOnlyNote from '../components/ui/ReadOnlyNote.vue';
 import PageHeader from '../components/ui/PageHeader.vue';
@@ -143,11 +144,7 @@ const toast = useToast();
 
 const activeCount = computed(() => items.value.filter((e) => e.active).length);
 const filtered = computed(() => {
-  const q = search.value.trim().toLowerCase();
-  if (!q) return items.value;
-  return items.value.filter(
-    (e) => e.number.toLowerCase().includes(q) || e.display_name.toLowerCase().includes(q)
-  );
+  return items.value.filter((e) => matches(search.value, [e.number, e.display_name]));
 });
 
 function initials(name: string) {

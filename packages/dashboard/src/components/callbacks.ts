@@ -1,3 +1,4 @@
+import { localPhone } from './search';
 import { hasNumber } from './ui/disposition';
 
 export interface CallbackItem {
@@ -21,7 +22,7 @@ export interface MissedGroup {
 export function groupMissed(items: CallbackItem[]): MissedGroup[] {
   const groups = new Map<string, MissedGroup>();
   for (const c of [...items].sort((a, b) => b.missed_at.localeCompare(a.missed_at))) {
-    const key = hasNumber(c.caller) ? c.caller.replace(/^\+?84(?=\d{9,10}$)/, '0') : c.call_id;
+    const key = hasNumber(c.caller) ? localPhone(c.caller) : c.call_id;
     const g = groups.get(key);
     if (g) g.ids.push(c.call_id);
     else groups.set(key, { key, caller: c.caller, disposition: c.disposition, last: c.missed_at, ids: [c.call_id] });

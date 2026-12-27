@@ -69,6 +69,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
 import type { ReviewPatch, Segment } from '../../api/ai';
+import { fold } from '../search';
 import BaseButton from '../ui/BaseButton.vue';
 import BaseCard from '../ui/BaseCard.vue';
 import { useInsight } from './context';
@@ -88,8 +89,8 @@ const draft = ref('');
 const box = ref<HTMLElement | null>(null);
 
 const shown = computed(() => {
-  const t = term.value.trim().toLowerCase();
-  return t ? props.segments.filter((s) => s.text.toLowerCase().includes(t)) : props.segments;
+  const t = fold(term.value);
+  return t ? props.segments.filter((s) => fold(s.text).includes(t)) : props.segments;
 });
 
 async function startEdit(seg: Segment) {
