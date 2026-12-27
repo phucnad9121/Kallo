@@ -6,6 +6,8 @@
       </template>
     </PageHeader>
 
+    <SetupChecklist v-if="auth.isAdmin" />
+
     <!-- Hàng trạng thái nhanh -->
     <div class="tile-grid xl:grid-cols-4">
       <div v-for="t in statusTiles" :key="t.label" class="flex items-center gap-4 rounded-2xl border border-stone-200/85 bg-white p-4 sm:p-5 shadow-[var(--kallo-shadow-card)]">
@@ -89,6 +91,7 @@ import { useSoftphoneStore } from '../stores/softphone';
 import { useAuthStore } from '../stores/auth';
 import { canOpen } from '../router/access';
 import { api, apiFetch } from '../api/client';
+import SetupChecklist from '../components/SetupChecklist.vue';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
