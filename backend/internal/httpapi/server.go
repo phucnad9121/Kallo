@@ -160,7 +160,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
-	if s.loginLimit != nil && !s.loginLimit.allow(r.RemoteAddr) {
+	if s.loginLimit != nil && !s.loginLimit.allow(clientIP(r)) {
 		writeError(w, http.StatusTooManyRequests, "too many login attempts")
 		return
 	}
