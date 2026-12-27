@@ -303,6 +303,7 @@
       <BaseButton size="sm" @click="router.push(`/app/video/${guestWaiting.call_id}`)">Vào</BaseButton>
     </div>
 
+    <AfterCallPanel />
     <CallBar v-if="route.path !== '/app/workspace'" />
 
     <!-- Global Incoming Call Toast -->
@@ -349,6 +350,7 @@ import BrandLogo from '../components/ui/BrandLogo.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import CommandPalette from '../components/CommandPalette.vue';
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
+import AfterCallPanel from '../components/AfterCallPanel.vue';
 import CallBar from '../components/CallBar.vue';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
