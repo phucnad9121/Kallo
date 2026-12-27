@@ -26,8 +26,9 @@
             type="text"
             placeholder="Tìm cuộc gọi theo số điện thoại hoặc máy nhánh"
             @keyup.enter="onGlobalSearch"
-            class="w-full bg-transparent text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none"
+            class="w-full min-w-0 bg-transparent text-sm text-stone-800 placeholder:text-stone-400 focus:outline-none"
           />
+          <button type="button" title="Tìm nhanh khách, số, trang (Ctrl + K)" aria-label="Tìm nhanh" class="-mr-1.5 hidden shrink-0 rounded-full border border-stone-200 px-2 py-0.5 text-xs text-stone-500 transition hover:border-accent hover:text-accent-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:block" @click="paletteOpen = true">Ctrl K</button>
         </div>
 
         <RouterLink
@@ -292,6 +293,7 @@
     </div>
 
     <ConfirmDialog />
+    <CommandPalette v-model:open="paletteOpen" :pages="pages" />
 
     <!-- Khách chờ video và cuộc gọi đến xếp chồng, không đè nhau trên màn hình hẹp. -->
     <div class="fixed bottom-4 inset-x-3 sm:left-auto sm:right-5 sm:w-80 z-50 space-y-3">
@@ -345,6 +347,7 @@
 <script setup lang="ts">
 import BrandLogo from '../components/ui/BrandLogo.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
+import CommandPalette from '../components/CommandPalette.vue';
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue';
 import CallBar from '../components/CallBar.vue';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
@@ -519,6 +522,9 @@ const modules = computed(() => iconModules.flatMap((m) => {
     .filter((g) => g.items.length);
   return groups.length ? [{ ...m, groups }] : [];
 }));
+
+const paletteOpen = ref(false);
+const pages = computed(() => modules.value.flatMap((m): { label: string; to: string; icon: string }[] => (m.groups.length ? m.groups.flatMap((g) => g.items.filter((i) => !i.soon)) : [m])));
 
 function isSubLinkActive(link: SubLink) {
   if (link.soon) return false;
