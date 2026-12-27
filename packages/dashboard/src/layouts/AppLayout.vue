@@ -71,6 +71,7 @@
         </RouterLink>
 
         <RouterLink
+          v-if="canOpen(auth, '/app/analytics')"
           to="/app/analytics?tab=live"
           class="relative w-10 h-10 rounded-full bg-white border border-stone-200/90 hover:border-accent hover:text-accent-ink flex items-center justify-center text-stone-600 shrink-0 transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           :title="liveCallsTitle"
@@ -104,7 +105,7 @@
       <!-- RAIL 1: Circular Icon Rail (Desktop) -->
       <aside class="hidden lg:flex flex-col items-center gap-1.5 pt-1 w-[72px] shrink-0 sticky top-14 h-[calc(100vh-4.5rem)]">
         <RouterLink
-          v-for="mod in iconModules"
+          v-for="mod in modules"
           :key="mod.id"
           :to="isModuleSoon(mod) ? route.fullPath : mod.to"
           :title="mod.label"
@@ -219,7 +220,7 @@
         </form>
         <div class="space-y-1">
           <RouterLink
-            v-for="mod in iconModules"
+            v-for="mod in modules"
             :key="mod.id"
             :to="isModuleSoon(mod) ? route.fullPath : mod.to"
             @click="isModuleSoon(mod) ? comingSoon(mod.label) : (mobileOpen = false)"
@@ -346,6 +347,7 @@ import { useSoftphoneStore } from '../stores/softphone';
 import { useRealtimeStore } from '../stores/realtime';
 import { useToast } from '../composables/useToast';
 import { apiFetch } from '../api/client';
+import { canOpen } from '../router/access';
 import type { VideoCall } from '../views/video/video';
 
 const auth = useAuthStore();
@@ -496,6 +498,15 @@ const iconModules: NavModule[] = [
   },
 ];
 
+// Chỉ hiện mục mà vai trò này dùng được; phân hệ không còn mục nào thì ẩn luôn.
+const modules = computed(() => iconModules.flatMap((m) => {
+  if (!m.groups.length) return [m];
+  const groups = m.groups
+    .map((g) => ({ ...g, items: g.items.filter((i) => canOpen(auth, i.path, i.tab)) }))
+    .filter((g) => g.items.length);
+  return groups.length ? [{ ...m, groups }] : [];
+}));
+
 function isSubLinkActive(link: SubLink) {
   if (link.soon) return false;
   if (link.exact ? route.path !== link.path : !route.path.startsWith(link.path)) return false;
@@ -505,11 +516,11 @@ function isSubLinkActive(link: SubLink) {
 }
 
 const activeModule = computed(() => {
-  if (route.path === '/app') return iconModules[0];
+  if (route.path === '/app') return modules.value[0];
   return (
-    iconModules.find((m) => m.groups.some((g) => g.items.some(isSubLinkActive))) ??
-    iconModules.find((m) => m.groups.some((g) => g.items.some((i) => !i.soon && route.path.startsWith(i.path)))) ??
-    iconModules[0]
+    modules.value.find((m) => m.groups.some((g) => g.items.some(isSubLinkActive))) ??
+    modules.value.find((m) => m.groups.some((g) => g.items.some((i) => !i.soon && route.path.startsWith(i.path)))) ??
+    modules.value[0]
   );
 });
 // Phân hệ chưa có mục nào dùng được thì cả phân hệ báo "sắp ra mắt"

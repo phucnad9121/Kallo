@@ -86,6 +86,8 @@ import { computed, onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 import { useRealtimeStore } from '../stores/realtime';
 import { useSoftphoneStore } from '../stores/softphone';
+import { useAuthStore } from '../stores/auth';
+import { canOpen } from '../router/access';
 import { api, apiFetch } from '../api/client';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -103,6 +105,7 @@ interface CallLog {
 
 const rt = useRealtimeStore();
 const sp = useSoftphoneStore();
+const auth = useAuthStore();
 const extCount = ref(0);
 const queueCount = ref(0);
 const callTotal = ref(0);
@@ -154,12 +157,14 @@ const services = computed(() => [
 ]);
 
 
-const quickLinks = [
+const quickLinks = computed(() => [
   { to: '/app/settings?tab=extensions', title: 'Máy nhánh', icon: 'fa-solid fa-phone-volume' },
   { to: '/app/settings?tab=queues', title: 'Hàng đợi', icon: 'fa-solid fa-users-line' },
   { to: '/app/calls', title: 'Lịch sử & Ghi âm', icon: 'fa-solid fa-microphone-lines' },
   { to: '/app/analytics?tab=live', title: 'Giám sát trực tiếp', icon: 'fa-solid fa-tower-broadcast' },
-];
+  { to: '/app/workspace', title: 'Bàn làm việc', icon: 'fa-solid fa-headset' },
+  { to: '/app/video', title: 'Gọi video', icon: 'fa-solid fa-video' },
+].filter((q) => canOpen(auth, q.to)).slice(0, 4));
 
 const { loading, loaded, error, load: loadSummary } = useLoad(async () => {
   apiOk.value = (await apiFetch<{ status: string }>('/health').catch(() => ({ status: 'down' }))).status === 'ok';

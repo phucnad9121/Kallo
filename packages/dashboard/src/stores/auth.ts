@@ -12,11 +12,15 @@ export const useAuthStore = defineStore('auth', () => {
   // computed chỉ theo dõi token (Date.now() không reactive), nên hạn token được kiểm tra
   // lại trong checkExpiry() mỗi lần chuyển trang / quay lại tab.
   const isAuthenticated = computed(() => !!token.value);
-  // ID người dùng (trường sub của JWT), để nhận ra cuộc gọi video do chính mình tạo.
-  const userId = computed(() => {
-    try { return String(JSON.parse(atob(token.value!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || ''); }
-    catch { return ''; }
+  const claims = computed<{ sub?: string; tenant_id?: string; role?: string }>(() => {
+    try { return JSON.parse(atob(token.value!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); }
+    catch { return {}; }
   });
+  // ID người dùng (trường sub của JWT), để nhận ra cuộc gọi video do chính mình tạo.
+  const userId = computed(() => String(claims.value.sub || ''));
+  const isAdmin = computed(() => role.value === 'admin');
+  // Chỉ quản trị viên của tenant "default" (nhà vận hành) quản lý được danh sách doanh nghiệp.
+  const platform = computed(() => claims.value.tenant_id === 'default' && claims.value.role === 'admin');
 
   // Token hết hạn (JWT backend sống 24h) hoặc hỏng: xoá phiên, buộc đăng nhập lại.
   function checkExpiry(): boolean {
@@ -53,5 +57,5 @@ export const useAuthStore = defineStore('auth', () => {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') checkExpiry();
   });
-  return { token, role, email, userId, isAuthenticated, checkExpiry, login, logout };
+  return { token, role, email, userId, isAdmin, platform, isAuthenticated, checkExpiry, login, logout };
 });

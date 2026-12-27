@@ -40,9 +40,11 @@
       <span>{{ error }}</span>
     </div>
 
+    <ReadOnlyNote />
+
     <!-- Bento 12-Col Layout -->
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-      <div class="lg:col-span-4">
+      <div v-if="auth.isAdmin" class="lg:col-span-4">
         <BaseCard
           title="Cấp phát máy nhánh mới"
           icon="fa-solid fa-plus"
@@ -69,7 +71,7 @@
         </BaseCard>
       </div>
 
-      <div class="lg:col-span-8">
+      <div :class="auth.isAdmin ? 'lg:col-span-8' : 'lg:col-span-12'">
         <BaseCard
           title="Danh sách máy nhánh"
           :subtitle="`Hiển thị ${filtered.length} / ${items.length} máy nhánh`"
@@ -102,14 +104,14 @@
               <BaseBadge :tone="ext.active ? 'success' : 'neutral'" :icon="ext.active ? 'fa-solid fa-circle-check' : 'fa-solid fa-circle-minus'">
                 {{ ext.active ? 'Hoạt động' : 'Tắt' }}
               </BaseBadge>
-              <IconButton danger class="ml-auto" icon="fa-solid fa-trash" :label="`Xóa máy nhánh ${ext.number}`" @click="onDelete(ext)" />
+              <IconButton v-if="auth.isAdmin" danger class="ml-auto" icon="fa-solid fa-trash" :label="`Xóa máy nhánh ${ext.number}`" @click="onDelete(ext)" />
             </li>
           </ul>
           <EmptyState
             v-else
             icon="fa-solid fa-phone-slash"
             :title="items.length ? 'Không tìm thấy máy nhánh phù hợp' : 'Chưa có máy nhánh nào'"
-            :description="items.length ? 'Thử thay đổi từ khóa tìm kiếm.' : 'Điền số máy nhánh ở khung Cấp phát máy nhánh mới để tạo máy đầu tiên.'"
+            :description="items.length ? 'Thử thay đổi từ khóa tìm kiếm.' : auth.isAdmin ? 'Điền số máy nhánh ở khung Cấp phát máy nhánh mới để tạo máy đầu tiên.' : 'Quản trị viên chưa tạo máy nhánh nào.'"
           />
         </BaseCard>
       </div>
@@ -120,6 +122,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { api, errorText } from '../api/client';
+import { useAuthStore } from '../stores/auth';
+import ReadOnlyNote from '../components/ui/ReadOnlyNote.vue';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -136,6 +140,7 @@ interface Extension {
   active: boolean;
 }
 
+const auth = useAuthStore();
 const items = ref<Extension[]>([]);
 const number = ref('');
 const displayName = ref('');

@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import { useToast } from '../composables/useToast';
+import { canOpen, startPage } from './access';
 import AppLayout from '../layouts/AppLayout.vue';
 import LandingView from '../views/LandingView.vue';
 import LoginView from '../views/LoginView.vue';
@@ -59,7 +61,11 @@ router.beforeEach((to) => {
     return { name: 'login' };
   }
   if (to.name === 'login' && auth.isAuthenticated) {
-    return { name: 'home' };
+    return startPage(auth.role);
+  }
+  if (!to.meta.public && !canOpen(auth, to.path, to.query.tab)) {
+    useToast().show('Tài khoản của bạn không có quyền mở trang này', 'fa-solid fa-lock');
+    return startPage(auth.role);
   }
   return true;
 });

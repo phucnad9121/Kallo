@@ -1,8 +1,9 @@
 <template>
   <div class="space-y-6">
     <PageHeader title="Ring Group" icon="fa-solid fa-people-group" subtitle="Một số nội bộ 700-799 đổ chuông nhiều máy nhánh: cùng lúc hoặc lần lượt." />
+    <ReadOnlyNote />
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-      <BaseCard class="lg:col-span-5" :title="editing ? `Sửa nhóm ${form.number}` : 'Tạo ring group'" icon="fa-solid fa-users-viewfinder">
+      <BaseCard v-if="auth.isAdmin" class="lg:col-span-5" :title="editing ? `Sửa nhóm ${form.number}` : 'Tạo ring group'" icon="fa-solid fa-users-viewfinder">
         <form class="space-y-3.5" @submit.prevent="save">
           <div class="grid grid-cols-3 gap-2">
             <BaseInput v-model="form.number" label="Số nhóm" placeholder="701" :disabled="editing" required />
@@ -33,7 +34,7 @@
         </form>
       </BaseCard>
 
-      <BaseCard class="lg:col-span-7" title="Danh sách ring group" icon="fa-solid fa-list" no-padding>
+      <BaseCard :class="auth.isAdmin ? 'lg:col-span-7' : 'lg:col-span-12'" title="Danh sách ring group" icon="fa-solid fa-list" no-padding>
         <table v-if="groups.length" class="w-full text-sm text-left">
           <thead class="bg-[#FAFAF9] text-xs text-stone-500 uppercase border-b border-stone-100">
             <tr>
@@ -49,8 +50,8 @@
               <td class="px-5 py-3"><BaseBadge tone="neutral">{{ g.strategy === 'hunt' ? 'Lần lượt' : 'Cùng lúc' }} · {{ g.ring_timeout }}s</BaseBadge></td>
               <td class="px-5 py-3 font-mono text-stone-600">{{ g.members.join(', ') }}</td>
               <td class="px-5 py-3 text-right whitespace-nowrap">
-                <BaseButton variant="ghost" size="sm" icon="fa-solid fa-pen" @click="edit(g)" />
-                <BaseButton variant="danger" size="sm" icon="fa-solid fa-trash" @click="remove(g.number)" />
+                <BaseButton v-if="auth.isAdmin" variant="ghost" size="sm" icon="fa-solid fa-pen" aria-label="Sửa" title="Sửa" @click="edit(g)" />
+                <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-trash" aria-label="Xóa" title="Xóa" @click="remove(g.number)" />
               </td>
             </tr>
           </tbody>
@@ -66,6 +67,8 @@
 import { onMounted, reactive, ref } from 'vue';
 import { api, apiFetch } from '../../api/client';
 import { useToast } from '../../composables/useToast';
+import { useAuthStore } from '../../stores/auth';
+import ReadOnlyNote from '../../components/ui/ReadOnlyNote.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import BaseCard from '../../components/ui/BaseCard.vue';
 import BaseButton from '../../components/ui/BaseButton.vue';
@@ -78,6 +81,7 @@ import { useLoad } from '../../composables/useLoad';
 
 interface RingGroup { number: string; name: string; strategy: 'ringall' | 'hunt'; ring_timeout: number; members: string[] }
 const { show } = useToast();
+const auth = useAuthStore();
 const ERROR_VI: Record<string, string> = {
   'number must be 700-799': 'Số nhóm phải từ 700 đến 799',
   'members must have 1-32 extensions': 'Chọn từ 1 đến 32 máy nhánh',
