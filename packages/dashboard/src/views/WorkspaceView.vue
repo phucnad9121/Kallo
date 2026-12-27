@@ -40,10 +40,22 @@
     <div class="workspace-columns grid grid-cols-1 gap-4 items-start lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px] 2xl:grid-cols-[270px_minmax(0,1fr)_320px]">
       <aside aria-label="Danh sách khách hàng" class="workspace-directory order-2 xl:order-1 min-w-0 bg-white border border-stone-200 rounded-3xl overflow-hidden flex flex-col xl:sticky xl:top-5">
         <div class="shrink-0 p-4 border-b border-stone-100 space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-semibold text-stone-900">Khách hàng</h2>
-            <span class="text-xs text-stone-500">{{ filteredCustomers.length }} / {{ customers.length }}</span>
+          <!-- Cuộc nhỡ là việc chung của cả nhóm, không thuộc hồ sơ khách đang mở. -->
+          <div class="flex gap-1 p-1 bg-stone-100/80 rounded-2xl">
+            <button
+              v-for="d in directoryTabs"
+              :key="d.id"
+              type="button"
+              :aria-pressed="directory === d.id"
+              class="flex-1 px-1.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              :class="directory === d.id ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-900'"
+              @click="directory = d.id"
+            >
+              {{ d.label }}
+              <span v-if="d.id === 'callbacks' && missedCount" class="rounded-full bg-amber-100 text-amber-800 px-1.5 py-0.5">{{ missedCount }}</span>
+            </button>
           </div>
+          <template v-if="directory === 'customers'">
           <div class="relative">
             <i class="fa-solid fa-magnifying-glass text-xs text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
             <input
@@ -65,9 +77,29 @@
               {{ t }}
             </button>
           </div>
+          <div class="text-xs text-stone-500">{{ filteredCustomers.length }} / {{ customers.length }} khách</div>
+          </template>
+          <div v-else class="flex items-center justify-between gap-2 text-xs text-stone-500">
+            <span>Mới nhất ở trên</span>
+            <button type="button" class="font-semibold text-accent-ink hover:underline" :disabled="callbacksLoading" @click="loadCallbacks">Làm mới</button>
+          </div>
         </div>
 
-        <div tabindex="0" aria-label="Cuộn danh sách khách hàng" class="workspace-customer-list divide-y divide-stone-100 max-h-80 xl:max-h-[calc(100dvh-21rem)] overflow-y-auto">
+        <div v-if="directory === 'callbacks'" tabindex="0" aria-label="Danh sách cuộc nhỡ cần gọi lại" class="workspace-customer-list max-h-80 xl:max-h-[calc(100dvh-21rem)] overflow-y-auto">
+          <CallbackQueue
+            :items="pendingCallbacks"
+            :loaded="callbacksLoaded"
+            :loading="callbacksLoading"
+            :error="callbacksError"
+            :completing="completing"
+            @retry="loadCallbacks"
+            @select="selectedId = $event"
+            @call="callBack"
+            @complete="completeCallbacks"
+          />
+        </div>
+
+        <div v-else tabindex="0" aria-label="Cuộn danh sách khách hàng" class="workspace-customer-list divide-y divide-stone-100 max-h-80 xl:max-h-[calc(100dvh-21rem)] overflow-y-auto">
           <div
             v-for="c in filteredCustomers"
             :key="c.id"
@@ -181,7 +213,6 @@
             >
               <i :class="tab.icon" class="hidden sm:inline"></i>
               {{ tab.label }}
-              <span v-if="tab.id === 'callbacks' && pendingCallbacks.length" class="rounded-full bg-amber-100 text-amber-800 px-1.5 py-0.5 text-[11px]">{{ pendingCallbacks.length }}</span>
             </button>
           </nav>
 
@@ -262,51 +293,6 @@
               title="Chưa có lịch sử cuộc gọi"
               description="Các cuộc gọi giữa tổng đài và số này sẽ tự động hiển thị tại đây."
             />
-          </BaseCard>
-          <!-- Missed-call Callbacks Card -->
-          <BaseCard
-            v-if="activePanel === 'callbacks'"
-            class="!h-auto"
-            title="Cuộc gọi nhỡ cần gọi lại"
-            :subtitle="callbacksLoaded ? `${pendingCallbacks.length} cuộc gọi nhỡ chưa xử lý` : ''"
-            icon="fa-solid fa-phone-volume"
-          >
-            <template #actions>
-              <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" @click="loadCallbacks">
-                Làm mới
-              </BaseButton>
-            </template>
-
-            <div v-if="pendingCallbacks.length" class="workspace-record-list space-y-2 max-h-56 overflow-auto pr-1">
-              <div
-                v-for="cb in pendingCallbacks"
-                :key="cb.call_id"
-                class="p-3 rounded-2xl bg-stone-50 border border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs"
-              >
-                <div class="min-w-0">
-                  <div class="font-bold text-stone-900">
-                    {{ partyLabel(cb.caller) }}
-                    <span class="text-[11px] font-sans font-medium text-amber-700 ml-1">{{ dispositionLook(cb.disposition).label }}</span>
-                  </div>
-                  <div class="text-[11px] text-stone-500 mt-0.5">{{ dateTime(cb.missed_at) }}</div>
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <BaseButton v-if="hasNumber(cb.caller)" size="sm" icon="fa-solid fa-phone" :loading="sp.pendingTarget === cb.caller" :disabled="callBusy" @click="callNumber(cb.caller)">{{ sp.pendingTarget === cb.caller ? 'Đang kết nối...' : 'Gọi lại' }}</BaseButton>
-                  <button
-                    type="button"
-                    :disabled="completing === cb.call_id"
-                    @click="completeCallback(cb.call_id)"
-                    title="Đánh dấu đã gọi lại"
-                    aria-label="Đánh dấu đã gọi lại" class="w-9 h-9 rounded-full bg-white border border-stone-200 hover:border-accent hover:text-accent-ink text-stone-500 flex items-center justify-center transition"
-                  >
-                    <i class="fa-solid fa-check text-xs"></i>
-                  </button>
-                </div>
-                <p v-if="sp.dialIssue?.target === cb.caller" role="alert" class="basis-full text-xs text-red-700"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ sp.dialIssue.message }}</p>
-              </div>
-            </div>
-            <LoadState v-else-if="!callbacksLoaded" :error="callbacksError" :loading="callbacksLoading" @retry="loadCallbacks" />
-            <p v-else class="text-xs text-stone-400 italic">Không có cuộc gọi nhỡ nào đang chờ gọi lại.</p>
           </BaseCard>
         </template>
         <LoadState v-else-if="customersLoading || customersFailed" :error="customerError" :loading="customersLoading" @retry="loadCustomers" />
@@ -581,7 +567,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { storeToRefs } from 'pinia';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { apiFetch, errorText } from '../api/client';
 import { agentName } from '../composables/useAgentNames';
 import { useAuthStore } from '../stores/auth';
@@ -600,6 +586,8 @@ import LoadState from '../components/ui/LoadState.vue';
 import { useLoad } from '../composables/useLoad';
 import { useToast } from '../composables/useToast';
 import AudioStatusPanel from '../components/AudioStatusPanel.vue';
+import CallbackQueue from '../components/CallbackQueue.vue';
+import { groupMissed, type CallbackItem } from '../components/callbacks';
 
 interface CallLog {
   id: string;
@@ -608,15 +596,6 @@ interface CallLog {
   disposition: string;
   duration: number;
   ended_at: string;
-}
-
-interface CallbackItem {
-  call_id: string;
-  caller: string;
-  callee: string;
-  disposition: string;
-  missed_at: string;
-  status: string;
 }
 
 const keypad = [
@@ -663,11 +642,17 @@ const showTransfer = ref(false);
 const transferTo = ref('');
 const showKeypad = ref(false);
 const phonePane = ref<HTMLElement>();
-const activePanel = ref<'notes' | 'history' | 'callbacks'>('notes');
+const activePanel = ref<'notes' | 'history'>('notes');
+const route = useRoute();
+const directory = ref<'customers' | 'callbacks'>(route.query.view === 'callbacks' ? 'callbacks' : 'customers');
+const directoryTabs = [
+  { id: 'customers', label: 'Khách hàng' },
+  { id: 'callbacks', label: 'Cần gọi lại' },
+] as const;
+const missedCount = computed(() => groupMissed(pendingCallbacks.value).length);
 const activityTabs = [
   { id: 'notes', label: 'Ghi chú', icon: 'fa-regular fa-note-sticky' },
   { id: 'history', label: 'Lịch sử gọi', icon: 'fa-solid fa-clock-rotate-left' },
-  { id: 'callbacks', label: 'Cần gọi lại', icon: 'fa-solid fa-phone-volume' },
 ] as const;
 
 
@@ -890,16 +875,22 @@ const { loading: callbacksLoading, loaded: callbacksLoaded, error: callbacksErro
 });
 
 const completing = ref('');
-async function completeCallback(callId: string) {
-  completing.value = callId;
+async function completeCallbacks(key: string, ids: string[]) {
+  completing.value = key;
   try {
-    await apiFetch(`/callbacks/${encodeURIComponent(callId)}/complete`, { method: 'POST' });
-    await loadCallbacks();
+    await Promise.all(ids.map((id) => apiFetch(`/callbacks/${encodeURIComponent(id)}/complete`, { method: 'POST' })));
   } catch (e) {
     useToast().show(`Chưa đánh dấu được. ${errorText(e)}`, 'fa-solid fa-triangle-exclamation');
   } finally {
+    await loadCallbacks();
     completing.value = '';
   }
+}
+// Gọi lại thì mở luôn hồ sơ người đó để ghi chú.
+function callBack(num: string) {
+  const known = findByPhone(num);
+  if (known) selectedId.value = known.id;
+  void callNumber(num);
 }
 
 watch(() => selectedCustomer.value?.id, () => {
