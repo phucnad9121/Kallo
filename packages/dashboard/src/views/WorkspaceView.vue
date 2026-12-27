@@ -409,6 +409,8 @@
                 <div class="grid grid-cols-3 gap-2">
                   <button
                     type="button"
+                    title="Alt + M"
+                    aria-keyshortcuts="Alt+M"
                     @click="sp.toggleMute()"
                     class="py-2.5 rounded-2xl border text-xs font-semibold flex flex-col items-center gap-1 transition"
                     :class="sp.activeCall.muted ? 'bg-accent border-accent text-white' : 'bg-white border-stone-200 text-stone-700 hover:border-accent hover:text-accent-ink'"
@@ -419,6 +421,8 @@
 
                   <button
                     type="button"
+                    title="Alt + H"
+                    aria-keyshortcuts="Alt+H"
                     @click="sp.toggleHold()"
                     class="py-2.5 rounded-2xl border text-xs font-semibold flex flex-col items-center gap-1 transition"
                     :class="sp.activeCall.held ? 'bg-accent border-accent text-white' : 'bg-white border-stone-200 text-stone-700 hover:border-accent hover:text-accent-ink'"

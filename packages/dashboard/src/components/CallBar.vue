@@ -14,14 +14,16 @@
     <div class="flex items-center gap-2">
       <IconButton
         :icon="call.muted ? 'fa-solid fa-microphone-slash' : 'fa-solid fa-microphone'"
-        :label="call.muted ? 'Bật mic' : 'Tắt mic'"
+        :label="call.muted ? 'Bật mic (Alt + M)' : 'Tắt mic (Alt + M)'"
+        aria-keyshortcuts="Alt+M"
         :aria-pressed="call.muted"
         :class="{ '!bg-accent !border-accent !text-white': call.muted }"
         @click="sp.toggleMute()"
       />
       <IconButton
         :icon="call.held ? 'fa-solid fa-play' : 'fa-solid fa-pause'"
-        :label="call.held ? 'Tiếp tục' : 'Giữ máy'"
+        :label="call.held ? 'Tiếp tục (Alt + H)' : 'Giữ máy (Alt + H)'"
+        aria-keyshortcuts="Alt+H"
         :aria-pressed="call.held"
         :disabled="!answered"
         class="disabled:opacity-40"
