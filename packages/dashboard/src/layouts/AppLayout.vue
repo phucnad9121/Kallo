@@ -561,6 +561,7 @@ watch(() => rt.connected, async (on) => {
 
 onMounted(() => {
   rt.connect();
+  void sp.autoConnect();
 });
 </script>
 
