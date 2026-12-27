@@ -2,7 +2,8 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { VoiceSDK } from '../../../sdk/src/voice-sdk';
 import type { CallInfo, VoiceToken, VoiceConnectionState, VoiceMediaStats } from '../../../sdk/src/types';
-import { apiFetch } from '../api/client';
+import { apiFetch, errorText } from '../api/client';
+import { useToast } from '../composables/useToast';
 
 export const useSoftphoneStore = defineStore('softphone', () => {
   const sdk = new VoiceSDK();
@@ -277,13 +278,20 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   }
 
   async function setAgentStatus(status: 'available' | 'break') {
+    const before = agentStatus.value;
     agentStatus.value = status;
     const ext = extension.value.trim();
     if (!ext) return;
-    await apiFetch('/agents/status', {
-      method: 'POST',
-      body: JSON.stringify({ extension: ext, status }),
-    }).catch(() => undefined);
+    try {
+      await apiFetch('/agents/status', {
+        method: 'POST',
+        body: JSON.stringify({ extension: ext, status }),
+      });
+    } catch (e) {
+      // Máy chủ chưa nhận: trả nút về trạng thái cũ để không hiện sai so với tổng đài.
+      agentStatus.value = before;
+      useToast().show(`Chưa đổi được trạng thái. ${errorText(e)}`, 'fa-solid fa-triangle-exclamation');
+    }
   }
 
   return {

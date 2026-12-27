@@ -51,6 +51,7 @@
               </tr>
             </tbody>
           </table>
+          <LoadState v-else-if="!loaded" :error="error" :loading="loading" @retry="load" />
           <EmptyState v-else icon="fa-solid fa-tower-cell" title="Chưa có SIP Trunk" />
         </BaseCard>
         <BaseCard v-if="trunks.length" title="pjsip.conf sinh ra" icon="fa-solid fa-code">
@@ -70,7 +71,7 @@
             <option value="mobile">Di động SIP</option>
           </BaseSelect>
           <BaseSelect v-model="didForm.trunk" label="SIP Trunk">
-            <option value="" disabled>{{ trunks.length ? 'Chọn trunk' : 'Chưa có trunk' }}</option>
+            <option value="" disabled>{{ trunks.length || !loaded ? 'Chọn trunk' : 'Chưa có trunk' }}</option>
             <option v-for="t in trunks" :key="t.name" :value="t.name">{{ t.name }}</option>
           </BaseSelect>
           <BaseButton type="submit" icon="fa-solid fa-plus" class="w-full" :disabled="!trunks.length">Thêm đầu số</BaseButton>
@@ -100,11 +101,15 @@
             </tr>
           </tbody>
         </table>
+        <LoadState v-else-if="!loaded" :error="error" :loading="loading" @retry="load" />
         <EmptyState v-else icon="fa-solid fa-hashtag" :title="trunks.length ? 'Chưa có đầu số' : 'Cần thêm SIP Trunk trước'" />
       </BaseCard>
     </div>
 
     <!-- Định tuyến vào / ra -->
+    <BaseCard v-else-if="!loaded" title="Định tuyến" icon="fa-solid fa-route">
+      <LoadState :error="error" :loading="loading" @retry="load" />
+    </BaseCard>
     <template v-else>
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
         <BaseCard title="Định tuyến vào" icon="fa-solid fa-arrow-right-to-bracket">
@@ -183,6 +188,8 @@ import BaseBadge from '../../components/ui/BaseBadge.vue';
 import BaseInput from '../../components/ui/BaseInput.vue';
 import BaseSelect from '../../components/ui/BaseSelect.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
+import LoadState from '../../components/ui/LoadState.vue';
+import { useLoad } from '../../composables/useLoad';
 
 interface Trunk { name: string; provider: string; host: string; port: number; auth_mode: 'ip' | 'register'; codecs: string }
 interface Did { number: string; kind: 'hotline' | 'fixed' | 'mobile'; trunk: string }
@@ -244,16 +251,17 @@ function errMsg(e: unknown) {
   return ERROR_VI[key] || key;
 }
 
-async function load() {
+const { loading, loaded, error, load } = useLoad(async () => {
   const [t, d, i, o, p, q, x, g] = await Promise.all([
-    apiFetch<Trunk[]>('/pbx/trunks').catch(() => []),
-    apiFetch<Did[]>('/pbx/dids').catch(() => []),
-    apiFetch<Inbound[]>('/pbx/routes/inbound').catch(() => []),
-    apiFetch<Outbound[]>('/pbx/routes/outbound').catch(() => []),
-    apiFetch<{ pjsip: string; extensions: string }>('/pbx/config-preview').catch(() => ({ pjsip: '', extensions: '' })),
-    api.listQueues<{ id: string; name: string }[]>().catch(() => []),
-    api.listExtensions<{ id: string; number: string; display_name: string }[]>().catch(() => []),
-    apiFetch<{ number: string; name: string }[]>('/pbx/ring-groups').catch(() => []),
+    apiFetch<Trunk[]>('/pbx/trunks'),
+    apiFetch<Did[]>('/pbx/dids'),
+    apiFetch<Inbound[]>('/pbx/routes/inbound'),
+    apiFetch<Outbound[]>('/pbx/routes/outbound'),
+    // Bản xem trước chỉ để tham khảo: lỗi thì hiện rõ trong khung, không chặn cả trang.
+    apiFetch<{ pjsip: string; extensions: string }>('/pbx/config-preview').catch(() => ({ pjsip: 'Không tải được bản xem trước.', extensions: 'Không tải được bản xem trước.' })),
+    api.listQueues<{ id: string; name: string }[]>(),
+    api.listExtensions<{ id: string; number: string; display_name: string }[]>(),
+    apiFetch<{ number: string; name: string }[]>('/pbx/ring-groups'),
   ]);
   ringGroups.value = g || [];
   trunks.value = t || [];
@@ -267,7 +275,7 @@ async function load() {
   didForm.trunk ||= trunks.value[0]?.name || '';
   outForm.trunk ||= trunks.value[0]?.name || '';
   inForm.did ||= dids.value[0]?.number || '';
-}
+});
 
 async function send(path: string, method: string, body?: object, ok?: string) {
   try {

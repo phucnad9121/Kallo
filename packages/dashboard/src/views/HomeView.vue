@@ -14,8 +14,8 @@
         </span>
         <div class="min-w-0">
           <div class="text-[13px] font-medium text-stone-500">{{ t.label }}</div>
-          <div class="text-2xl font-bold font-mono text-stone-900 leading-tight">{{ t.value }}</div>
-          <div class="text-xs text-stone-500">{{ t.note }}</div>
+          <div class="text-2xl font-bold font-mono text-stone-900 leading-tight">{{ loaded ? t.value : '–' }}</div>
+          <div class="text-xs text-stone-500">{{ loaded ? t.note : error ? 'Không tải được' : 'Đang tải...' }}</div>
         </div>
       </div>
     </div>
@@ -23,7 +23,8 @@
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-12 items-start">
       <!-- Lưu lượng cuộc gọi hôm nay theo giờ -->
       <BaseCard class="lg:col-span-8" title="Lưu lượng cuộc gọi hôm nay" icon="fa-solid fa-chart-column">
-        <EmptyState v-if="!todayCalls.length" icon="fa-solid fa-chart-column" title="Hôm nay chưa có cuộc gọi nào" description="Biểu đồ theo giờ sẽ hiện ngay khi có cuộc gọi đầu tiên." />
+        <LoadState v-if="!loaded" :error="error" :loading="loading" @retry="loadSummary" />
+        <EmptyState v-else-if="!todayCalls.length" icon="fa-solid fa-chart-column" title="Hôm nay chưa có cuộc gọi nào" description="Biểu đồ theo giờ sẽ hiện ngay khi có cuộc gọi đầu tiên." />
         <template v-else>
         <div class="flex flex-wrap gap-4 text-xs text-stone-500 mb-4">
           <span v-for="d in directions" :key="d.key" class="inline-flex items-center gap-1.5">
@@ -91,6 +92,8 @@ import BaseButton from '../components/ui/BaseButton.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
+import LoadState from '../components/ui/LoadState.vue';
+import { useLoad } from '../composables/useLoad';
 
 type Dir = 'inbound' | 'outbound' | 'internal';
 interface CallLog {
@@ -158,25 +161,24 @@ const quickLinks = [
   { to: '/app/analytics?tab=live', title: 'Giám sát trực tiếp', icon: 'fa-solid fa-tower-broadcast' },
 ];
 
-async function loadSummary() {
+const { loading, loaded, error, load: loadSummary } = useLoad(async () => {
+  apiOk.value = (await apiFetch<{ status: string }>('/health').catch(() => ({ status: 'down' }))).status === 'ok';
   const midnight = new Date();
   midnight.setHours(0, 0, 0, 0);
-  const none = { items: [] as CallLog[], total: 0 };
+  type CallPage = { items: CallLog[]; total: number };
   const since = encodeURIComponent(midnight.toISOString());
-  const [exts, queues, all, today, health] = await Promise.all([
-    api.listExtensions<unknown[]>().catch(() => []),
-    api.listQueues<unknown[]>().catch(() => []),
-    apiFetch<typeof none>('/calls?page_size=1').catch(() => none),
-    apiFetch<typeof none>(`/calls?page_size=200&since=${since}`).catch(() => none),
-    apiFetch<{ status: string }>('/health').catch(() => ({ status: 'down' })),
+  const [exts, queues, all, today] = await Promise.all([
+    api.listExtensions<unknown[]>(),
+    api.listQueues<unknown[]>(),
+    apiFetch<CallPage>('/calls?page_size=1'),
+    apiFetch<CallPage>(`/calls?page_size=200&since=${since}`),
   ]);
   extCount.value = exts?.length || 0;
   queueCount.value = queues?.length || 0;
   callTotal.value = all?.total || 0;
   todayTotal.value = today?.total || 0;
-  apiOk.value = health.status === 'ok';
   todayCalls.value = today?.items || [];
-}
+});
 
 onMounted(() => {
   void loadSummary();

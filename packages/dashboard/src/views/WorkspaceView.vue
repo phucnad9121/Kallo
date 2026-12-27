@@ -55,7 +55,7 @@
       </form>
     </BaseCard>
 
-    <div v-if="customerError" role="alert" class="shrink-0 flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 p-3 rounded-2xl">
+    <div v-if="customerError && !customersFailed" role="alert" class="shrink-0 flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 p-3 rounded-2xl">
       <i class="fa-solid fa-circle-exclamation"></i>
       <span>{{ customerError }}</span>
     </div>
@@ -124,7 +124,7 @@
           </div>
 
           <EmptyState
-            v-if="!filteredCustomers.length && !customersLoading"
+            v-if="!filteredCustomers.length && !customersLoading && !customersFailed"
             icon="fa-solid fa-address-book"
             :title="customers.length ? 'Không tìm thấy khách hàng' : 'Danh bạ đang trống'"
             :description="customers.length ? 'Thử từ khóa khác hoặc bấm Thêm khách hàng.' : 'Bấm Thêm khách hàng để tạo hồ sơ đầu tiên.'"
@@ -274,6 +274,7 @@
                 </div>
               </div>
             </div>
+            <LoadState v-else-if="callsError || !callsLoaded" :error="callsError" @retry="loadCustomerCalls" />
             <EmptyState
               v-else
               icon="fa-solid fa-phone-slash"
@@ -286,7 +287,7 @@
             v-if="activePanel === 'callbacks'"
             class="!h-auto"
             title="Cuộc gọi nhỡ cần gọi lại"
-            :subtitle="`${pendingCallbacks.length} cuộc gọi nhỡ chưa xử lý`"
+            :subtitle="callbacksLoaded ? `${pendingCallbacks.length} cuộc gọi nhỡ chưa xử lý` : ''"
             icon="fa-solid fa-phone-volume"
           >
             <template #actions>
@@ -312,6 +313,7 @@
                   <BaseButton v-if="hasNumber(cb.caller)" size="sm" icon="fa-solid fa-phone" :disabled="!!sp.activeCall || !!sp.incomingCall" @click="callNumber(cb.caller)">Gọi lại</BaseButton>
                   <button
                     type="button"
+                    :disabled="completing === cb.call_id"
                     @click="completeCallback(cb.call_id)"
                     title="Đánh dấu đã gọi lại"
                     aria-label="Đánh dấu đã gọi lại" class="w-9 h-9 rounded-full bg-white border border-stone-200 hover:border-accent hover:text-accent-ink text-stone-500 flex items-center justify-center transition"
@@ -321,9 +323,11 @@
                 </div>
               </div>
             </div>
+            <LoadState v-else-if="!callbacksLoaded" :error="callbacksError" :loading="callbacksLoading" @retry="loadCallbacks" />
             <p v-else class="text-xs text-stone-400 italic">Không có cuộc gọi nhỡ nào đang chờ gọi lại.</p>
           </BaseCard>
         </template>
+        <LoadState v-else-if="customersLoading || customersFailed" :error="customerError" :loading="customersLoading" @retry="loadCustomers" />
         <EmptyState v-else icon="fa-solid fa-address-card" title="Chưa có hồ sơ khách hàng" description="Thêm khách hàng để bắt đầu chăm sóc và lưu ghi chú." />
       </section>
 
@@ -603,6 +607,9 @@ import BaseBadge from '../components/ui/BaseBadge.vue';
 import BaseInput from '../components/ui/BaseInput.vue';
 import BaseSelect from '../components/ui/BaseSelect.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
+import LoadState from '../components/ui/LoadState.vue';
+import { useLoad } from '../composables/useLoad';
+import { useToast } from '../composables/useToast';
 import AudioStatusPanel from '../components/AudioStatusPanel.vue';
 
 interface NoteItem {
@@ -659,6 +666,7 @@ const sp = useSoftphoneStore();
 const auth = useAuthStore();
 const customers = ref<Customer[]>([]);
 const customersLoading = ref(true);
+const customersFailed = ref(false);
 const customerError = ref('');
 const savingCustomer = ref(false);
 const savingNote = ref(false);
@@ -670,6 +678,8 @@ const showAddForm = ref(false);
 const newCust = reactive({ name: '', phone: '', company: '', tier: 'Mới' });
 const drafts = useNoteDrafts();
 const customerCalls = ref<CallLog[]>([]);
+const callsLoaded = ref(false);
+const callsError = ref('');
 const pendingCallbacks = ref<CallbackItem[]>([]);
 
 const extInput = ref(sp.extension || '101');
@@ -705,11 +715,14 @@ function noteAuthor(userId: string) {
 
 async function loadCustomers() {
   customerError.value = '';
+  customersLoading.value = true;
+  customersFailed.value = false;
   try {
     await importBrowserCustomers();
     customers.value = (await apiFetch<Customer[]>('/customers')) || [];
     selectedId.value ||= customers.value[0]?.id || '';
   } catch (e) {
+    customersFailed.value = true;
     customerError.value = errorText(e);
   } finally {
     customersLoading.value = false;
@@ -886,24 +899,45 @@ function pressKey(d: string) {
 async function loadCustomerCalls() {
   const phone = selectedCustomer.value?.phone;
   const get = (side: string) => apiFetch<{ items: CallLog[] }>(`/calls?page_size=10&${side}=${encodeURIComponent(phone!)}`)
-    .then((r) => r.items || []).catch(() => []);
-  const rows = phone ? (await Promise.all([get('caller'), get('callee')])).flat() : [];
+    .then((r) => r.items || []);
+  let rows: CallLog[] = [];
+  let failed = '';
+  try {
+    if (phone) rows = (await Promise.all([get('caller'), get('callee')])).flat();
+  } catch (e) {
+    failed = errorText(e);
+  }
   if (phone !== selectedCustomer.value?.phone) return;
+  callsError.value = failed;
+  if (failed) return;
+  callsLoaded.value = true;
   customerCalls.value = [...new Map(rows.map((c) => [c.id, c])).values()]
     .sort((a, b) => b.ended_at.localeCompare(a.ended_at)).slice(0, 10);
 }
 
-async function loadCallbacks() {
-  pendingCallbacks.value = (await apiFetch<CallbackItem[]>('/callbacks?status=pending').catch(() => [])) || [];
-}
+const { loading: callbacksLoading, loaded: callbacksLoaded, error: callbacksError, load: loadCallbacks } = useLoad(async () => {
+  pendingCallbacks.value = (await apiFetch<CallbackItem[]>('/callbacks?status=pending')) || [];
+});
 
+const completing = ref('');
 async function completeCallback(callId: string) {
-  await apiFetch(`/callbacks/${encodeURIComponent(callId)}/complete`, { method: 'POST' }).catch(() => undefined);
-  await loadCallbacks();
+  completing.value = callId;
+  try {
+    await apiFetch(`/callbacks/${encodeURIComponent(callId)}/complete`, { method: 'POST' });
+    await loadCallbacks();
+  } catch (e) {
+    useToast().show(`Chưa đánh dấu được. ${errorText(e)}`, 'fa-solid fa-triangle-exclamation');
+  } finally {
+    completing.value = '';
+  }
 }
 
 watch(() => selectedCustomer.value?.id, () => {
   confirmDelete.value = '';
+  // Đổi khách: bỏ ngay danh sách của khách trước để không đọc nhầm.
+  customerCalls.value = [];
+  callsLoaded.value = false;
+  callsError.value = '';
   void loadCustomerCalls();
 });
 // Tổng đài ghi nhật ký sau khi cuộc gọi kết thúc nên chờ một chút.

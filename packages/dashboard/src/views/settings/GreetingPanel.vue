@@ -3,7 +3,8 @@
     <PageHeader title="Lời chào IVR" icon="fa-solid fa-sitemap" subtitle="Lời chào phát khi khách gọi vào tổng đài trong giờ làm việc (bấm phím 1 vào hàng đợi sales)." />
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
       <BaseCard title="Lời chào hiện tại" icon="fa-solid fa-volume-high">
-        <div class="space-y-4">
+        <LoadState v-if="!loaded" :error="error" :loading="loading" @retry="load" />
+        <div v-else class="space-y-4">
           <div class="flex items-center gap-3">
             <BaseBadge :tone="status.custom ? 'success' : 'neutral'">{{ status.custom ? 'Lời chào riêng' : 'Lời chào mặc định' }}</BaseBadge>
             <span v-if="status.custom" class="text-sm text-stone-500">{{ sizeKB }} KB · cập nhật {{ updated }}</span>
@@ -35,12 +36,14 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { apiFetch, getStoredToken, API_BASE } from '../../api/client';
+import { apiFetch, errorText, getStoredToken, API_BASE } from '../../api/client';
 import { useToast } from '../../composables/useToast';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import BaseCard from '../../components/ui/BaseCard.vue';
 import BaseButton from '../../components/ui/BaseButton.vue';
 import BaseBadge from '../../components/ui/BaseBadge.vue';
+import LoadState from '../../components/ui/LoadState.vue';
+import { useLoad } from '../../composables/useLoad';
 
 const { show } = useToast();
 const status = reactive<{ custom: boolean; size?: number; updated_at?: string }>({ custom: false });
@@ -57,14 +60,19 @@ const ERROR_VI: Record<string, string> = {
 };
 
 function pick(e: Event) { file.value = (e.target as HTMLInputElement).files?.[0] || null; }
-async function load() {
-  Object.assign(status, { custom: false, size: 0, updated_at: '' }, await apiFetch<typeof status>('/pbx/greeting').catch(() => ({})));
+const { loading, loaded, error, load } = useLoad(async () => {
+  Object.assign(status, { custom: false, size: 0, updated_at: '' }, await apiFetch<typeof status>('/pbx/greeting'));
   if (audioUrl.value) URL.revokeObjectURL(audioUrl.value);
   audioUrl.value = '';
-}
+});
 async function preview() {
-  const res = await fetch(`${API_BASE}/pbx/greeting?download=1`, { headers: { Authorization: `Bearer ${getStoredToken()}` } });
-  if (res.ok) audioUrl.value = URL.createObjectURL(await res.blob());
+  try {
+    const res = await fetch(`${API_BASE}/pbx/greeting?download=1`, { headers: { Authorization: `Bearer ${getStoredToken()}` } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+    audioUrl.value = URL.createObjectURL(await res.blob());
+  } catch (e) {
+    show(`Chưa nghe thử được. ${errorText(e)}`, 'fa-solid fa-triangle-exclamation');
+  }
 }
 async function upload() {
   if (!file.value) return;
@@ -83,8 +91,12 @@ async function upload() {
   }
 }
 async function removeGreeting() {
-  await apiFetch('/pbx/greeting', { method: 'DELETE' }).catch(() => undefined);
-  show('Đã quay về lời chào mặc định', 'fa-solid fa-circle-check');
+  try {
+    await apiFetch('/pbx/greeting', { method: 'DELETE' });
+    show('Đã quay về lời chào mặc định', 'fa-solid fa-circle-check');
+  } catch (e) {
+    show(`Chưa đổi được lời chào. ${errorText(e)}`, 'fa-solid fa-triangle-exclamation');
+  }
   await load();
 }
 onMounted(load);

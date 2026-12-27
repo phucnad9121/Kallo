@@ -24,7 +24,7 @@
                 <span v-if="form.members.includes(e.number)" class="font-mono text-xs mr-1">{{ form.members.indexOf(e.number) + 1 }}.</span>{{ e.number }}
               </button>
             </div>
-            <p v-if="!extensions.length" class="text-sm text-stone-400">Chưa có máy nhánh nào.</p>
+            <p v-if="loaded && !extensions.length" class="text-sm text-stone-400">Chưa có máy nhánh nào.</p>
           </div>
           <div class="flex gap-2">
             <BaseButton type="submit" icon="fa-solid fa-floppy-disk" class="flex-1">Lưu nhóm</BaseButton>
@@ -55,6 +55,7 @@
             </tr>
           </tbody>
         </table>
+        <LoadState v-else-if="!loaded" :error="error" :loading="loading" @retry="load" />
         <EmptyState v-else icon="fa-solid fa-people-group" title="Chưa có ring group" />
       </BaseCard>
     </div>
@@ -72,6 +73,8 @@ import BaseBadge from '../../components/ui/BaseBadge.vue';
 import BaseInput from '../../components/ui/BaseInput.vue';
 import BaseSelect from '../../components/ui/BaseSelect.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
+import LoadState from '../../components/ui/LoadState.vue';
+import { useLoad } from '../../composables/useLoad';
 
 interface RingGroup { number: string; name: string; strategy: 'ringall' | 'hunt'; ring_timeout: number; members: string[] }
 const { show } = useToast();
@@ -99,14 +102,14 @@ function toggle(n: string) {
 function reset() { Object.assign(form, blank()); editing.value = false; }
 function edit(g: RingGroup) { Object.assign(form, { ...g, ring_timeout: String(g.ring_timeout), members: [...g.members] }); editing.value = true; }
 
-async function load() {
+const { loading, loaded, error, load } = useLoad(async () => {
   const [g, x] = await Promise.all([
-    apiFetch<RingGroup[]>('/pbx/ring-groups').catch(() => []),
-    api.listExtensions<{ id: string; number: string }[]>().catch(() => []),
+    apiFetch<RingGroup[]>('/pbx/ring-groups'),
+    api.listExtensions<{ id: string; number: string }[]>(),
   ]);
   groups.value = g || [];
   extensions.value = x || [];
-}
+});
 async function save() {
   try {
     await apiFetch(`/pbx/ring-groups/${form.number.trim()}`, {

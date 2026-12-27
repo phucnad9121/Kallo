@@ -8,7 +8,9 @@
 
     <div class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
       <BaseCard class="lg:col-span-7" title="Khung giờ làm việc" icon="fa-solid fa-clock">
-        <form @submit.prevent="onSave" class="space-y-4">
+        <!-- Chưa tải được thì không hiện form: lưu lúc này sẽ ghi đè cấu hình thật bằng giá trị mẫu. -->
+        <LoadState v-if="!loaded" :error="error" :loading="loading" @retry="load" />
+        <form v-else @submit.prevent="onSave" class="space-y-4">
           <div class="flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80">
             <div>
               <div class="text-xs font-semibold text-stone-800">Kích hoạt kiểm tra giờ làm việc</div>
@@ -37,12 +39,16 @@
             <span v-if="savedMsg" class="text-xs font-semibold text-green-700">
               <i class="fa-solid fa-circle-check mr-1"></i>{{ savedMsg }}
             </span>
+            <span v-if="saveError" role="alert" class="text-xs font-semibold text-red-700">
+              <i class="fa-solid fa-circle-exclamation mr-1"></i>{{ saveError }}
+            </span>
           </div>
         </form>
       </BaseCard>
 
       <BaseCard class="lg:col-span-5" title="Hộp thư thoại & Chuyển tiếp" icon="fa-solid fa-voicemail">
-        <div class="space-y-3 text-xs text-stone-600">
+        <LoadState v-if="!loaded" :error="error" :loading="loading" @retry="load" />
+        <div v-else class="space-y-3 text-xs text-stone-600">
           <div class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 space-y-1">
             <div class="font-semibold text-stone-800">Đầu số Voicemail nội bộ</div>
             <div class="font-mono text-stone-500">Bấm 1901 để nghe hộp thư {{ form.voicemail_box }}</div>
@@ -59,12 +65,14 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue';
-import { apiFetch } from '../../api/client';
+import { apiFetch, errorText } from '../../api/client';
+import { useLoad } from '../../composables/useLoad';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import BaseCard from '../../components/ui/BaseCard.vue';
 import BaseButton from '../../components/ui/BaseButton.vue';
 import BaseInput from '../../components/ui/BaseInput.vue';
 import BaseSelect from '../../components/ui/BaseSelect.vue';
+import LoadState from '../../components/ui/LoadState.vue';
 
 const form = reactive({
   enabled: true,
@@ -77,18 +85,21 @@ const form = reactive({
 });
 const saving = ref(false);
 const savedMsg = ref('');
+const saveError = ref('');
 
-async function load() {
-  const data = await apiFetch<typeof form>('/pbx/business-hours').catch(() => null);
-  if (data) Object.assign(form, data);
-}
+const { loading, loaded, error, load } = useLoad(async () => {
+  Object.assign(form, await apiFetch<typeof form>('/pbx/business-hours'));
+});
 
 async function onSave() {
   saving.value = true;
   savedMsg.value = '';
+  saveError.value = '';
   try {
     await apiFetch('/pbx/business-hours', { method: 'PUT', body: JSON.stringify(form) });
     savedMsg.value = 'Đã lưu cấu hình giờ làm việc lên máy chủ.';
+  } catch (e) {
+    saveError.value = `Chưa lưu được. ${errorText(e)}`;
   } finally {
     saving.value = false;
   }
