@@ -34,6 +34,11 @@ func (s *Server) handleSetAgentStatus(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "status must be available or break")
 		return
 	}
+	if c.Role == "agent" {
+		if _, ok := s.requireOwnExtension(w, c, req.Extension); !ok {
+			return
+		}
+	}
 
 	paused := req.Status == "break"
 	reason := req.Reason
