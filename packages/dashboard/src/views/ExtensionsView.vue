@@ -121,6 +121,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useConfirm } from '../composables/useConfirm';
 import { api, errorText } from '../api/client';
 import { useAuthStore } from '../stores/auth';
 import ReadOnlyNote from '../components/ui/ReadOnlyNote.vue';
@@ -189,8 +190,9 @@ async function onCreate() {
   }
 }
 
+const { confirm } = useConfirm();
 async function onDelete(ext: Extension) {
-  if (!confirm(`Xóa máy nhánh ${ext.number} (${ext.display_name})? Điện thoại đang dùng máy này sẽ mất kết nối.`)) return;
+  if (!(await confirm({ title: `Xóa máy nhánh ${ext.number} (${ext.display_name})?`, message: 'Điện thoại đang dùng máy này sẽ mất kết nối.', action: 'Xóa máy nhánh', danger: true }))) return;
   error.value = '';
   try {
     await api.deleteExtension(ext.id);

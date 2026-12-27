@@ -71,6 +71,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
+import { useConfirm } from '../../composables/useConfirm';
 import { aiApi, aiErrorMessage, type AISettings, type Privacy, type Profile } from '../../api/ai';
 import ProfileEditor from '../../components/ai/ProfileEditor.vue';
 import BaseBadge from '../../components/ui/BaseBadge.vue';
@@ -157,8 +158,9 @@ const saveProfile = (p: Profile) =>
     editing.value = null;
   }, 'Đã lưu hồ sơ, áp dụng cho các cuộc phân tích từ bây giờ');
 
-function removeProfile(p: Profile) {
-  if (!window.confirm(`Xóa hồ sơ "${p.name}"? Kết quả đã phân tích vẫn được giữ.`)) return;
+const { confirm } = useConfirm();
+async function removeProfile(p: Profile) {
+  if (!(await confirm({ title: `Xóa hồ sơ "${p.name}"?`, message: 'Kết quả đã phân tích vẫn được giữ.', action: 'Xóa hồ sơ', danger: true }))) return;
   void run(async () => {
     await aiApi.deleteProfile(p.id);
     profiles.value = await aiApi.profiles();

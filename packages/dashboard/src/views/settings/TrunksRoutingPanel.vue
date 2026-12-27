@@ -47,7 +47,7 @@
                 <td class="px-5 py-3 font-mono text-stone-700">{{ t.host }}:{{ t.port }}</td>
                 <td class="px-5 py-3"><BaseBadge tone="neutral">{{ t.auth_mode === 'ip' ? 'IP' : 'Register' }}</BaseBadge></td>
                 <td class="px-5 py-3 text-right">
-                  <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-trash" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/trunks/${t.name}`)" />
+                  <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-trash" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/trunks/${t.name}`, `Xóa trunk ${t.name}?`, 'Trunk còn gắn với đầu số hoặc định tuyến ra thì phải gỡ ở đó trước.', 'Xóa trunk')" />
                 </td>
               </tr>
             </tbody>
@@ -98,7 +98,7 @@
               <td class="px-5 py-3 font-mono text-stone-600">{{ d.trunk }}</td>
               <td class="px-5 py-3 text-stone-600">{{ inboundLabel(d.number) }}</td>
               <td class="px-5 py-3 text-right">
-                <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-trash" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/dids/${d.number}`)" />
+                <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-trash" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/dids/${d.number}`, `Xóa đầu số ${d.number}?`, 'Định tuyến vào của đầu số này cũng bị xóa. Khách gọi vào số này sẽ không gặp ai.', 'Xóa đầu số')" />
               </td>
             </tr>
           </tbody>
@@ -119,7 +119,7 @@
             <div v-for="r in inbound" :key="r.did" class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 flex items-center justify-between gap-2 text-sm">
               <span class="font-mono font-bold text-stone-800">{{ r.did }}</span>
               <span class="flex-1 text-stone-600"><i class="fa-solid fa-angle-right text-xs mx-2"></i>{{ TARGET_LABEL[r.target_type] }} {{ r.target }}</span>
-              <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-xmark" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/routes/inbound/${r.did}`)" />
+              <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-xmark" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/routes/inbound/${r.did}`, `Xóa định tuyến của số ${r.did}?`, 'Khách gọi vào số này sẽ không được chuyển tới đâu.', 'Xóa định tuyến')" />
             </div>
             <p v-if="!inbound.length && !auth.isAdmin" class="text-sm text-stone-500">Chưa có định tuyến vào.</p>
             <form v-if="auth.isAdmin" class="grid grid-cols-2 gap-2 pt-2 border-t border-stone-100" @submit.prevent="addInbound">
@@ -158,7 +158,7 @@
             <div v-for="r in outbound" :key="r.id" class="p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 flex items-center justify-between gap-2 text-sm">
               <span class="font-mono font-bold text-stone-800">_{{ r.prefix }}</span>
               <span class="flex-1 text-stone-600"><i class="fa-solid fa-angle-right text-xs mx-2"></i>{{ r.trunk }}<span v-if="r.caller_id" class="font-mono"> · {{ r.caller_id }}</span></span>
-              <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-xmark" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/routes/outbound/${r.id}`)" />
+              <BaseButton v-if="auth.isAdmin" variant="danger" size="sm" icon="fa-solid fa-xmark" aria-label="Xóa" title="Xóa" @click="remove(`/pbx/routes/outbound/${r.id}`, `Xóa định tuyến ra ${r.prefix}?`, 'Các số khớp mẫu này sẽ không gọi ra được.', 'Xóa định tuyến')" />
             </div>
             <p v-if="!outbound.length && !auth.isAdmin" class="text-sm text-stone-500">Chưa có định tuyến ra.</p>
             <form v-if="auth.isAdmin" class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-stone-100" @submit.prevent="addOutbound">
@@ -186,6 +186,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { useConfirm } from '../../composables/useConfirm';
 import { RouterLink } from 'vue-router';
 import { api, apiFetch } from '../../api/client';
 import { useToast } from '../../composables/useToast';
@@ -324,8 +325,9 @@ async function addInbound() {
 async function addOutbound() {
   if (await send('/pbx/routes/outbound', 'POST', outForm, 'Đã lưu định tuyến ra')) outForm.prefix = '';
 }
-function remove(path: string) {
-  void send(path, 'DELETE');
+const { confirm } = useConfirm();
+async function remove(path: string, title: string, message: string, action: string) {
+  if (await confirm({ title, message, action, danger: true })) await send(path, 'DELETE');
 }
 
 onMounted(load);

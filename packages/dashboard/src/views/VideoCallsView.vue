@@ -20,7 +20,7 @@
           <div v-if="isLive(c)" class="flex flex-wrap gap-2">
             <BaseButton v-if="getLink(c.id)" size="sm" variant="ghost" icon="fa-solid fa-copy" @click="copy(c.id)">Link</BaseButton>
             <BaseButton v-if="c.created_by === auth.userId" size="sm" variant="secondary" icon="fa-solid fa-video" @click="open(c.id)">Vào phòng</BaseButton>
-            <BaseButton size="sm" variant="danger" icon="fa-solid fa-phone-slash" @click="end(c)">{{ confirming === c.id ? 'Bấm lần nữa để kết thúc' : 'Kết thúc' }}</BaseButton>
+            <BaseButton size="sm" variant="danger" icon="fa-solid fa-phone-slash" @click="end(c)">Kết thúc</BaseButton>
           </div>
         </li>
       </ul>
@@ -37,6 +37,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import { useConfirm } from '../composables/useConfirm';
 import { useRouter } from 'vue-router';
 import { apiFetch } from '../api/client';
 import { useAuthStore } from '../stores/auth';
@@ -58,7 +59,7 @@ const toast = useToast();
 const calls = ref<VideoCall[]>([]);
 const total = ref(0), page = ref(1);
 const loaded = ref(false), creating = ref(false);
-const error = ref(''), confirming = ref('');
+const error = ref('');
 const pages = computed(() => Math.ceil(total.value / PAGE_SIZE));
 
 const open = (id: string) => router.push({ name: 'video-room', params: { id } });
@@ -90,13 +91,9 @@ async function copy(id: string) {
   if (await copyText(getLink(id))) toast.success('Đã sao chép link mời');
   else await open(id); // trang phòng gọi có ô link để tự sao chép
 }
+const { confirm } = useConfirm();
 async function end(c: VideoCall) {
-  if (confirming.value !== c.id) {
-    confirming.value = c.id;
-    setTimeout(() => { if (confirming.value === c.id) confirming.value = ''; }, 4000);
-    return;
-  }
-  confirming.value = '';
+  if (!(await confirm({ title: 'Kết thúc cuộc gọi video?', message: 'Mọi người trong phòng bị ngắt và link mời không còn dùng được.', action: 'Kết thúc cuộc gọi', danger: true }))) return;
   await apiFetch(`/video/calls/${c.id}/end`, { method: 'POST' }).catch(warn);
   await load();
 }
