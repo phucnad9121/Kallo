@@ -2,7 +2,7 @@
   <div class="space-y-6">
     <!-- Page Header -->
     <PageHeader
-      title="Báo cáo & Thống kê"
+      title="Thống kê & SLA"
       subtitle="Theo dõi hiệu suất tổng đài, chỉ số SLA, phân bổ giờ cao điểm và ước tính cước viễn thông"
     >
       <template #actions>
@@ -95,7 +95,7 @@
             <div class="text-[22px] font-bold font-mono text-stone-900 leading-tight">
               {{ sla.avg_wait_seconds.toFixed(1) }}<span class="text-sm font-medium text-stone-500 ml-0.5">giây</span>
             </div>
-            <div class="text-xs text-stone-500">Trước khi agent nhấc máy</div>
+            <div class="text-xs text-stone-500">Trước khi nhân viên nhấc máy</div>
           </div>
 
           <div class="p-4 rounded-xl bg-stone-50/80 border border-stone-200/75 space-y-1">
@@ -235,8 +235,8 @@
           v-else
           class="flex-1"
           icon="fa-solid fa-users-slash"
-          title="Chưa có dữ liệu hiệu suất Agent"
-          description="Bảng xếp hạng sẽ tự động cập nhật khi có cuộc gọi gắn với máy nhánh Agent."
+          title="Chưa có dữ liệu hiệu suất nhân viên"
+          description="Bảng xếp hạng sẽ tự động cập nhật khi có cuộc gọi gắn với máy nhánh nhân viên."
         />
       </BaseCard>
     </div>

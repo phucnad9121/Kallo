@@ -134,7 +134,7 @@
               <BaseSelect v-model="inForm.target_type" label="Chuyển tới">
                 <option value="queue">Hàng đợi</option>
                 <option value="extension">Máy nhánh</option>
-                <option value="ringgroup">Ring group</option>
+                <option value="ringgroup">Nhóm đổ chuông</option>
                 <option value="ivr">IVR lời chào</option>
               </BaseSelect>
               <BaseSelect v-if="inForm.target_type === 'queue'" v-model="inForm.target" label="Hàng đợi" class="col-span-2">
@@ -145,8 +145,8 @@
                 <option value="" disabled>{{ extensions.length ? 'Chọn máy nhánh' : 'Chưa có máy nhánh' }}</option>
                 <option v-for="e in extensions" :key="e.id" :value="e.number">{{ e.number }} {{ e.display_name }}</option>
               </BaseSelect>
-              <BaseSelect v-else-if="inForm.target_type === 'ringgroup'" v-model="inForm.target" label="Ring group" class="col-span-2">
-                <option value="" disabled>{{ ringGroups.length ? 'Chọn ring group' : 'Chưa có ring group' }}</option>
+              <BaseSelect v-else-if="inForm.target_type === 'ringgroup'" v-model="inForm.target" label="Nhóm đổ chuông" class="col-span-2">
+                <option value="" disabled>{{ ringGroups.length ? 'Chọn nhóm đổ chuông' : 'Chưa có nhóm đổ chuông' }}</option>
                 <option v-for="g in ringGroups" :key="g.number" :value="g.number">{{ g.number }} {{ g.name }}</option>
               </BaseSelect>
               <p v-else class="col-span-2 text-xs text-stone-500">Khách nghe lời chào IVR của doanh nghiệp (Cài đặt &gt; Lời chào IVR), bấm 1 vào hàng đợi sales.</p>
@@ -221,7 +221,7 @@ watch(() => props.section, () => { adding.value = false; });
 
 const PROVIDERS = ['Viettel', 'VNPT', 'FPT Telecom', 'CMC Telecom', 'Khác'];
 const KIND_LABEL: Record<Did['kind'], string> = { hotline: '1900 / 1800', fixed: 'Cố định', mobile: 'Di động SIP' };
-const TARGET_LABEL: Record<Inbound['target_type'], string> = { queue: 'Hàng đợi', extension: 'Máy nhánh', ringgroup: 'Ring group', ivr: 'IVR' };
+const TARGET_LABEL: Record<Inbound['target_type'], string> = { queue: 'Hàng đợi', extension: 'Máy nhánh', ringgroup: 'Nhóm đổ chuông', ivr: 'IVR' };
 
 // Thông báo lỗi tiếng Việt cho các lỗi kiểm tra từ backend
 const ERROR_VI: Record<string, string> = {
@@ -230,7 +230,7 @@ const ERROR_VI: Record<string, string> = {
   'trunk is used by a DID or outbound route': 'Trunk đang được đầu số hoặc định tuyến ra sử dụng',
   'did already exists': 'Đầu số đã tồn tại',
   'did not found': 'Không tìm thấy đầu số',
-  'ring group not found': 'Không tìm thấy ring group',
+  'ring group not found': 'Không tìm thấy nhóm đổ chuông',
   'target is invalid': 'Đích chuyển cuộc gọi không hợp lệ',
   'prefix already routed': 'Mẫu số này đã có định tuyến',
   'number is invalid': 'Đầu số không hợp lệ',
@@ -240,7 +240,7 @@ const ERROR_VI: Record<string, string> = {
 };
 
 const pageTitle = computed(() =>
-  props.section === 'trunks' ? 'SIP Trunks' : props.section === 'dids' ? 'Đầu số Hotline' : 'Định tuyến Vào / Ra',
+  props.section === 'trunks' ? 'SIP Trunk' : props.section === 'dids' ? 'Đầu số Hotline' : 'Định tuyến Vào / Ra',
 );
 
 const trunks = ref<Trunk[]>([]);
@@ -261,7 +261,7 @@ const outForm = reactive({ prefix: '', trunk: '', caller_id: '' });
 const missingTarget = computed(() => {
   if (inForm.target_type === 'queue' && !queues.value.length) return { text: 'Chưa có hàng đợi nào.', action: 'Tạo hàng đợi', tab: 'queues' };
   if (inForm.target_type === 'extension' && !extensions.value.length) return { text: 'Chưa có máy nhánh nào.', action: 'Tạo máy nhánh', tab: 'extensions' };
-  if (inForm.target_type === 'ringgroup' && !ringGroups.value.length) return { text: 'Chưa có ring group nào.', action: 'Tạo ring group', tab: 'ring-groups' };
+  if (inForm.target_type === 'ringgroup' && !ringGroups.value.length) return { text: 'Chưa có nhóm đổ chuông nào.', action: 'Tạo nhóm đổ chuông', tab: 'ring-groups' };
   return null;
 });
 

@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-6">
     <PageHeader
-      title="Nhân viên & Máy nhánh"
+      title="Nhân viên"
       subtitle="Tạo tài khoản đăng nhập cho nhân viên và gán máy nhánh họ được dùng"
       icon="fa-solid fa-id-badge"
     >
@@ -42,8 +42,8 @@
           required
         />
         <BaseSelect v-model="form.role" label="Vai trò" icon="fa-solid fa-user-tag">
-          <option value="agent">Nghe gọi (Agent)</option>
-          <option value="supervisor">Giám sát (Supervisor)</option>
+          <option value="agent">Nghe gọi</option>
+          <option value="supervisor">Giám sát</option>
         </BaseSelect>
         <BaseSelect v-model="form.extension" label="Máy nhánh" icon="fa-solid fa-phone">
           <option value="" disabled>Chọn máy nhánh còn trống</option>

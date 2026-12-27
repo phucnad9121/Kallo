@@ -106,7 +106,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
 
   const isOnline = computed(() => regStatus.value === 'registered');
   const connectionLabel = computed(() => ({
-    idle: 'Offline', connecting: 'Đang kết nối', registered: 'Online',
+    idle: 'Chưa kết nối', connecting: 'Đang kết nối', registered: 'Đã kết nối',
     disconnected: 'Mất kết nối', reconnecting: 'Đang kết nối lại', error: 'Lỗi kết nối',
   })[regStatus.value]);
 
