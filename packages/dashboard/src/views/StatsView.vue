@@ -132,6 +132,9 @@
         empty-title="Chưa có dữ liệu thống kê theo ngày"
         empty-description="Biểu đồ lưu lượng và tỉ lệ nghe máy sẽ hiển thị ngay khi có cuộc gọi."
       >
+        <template #actions>
+          <SegmentedControl v-model="span" :options="spanOptions" />
+        </template>
         <template #legend>
           <span class="inline-flex items-center gap-2">
             <span class="w-3 h-3 rounded-sm bg-accent"></span>
@@ -151,16 +154,17 @@
           </div>
           <div class="relative h-full flex items-end">
             <div
-              v-for="(d, i) in daily"
+              v-for="(d, i) in chartDays"
               :key="d.date"
-              class="relative flex-1 min-w-0 h-full flex flex-col justify-end items-center px-0.5 hover:bg-stone-100/70"
+              class="relative flex-1 min-w-0 h-full flex flex-col justify-end items-center hover:bg-stone-100/70"
+              :class="chartDays.length > 45 ? 'px-px' : 'px-0.5'"
               @mouseenter="hoveredDay = d.date"
               @mouseleave="hoveredDay = null"
             >
               <div class="w-full max-w-[32px] rounded-t bg-stone-200 flex flex-col justify-end overflow-hidden" :style="{ height: `${(d.total_calls / dailyAxis.top) * 100}%` }">
                 <div class="bg-accent" :style="{ height: d.total_calls ? `${(d.answered / d.total_calls) * 100}%` : '0%' }"></div>
               </div>
-              <div v-if="hoveredDay === d.date" class="absolute z-20 top-0 w-48 rounded-xl bg-white border border-stone-200 shadow-lg px-3 py-2 text-xs text-stone-700 pointer-events-none" :class="i < daily.length / 2 ? 'left-full' : 'right-full'">
+              <div v-if="hoveredDay === d.date" class="absolute z-20 top-0 w-48 rounded-xl bg-white border border-stone-200 shadow-lg px-3 py-2 text-xs text-stone-700 pointer-events-none" :class="i < chartDays.length / 2 ? 'left-full' : 'right-full'">
                 <b class="block text-stone-900 mb-1">{{ dateText(d.date) }}</b>
                 <span class="flex justify-between">Tổng cuộc gọi<b>{{ d.total_calls }}</b></span>
                 <span class="flex justify-between">Đã nghe<b>{{ d.answered }} ({{ Math.round(d.answer_rate * 100) }}%)</b></span>
@@ -170,8 +174,8 @@
           </div>
         </div>
         <div class="pl-9 mt-2 flex">
-          <span v-for="(d, i) in daily" :key="'x-' + d.date" class="flex-1 min-w-0 relative h-4 text-[11px] font-mono text-stone-500">
-            <span v-if="i % Math.ceil(daily.length / 6) === 0" class="absolute left-1/2 -translate-x-1/2">{{ shortDate(d.date) }}</span>
+          <span v-for="(d, i) in chartDays" :key="'x-' + d.date" class="flex-1 min-w-0 relative h-4 text-[11px] font-mono text-stone-500">
+            <span v-if="i % Math.ceil(chartDays.length / 6) === 0" class="absolute left-1/2 -translate-x-1/2">{{ shortDate(d.date) }}</span>
           </span>
         </div>
       </ChartContainer>
@@ -335,6 +339,7 @@ import { computed, onMounted, ref } from 'vue';
 import { apiFetch } from '../api/client';
 import { agentName } from '../composables/useAgentNames';
 import { clock, dateText } from '../components/ai/labels';
+import { daysAgo, localDay } from '../components/ai/filter';
 import { countAxis } from '../components/ui/axis';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
@@ -414,7 +419,24 @@ const overallAvgDuration = computed(() => {
   return totalCalls.value ? Math.round(weighted / totalCalls.value) : 0;
 });
 
-const dailyAxis = computed(() => countAxis(Math.max(...daily.value.map((d) => d.total_calls))));
+// Ngày không có cuộc gọi vẫn chiếm một cột trống, nếu không hai ngày cách xa nhau trông như liền kề.
+const spanOptions = [{ label: '30 ngày', value: 30 }, { label: '90 ngày', value: 90 }, { label: 'Tất cả', value: 0 }];
+const span = ref<string | number>(30);
+const chartDays = computed<DailyStat[]>(() => {
+  if (!daily.value.length) return [];
+  const byDate = new Map(daily.value.map((d) => [d.date, d]));
+  const dates = [...byDate.keys()].sort();
+  const today = localDay(new Date());
+  const end = dates[dates.length - 1] > today ? dates[dates.length - 1] : today;
+  const start = span.value ? daysAgo(Number(span.value) - 1) : dates[0];
+  const out: DailyStat[] = [];
+  for (const t = new Date(`${start}T00:00:00Z`); ; t.setUTCDate(t.getUTCDate() + 1)) {
+    const date = t.toISOString().slice(0, 10);
+    if (date > end) return out;
+    out.push(byDate.get(date) ?? { date, total_calls: 0, answered: 0, answer_rate: 0, avg_duration: 0 });
+  }
+});
+const dailyAxis = computed(() => countAxis(Math.max(1, ...chartDays.value.map((d) => d.total_calls))));
 const maxAgent = computed(() => Math.max(1, ...agents.value.map((a) => a.total_calls)));
 
 const totalMinutes = computed(() => {
@@ -445,7 +467,7 @@ const peakHours = computed(() => {
 const hasPeakData = computed(() => peakHours.value.some((b) => b.count > 0));
 
 function pctWidth(val: number, max: number) {
-  return `${Math.max(8, Math.round((val / max) * 100))}%`;
+  return `${(val / max) * 100}%`;
 }
 
 function shortDate(iso: string) {
