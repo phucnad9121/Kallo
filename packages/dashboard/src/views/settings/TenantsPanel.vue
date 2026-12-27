@@ -1,10 +1,10 @@
 <template>
   <div class="space-y-6">
-    <PageHeader title="Doanh nghiệp (Tenant)" icon="fa-solid fa-building" subtitle="Mỗi doanh nghiệp có domain SIP, máy nhánh, hàng đợi và dữ liệu cuộc gọi riêng." />
+    <PageHeader title="Doanh nghiệp" icon="fa-solid fa-building" subtitle="Mỗi doanh nghiệp có domain SIP, máy nhánh, hàng đợi và dữ liệu cuộc gọi riêng." />
     <BaseCard v-if="!isPlatform" title="Không có quyền" icon="fa-solid fa-lock">
       <p class="text-sm text-stone-600">Chỉ quản trị viên của tenant mặc định (nhà vận hành tổng đài) mới quản lý được danh sách doanh nghiệp.</p>
     </BaseCard>
-    <div v-else class="grid gap-6 lg:grid-cols-12 items-start">
+    <div v-else class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
       <BaseCard class="lg:col-span-5" title="Thêm doanh nghiệp" icon="fa-solid fa-plus">
         <form class="space-y-3.5" @submit.prevent="create">
           <BaseInput v-model="form.id" label="Mã tenant" placeholder="acme" required />
@@ -25,21 +25,20 @@
         <table v-if="tenants.length" class="w-full text-sm text-left">
           <thead class="bg-[#FAFAF9] text-xs text-stone-500 uppercase border-b border-stone-100">
             <tr>
-              <th class="px-5 py-3">Mã</th>
-              <th class="px-5 py-3">Tên</th>
-              <th class="px-5 py-3">Domain SIP</th>
-              <th class="px-5 py-3">Ngày tạo</th>
+              <th class="px-4 py-3">Doanh nghiệp</th>
+              <th class="hidden sm:table-cell px-4 py-3">Domain SIP</th>
+              <th class="px-4 py-3">Ngày tạo</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-stone-100">
             <tr v-for="t in tenants" :key="t.id">
-              <td class="px-5 py-3 font-mono font-bold text-stone-800">{{ t.id }}</td>
-              <td class="px-5 py-3 text-stone-700">{{ t.name }}</td>
-              <td class="px-5 py-3 font-mono text-stone-600">{{ t.sip_domain }}</td>
-              <td class="px-5 py-3 text-stone-500">{{ new Date(t.created_at).toLocaleDateString('vi-VN') }}</td>
+              <td class="px-4 py-3"><div class="text-stone-800 font-semibold">{{ t.name }}</div><div class="font-mono text-xs text-stone-500">{{ t.id }}<span class="sm:hidden block">{{ t.sip_domain }}</span></div></td>
+              <td class="hidden sm:table-cell px-4 py-3 font-mono text-[13px] text-stone-600">{{ t.sip_domain }}</td>
+              <td class="px-4 py-3 text-stone-500">{{ new Date(t.created_at).toLocaleDateString('vi-VN') }}</td>
             </tr>
           </tbody>
         </table>
+        <LoadState v-else-if="!loaded" :error="error" :loading="loading" @retry="load" />
         <EmptyState v-else icon="fa-solid fa-building" title="Chưa có doanh nghiệp" />
       </BaseCard>
     </div>
@@ -55,10 +54,12 @@ import BaseCard from '../../components/ui/BaseCard.vue';
 import BaseButton from '../../components/ui/BaseButton.vue';
 import BaseInput from '../../components/ui/BaseInput.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
+import LoadState from '../../components/ui/LoadState.vue';
+import { useLoad } from '../../composables/useLoad';
 
 interface Tenant { id: string; name: string; created_at: string; sip_domain: string }
 interface Created { tenant: Tenant; sip_domain: string; admin_email: string; queues: string[] }
-const { show } = useToast();
+const toast = useToast();
 const tenants = ref<Tenant[]>([]);
 const created = ref<Created | null>(null);
 const busy = ref(false);
@@ -81,20 +82,20 @@ const isPlatform = computed(() => claims.value.tenant_id === 'default' && claims
 // Hậu tố domain SIP lấy từ tenant default do backend trả (SIP_DOMAIN_SUFFIX).
 const suffix = computed(() => tenants.value.find((t) => t.id === 'default')?.sip_domain.replace(/^default\./, '') || 'kallo.local');
 
-async function load() {
-  if (isPlatform.value) tenants.value = (await apiFetch<Tenant[]>('/tenants').catch(() => [])) || [];
-}
+const { loading, loaded, error, load } = useLoad(async () => {
+  if (isPlatform.value) tenants.value = (await apiFetch<Tenant[]>('/tenants')) || [];
+});
 async function create() {
   busy.value = true;
   try {
     created.value = await apiFetch<Created>('/tenants', { method: 'POST', body: JSON.stringify({ ...form, id: form.id.trim().toLowerCase() }) });
-    show('Đã tạo doanh nghiệp', 'fa-solid fa-circle-check');
+    toast.success('Đã tạo doanh nghiệp');
     Object.assign(form, { id: '', name: '', admin_email: '', admin_password: '' });
     await load();
   } catch (e) {
     const raw = e instanceof Error ? e.message : String(e);
     const key = raw.match(/"error"\s*:\s*"([^"]+)"/)?.[1] || raw;
-    show(ERROR_VI[key] || key, 'fa-solid fa-triangle-exclamation');
+    toast.error(ERROR_VI[key] || key);
   } finally {
     busy.value = false;
   }

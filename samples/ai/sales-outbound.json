@@ -1,0 +1,19 @@
+{
+  "direction": "outbound", "occurred_at": "2026-12-26T10:15:00+07:00", "known_phones": ["0938111222"],
+  "vocabulary": ["gói doanh nghiệp", "tổng đài", "hợp đồng"],
+  "turns": [
+    {"speaker": "customer", "text": "Alo, tôi nghe đây."},
+    {"speaker": "agent", "text": "Dạ em chào anh Minh, em là Hương bên tổng đài ạ. Em gọi về gói doanh nghiệp anh đăng ký hôm qua."},
+    {"speaker": "customer", "text": "À đúng rồi. Gói đó một tháng bao nhiêu tiền em?"},
+    {"speaker": "agent", "text": "Dạ gói 20 máy nhánh là 1 triệu 200 nghìn đồng một tháng, trả theo năm thì còn 12 triệu đồng ạ."},
+    {"speaker": "customer", "text": "12 triệu một năm hả? Được, em gửi hợp đồng qua email minh.tran@example.com nhé."},
+    {"speaker": "agent", "text": "Dạ em sẽ gửi hợp đồng cho anh trước thứ hai ngày 28 tháng 12. Em cảm ơn anh ạ."}
+  ],
+  "expect": {"alerts": [], "pass": ["greeting", "clear_answer", "next_step"]},
+  "values": [
+    {"type": "money", "value": "1200000"},
+    {"type": "money", "value": "12000000"},
+    {"type": "datetime", "value": "2026-12-28"},
+    {"type": "email", "value": "minh.tran@example.com"}
+  ]
+}

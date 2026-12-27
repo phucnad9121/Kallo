@@ -10,30 +10,6 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2.5">
-        <div
-          v-if="sp.isOnline"
-          class="inline-flex items-center bg-white border border-stone-200 rounded-full p-1 text-xs font-semibold shadow-xs"
-        >
-          <button
-            type="button"
-            @click="sp.setAgentStatus('available')"
-            class="px-3 py-1 rounded-full transition inline-flex items-center gap-1.5"
-            :class="sp.agentStatus === 'available' ? 'bg-green-600 text-white' : 'text-stone-600 hover:text-stone-900'"
-          >
-            <i class="fa-solid fa-circle-check text-[11px]"></i>
-            <span>Sẵn sàng</span>
-          </button>
-          <button
-            type="button"
-            @click="sp.setAgentStatus('break')"
-            class="px-3 py-1 rounded-full transition inline-flex items-center gap-1.5"
-            :class="sp.agentStatus === 'break' ? 'bg-amber-500 text-white' : 'text-stone-600 hover:text-stone-900'"
-          >
-            <i class="fa-solid fa-mug-hot text-[11px]"></i>
-            <span>Tạm nghỉ</span>
-          </button>
-        </div>
-
         <BaseButton variant="secondary" size="sm" icon="fa-solid fa-user-plus" @click="showAddForm = !showAddForm">
           {{ showAddForm ? 'Đóng biểu mẫu' : 'Thêm khách hàng' }}
         </BaseButton>
@@ -42,7 +18,7 @@
 
     <!-- Inline Add Customer Drawer -->
     <BaseCard v-if="showAddForm" class="workspace-add-form !h-auto shrink-0" title="Thêm hồ sơ khách hàng mới" icon="fa-solid fa-user-plus">
-      <form @submit.prevent="addCustomer" class="grid gap-3 sm:grid-cols-5 items-end">
+      <form @submit.prevent="addCustomer" class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5 items-end">
         <BaseInput v-model="newCust.name" label="Họ và tên" placeholder="Nguyễn Văn A" icon="fa-solid fa-user" required />
         <BaseInput v-model="newCust.phone" label="Số điện thoại / Ext" placeholder="102" icon="fa-solid fa-phone" required />
         <BaseInput v-model="newCust.company" label="Công ty" placeholder="Công ty ABC" icon="fa-solid fa-building" />
@@ -51,18 +27,35 @@
           <option value="Thân thiết">Thân thiết</option>
           <option value="VIP">VIP</option>
         </BaseSelect>
-        <BaseButton type="submit" icon="fa-solid fa-check">Lưu khách hàng</BaseButton>
+        <BaseButton type="submit" icon="fa-solid fa-check" :loading="savingCustomer">Lưu khách hàng</BaseButton>
       </form>
     </BaseCard>
 
+    <div v-if="customerError && !customersFailed" role="alert" class="shrink-0 flex items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 p-3 rounded-2xl">
+      <i class="fa-solid fa-circle-exclamation"></i>
+      <span>{{ customerError }}</span>
+    </div>
+
     <!-- Hai cột phụ cố định, ưu tiên chiều rộng cho hồ sơ ở giữa. -->
-    <div class="workspace-columns grid gap-4 items-start lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px] 2xl:grid-cols-[270px_minmax(0,1fr)_320px]">
+    <div class="workspace-columns grid grid-cols-1 gap-4 items-start lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px] 2xl:grid-cols-[270px_minmax(0,1fr)_320px]">
       <aside aria-label="Danh sách khách hàng" class="workspace-directory order-2 xl:order-1 min-w-0 bg-white border border-stone-200 rounded-3xl overflow-hidden flex flex-col xl:sticky xl:top-5">
         <div class="shrink-0 p-4 border-b border-stone-100 space-y-3">
-          <div class="flex items-center justify-between">
-            <h2 class="text-sm font-semibold text-stone-900">Khách hàng</h2>
-            <span class="text-xs text-stone-500">{{ filteredCustomers.length }} / {{ customers.length }}</span>
+          <!-- Cuộc nhỡ là việc chung của cả nhóm, không thuộc hồ sơ khách đang mở. -->
+          <div class="flex gap-1 p-1 bg-stone-100/80 rounded-2xl">
+            <button
+              v-for="d in directoryTabs"
+              :key="d.id"
+              type="button"
+              :aria-pressed="directory === d.id"
+              class="flex-1 px-1.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              :class="directory === d.id ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-900'"
+              @click="directory = d.id"
+            >
+              {{ d.label }}
+              <span v-if="d.id === 'callbacks' && missedCount" class="rounded-full bg-amber-100 text-amber-800 px-1.5 py-0.5">{{ missedCount }}</span>
+            </button>
           </div>
+          <template v-if="directory === 'customers'">
           <div class="relative">
             <i class="fa-solid fa-magnifying-glass text-xs text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
             <input
@@ -78,19 +71,39 @@
               :key="t"
               type="button"
               @click="tierFilter = t"
-              class="px-2.5 py-1 rounded-full text-[11px] font-semibold transition"
+              class="px-2 xl:px-1.5 2xl:px-2 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition"
               :class="tierFilter === t ? 'bg-accent text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 hover:text-accent-ink'"
             >
               {{ t }}
             </button>
           </div>
+          <div class="text-xs text-stone-500">{{ filteredCustomers.length }} / {{ customers.length }} khách</div>
+          </template>
+          <div v-else class="flex items-center justify-between gap-2 text-xs text-stone-500">
+            <span>Mới nhất ở trên</span>
+            <button type="button" class="font-semibold text-accent-ink hover:underline" :disabled="callbacksLoading" @click="loadCallbacks">Làm mới</button>
+          </div>
         </div>
 
-        <div tabindex="0" aria-label="Cuộn danh sách khách hàng" class="workspace-customer-list divide-y divide-stone-100 max-h-80 xl:max-h-[calc(100dvh-21rem)] overflow-y-auto">
+        <div v-if="directory === 'callbacks'" tabindex="0" aria-label="Danh sách cuộc nhỡ cần gọi lại" class="workspace-customer-list max-h-80 xl:max-h-[calc(100dvh-21rem)] overflow-y-auto">
+          <CallbackQueue
+            :items="pendingCallbacks"
+            :loaded="callbacksLoaded"
+            :loading="callbacksLoading"
+            :error="callbacksError"
+            :completing="completing"
+            @retry="loadCallbacks"
+            @select="selectedId = $event"
+            @call="callBack"
+            @complete="completeCallbacks"
+          />
+        </div>
+
+        <div v-else tabindex="0" aria-label="Cuộn danh sách khách hàng" class="workspace-customer-list divide-y divide-stone-100 max-h-80 xl:max-h-[calc(100dvh-21rem)] overflow-y-auto">
           <div
             v-for="c in filteredCustomers"
             :key="c.id"
-            class="px-3 py-1.5 transition flex items-center justify-between gap-1 border-l-2"
+            class="px-3 py-1.5 transition flex flex-wrap items-center justify-between gap-1 border-l-2"
             :class="selectedId === c.id ? 'bg-accent-soft border-l-accent' : 'hover:bg-stone-50 border-l-transparent'"
           >
             <button type="button" :aria-pressed="selectedId === c.id" @click="selectedId = c.id" class="flex flex-1 items-center gap-2.5 min-w-0 text-left py-2 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
@@ -102,27 +115,28 @@
               </span>
               <span class="min-w-0">
                 <span class="block text-xs font-bold text-stone-900 truncate">{{ c.name }}</span>
-                <span class="block text-[11px] text-stone-500 truncate">{{ c.company || 'Khách lẻ' }}</span>
-                <span class="block font-mono text-[11px] font-semibold text-stone-800">{{ c.phone }}</span>
+                <span class="block text-xs text-stone-500 truncate">{{ c.company || 'Khách lẻ' }}</span>
+                <span class="block font-mono text-xs font-semibold text-stone-800">{{ c.phone }}</span>
               </span>
             </button>
             <button
               type="button"
               @click="callNumber(c.phone)"
-              :disabled="!!sp.activeCall || !!sp.incomingCall"
+              :disabled="callBusy"
               :aria-label="`Gọi ${c.name}`"
               :title="`Gọi ${c.name}`"
               class="w-8 h-8 rounded-full bg-white text-stone-600 hover:bg-accent hover:text-white flex items-center justify-center transition shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <i class="fa-solid fa-phone text-xs"></i>
+              <i class="fa-solid text-xs" :class="sp.pendingTarget === c.phone ? 'fa-spinner fa-spin' : 'fa-phone'"></i>
             </button>
+            <p v-if="sp.dialIssue?.target === c.phone && selectedCustomer?.id !== c.id" role="alert" class="basis-full pb-1 text-xs text-red-700"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ sp.dialIssue.message }}</p>
           </div>
 
           <EmptyState
-            v-if="!filteredCustomers.length"
+            v-if="!filteredCustomers.length && !customersLoading && !customersFailed"
             icon="fa-solid fa-address-book"
-            title="Không tìm thấy khách hàng"
-            description="Thử từ khóa khác hoặc bấm Thêm khách hàng."
+            :title="customers.length ? 'Không tìm thấy khách hàng' : 'Danh bạ đang trống'"
+            :description="customers.length ? 'Thử từ khóa khác hoặc bấm Thêm khách hàng.' : 'Bấm Thêm khách hàng để tạo hồ sơ đầu tiên.'"
           />
         </div>
       </aside>
@@ -140,7 +154,7 @@
             </span>
             <div>
               <div class="text-xs font-bold text-amber-900">Số lạ đang gọi: <span class="font-mono">{{ unknownCallerNumber }}</span></div>
-              <div class="text-[11px] text-amber-700">Chưa có hồ sơ trong danh bạ khách hàng</div>
+              <div class="text-xs text-amber-700">Chưa có hồ sơ trong danh bạ khách hàng</div>
             </div>
           </div>
           <BaseButton size="sm" icon="fa-solid fa-user-plus" @click="prefillNewCustomer(unknownCallerNumber)">
@@ -175,25 +189,30 @@
                 </div>
               </div>
 
-              <BaseButton icon="fa-solid fa-phone" size="sm" :disabled="!!sp.activeCall || !!sp.incomingCall" @click="callNumber(selectedCustomer.phone)">
-                Gọi khách hàng
-              </BaseButton>
+              <div class="flex flex-wrap items-center gap-2">
+                <BaseButton v-if="auth.role !== 'agent'" variant="ghost" icon="fa-solid fa-trash" size="sm" @click="removeCustomer(selectedCustomer)">
+                  Xóa
+                </BaseButton>
+                <BaseButton icon="fa-solid fa-phone" size="sm" :loading="sp.pendingTarget === selectedCustomer.phone" :disabled="callBusy" @click="callNumber(selectedCustomer.phone)">
+                  {{ sp.pendingTarget === selectedCustomer.phone ? 'Đang kết nối...' : 'Gọi khách hàng' }}
+                </BaseButton>
+              </div>
             </div>
+            <p v-if="sp.dialIssue?.target === selectedCustomer.phone" role="alert" class="text-xs text-red-700"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ sp.dialIssue.message }}</p>
           </div>
 
-          <nav aria-label="Nội dung chăm sóc khách hàng" class="flex flex-wrap gap-1 p-1 bg-stone-100/80 rounded-2xl">
+          <nav aria-label="Nội dung chăm sóc khách hàng" class="flex gap-1 p-1 bg-stone-100/80 rounded-2xl">
             <button
               v-for="tab in activityTabs"
               :key="tab.id"
               type="button"
               :aria-pressed="activePanel === tab.id"
-              class="flex flex-1 items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+              class="flex flex-1 items-center justify-center gap-1.5 px-1.5 sm:px-3 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
               :class="activePanel === tab.id ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500 hover:text-stone-900'"
               @click="activePanel = tab.id"
             >
-              <i :class="tab.icon"></i>
+              <i :class="tab.icon" class="hidden sm:inline"></i>
               {{ tab.label }}
-              <span v-if="tab.id === 'callbacks' && pendingCallbacks.length" class="rounded-full bg-amber-100 text-amber-800 px-1.5 py-0.5 text-[10px]">{{ pendingCallbacks.length }}</span>
             </button>
           </nav>
 
@@ -210,19 +229,19 @@
                   class="w-full resize-y bg-stone-50 border border-stone-200 rounded-2xl px-3.5 py-3 text-sm text-stone-800 focus:outline-none focus:bg-white focus:border-stone-500"
                 ></textarea>
                 <div class="flex justify-end">
-                  <BaseButton type="submit" size="sm" icon="fa-solid fa-check" :disabled="!noteDraft.trim()">Lưu ghi chú</BaseButton>
+                  <BaseButton type="submit" size="sm" icon="fa-solid fa-check" :disabled="!noteDraft.trim()" :loading="savingNote">Lưu ghi chú</BaseButton>
                 </div>
               </form>
 
               <div v-if="selectedCustomer.notes.length" class="workspace-record-list space-y-2 max-h-72 overflow-auto pr-1 border-t border-stone-100 pt-3">
                 <div
-                  v-for="(n, idx) in selectedCustomer.notes"
-                  :key="idx"
+                  v-for="n in selectedCustomer.notes"
+                  :key="n.id"
                   class="p-3 rounded-2xl bg-stone-50 border border-stone-100 text-xs space-y-1"
                 >
-                  <div class="text-stone-700 leading-relaxed">{{ n.text }}</div>
-                  <div class="text-[10px] text-stone-400">
-                    <i class="fa-regular fa-clock mr-1"></i>{{ n.at }}
+                  <div class="text-stone-700 leading-relaxed whitespace-pre-line break-words">{{ n.text }}</div>
+                  <div class="text-xs text-stone-400">
+                    <i class="fa-regular fa-clock mr-1"></i>{{ dateTime(n.created_at) }}, {{ noteAuthor(n.created_by) }}
                   </div>
                 </div>
               </div>
@@ -238,32 +257,36 @@
             :subtitle="`Các cuộc gọi liên quan tới số ${selectedCustomer.phone}`"
             icon="fa-solid fa-clock-rotate-left"
           >
+            <template #actions>
+              <RouterLink :to="{ path: '/app/calls', query: { q: selectedCustomer.phone } }" class="text-[13px] font-semibold text-accent-ink hover:underline">Xem tất cả</RouterLink>
+            </template>
             <div v-if="customerCalls.length" class="space-y-2">
               <div
                 v-for="call in customerCalls"
                 :key="call.id"
-                class="p-3 rounded-2xl bg-stone-50 border border-stone-100 flex items-center justify-between gap-2 text-xs"
+                class="p-3 rounded-2xl bg-stone-50 border border-stone-100 flex flex-wrap items-center justify-between gap-2 text-xs"
               >
-                <div>
+                <div class="min-w-0">
                   <div class="font-mono font-semibold text-stone-800">
-                    {{ call.caller }} <i class="fa-solid fa-arrow-right text-[10px] text-stone-400 mx-1"></i> {{ call.callee }}
+                    {{ partyLabel(call.caller) }} <i class="fa-solid fa-arrow-right text-[10px] text-stone-400 mx-1"></i> {{ partyLabel(call.callee) }}
                   </div>
-                  <div class="text-[11px] text-stone-400 mt-0.5">{{ formatDate(call.ended_at) }} · {{ call.duration }}s</div>
+                  <div class="text-xs text-stone-500 mt-0.5">{{ dateTime(call.ended_at) }}, {{ clock(call.duration) }}</div>
                 </div>
                 <div class="flex items-center gap-2">
-                  <BaseBadge :tone="call.disposition === 'ANSWERED' ? 'success' : 'warning'">
-                    {{ callStatusLabel(call.disposition) }}
+                  <BaseBadge :tone="dispositionLook(call.disposition).tone" :icon="dispositionLook(call.disposition).icon">
+                    {{ dispositionLook(call.disposition).label }}
                   </BaseBadge>
                   <RouterLink
                     :to="'/app/calls/' + call.id"
-                    class="w-7 h-7 rounded-full bg-stone-100 text-stone-800 hover:bg-accent hover:text-white flex items-center justify-center transition"
-                    title="Nghe lại & Xem AI"
+                    class="w-9 h-9 shrink-0 rounded-full bg-white border border-stone-200 text-stone-800 hover:bg-accent hover:text-white flex items-center justify-center transition"
+                    title="Nghe lại và xem phân tích" aria-label="Nghe lại và xem phân tích"
                   >
                     <i class="fa-solid fa-play text-[10px]"></i>
                   </RouterLink>
                 </div>
               </div>
             </div>
+            <LoadState v-else-if="callsError || !callsLoaded" :error="callsError" @retry="loadCustomerCalls" />
             <EmptyState
               v-else
               icon="fa-solid fa-phone-slash"
@@ -271,88 +294,47 @@
               description="Các cuộc gọi giữa tổng đài và số này sẽ tự động hiển thị tại đây."
             />
           </BaseCard>
-          <!-- Missed-call Callbacks Card -->
-          <BaseCard
-            v-if="activePanel === 'callbacks'"
-            class="!h-auto"
-            title="Cuộc gọi nhỡ cần gọi lại"
-            :subtitle="`${pendingCallbacks.length} cuộc gọi nhỡ chưa xử lý`"
-            icon="fa-solid fa-phone-volume"
-          >
-            <template #actions>
-              <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" @click="loadCallbacks">
-                Làm mới
-              </BaseButton>
-            </template>
-
-            <div v-if="pendingCallbacks.length" class="workspace-record-list space-y-2 max-h-56 overflow-auto pr-1">
-              <div
-                v-for="cb in pendingCallbacks"
-                :key="cb.call_id"
-                class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/80 flex items-center justify-between gap-2 text-xs"
-              >
-                <div class="min-w-0">
-                  <div class="font-mono font-bold text-stone-900">
-                    {{ cb.caller }}
-                    <span class="text-[10px] font-sans font-semibold text-amber-700 ml-1">({{ callStatusLabel(cb.disposition) }})</span>
-                  </div>
-                  <div class="text-[11px] text-stone-500 mt-0.5">{{ formatDate(cb.missed_at) }}</div>
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <BaseButton size="sm" icon="fa-solid fa-phone" @click="callNumber(cb.caller)">Gọi lại</BaseButton>
-                  <button
-                    type="button"
-                    @click="completeCallback(cb.call_id)"
-                    title="Đánh dấu đã gọi lại"
-                    class="w-8 h-8 rounded-full bg-white border border-stone-200 hover:border-accent hover:text-accent-ink text-stone-500 flex items-center justify-center transition"
-                  >
-                    <i class="fa-solid fa-check text-xs"></i>
-                  </button>
-                </div>
-              </div>
-            </div>
-            <p v-else class="text-xs text-stone-400 italic">Không có cuộc gọi nhỡ nào đang chờ gọi lại.</p>
-          </BaseCard>
         </template>
+        <LoadState v-else-if="customersLoading || customersFailed" :error="customerError" :loading="customersLoading" @retry="loadCustomers" />
         <EmptyState v-else icon="fa-solid fa-address-card" title="Chưa có hồ sơ khách hàng" description="Thêm khách hàng để bắt đầu chăm sóc và lưu ghi chú." />
       </section>
 
       <!-- PANE 3: Integrated Native Softphone (4 cols) -->
-      <aside aria-label="Điều khiển cuộc gọi" class="workspace-phone order-1 xl:order-3 lg:col-span-2 xl:col-span-1 min-w-0 xl:sticky xl:top-5">
+      <aside ref="phonePane" aria-label="Điều khiển cuộc gọi" class="workspace-phone scroll-mt-20 order-1 xl:order-3 lg:col-span-2 xl:col-span-1 min-w-0 xl:sticky xl:top-5">
         <div class="workspace-phone-card bg-white border border-stone-200/80 rounded-3xl shadow-xs overflow-hidden">
           <!-- Softphone Header -->
-          <div class="shrink-0 px-4 py-3.5 border-b border-stone-100 flex flex-wrap gap-2 items-center justify-between">
-            <div class="flex items-center gap-2.5">
-              <span class="w-9 h-9 rounded-2xl bg-stone-100 text-stone-700 flex items-center justify-center text-sm">
+          <div class="shrink-0 px-4 py-3.5 border-b border-stone-100 flex gap-2 items-center justify-between">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="shrink-0 w-9 h-9 rounded-2xl bg-stone-100 text-stone-700 flex items-center justify-center text-sm">
                 <i class="fa-solid fa-headset"></i>
               </span>
-              <div>
+              <div class="min-w-0">
                 <div class="text-sm font-bold text-stone-900">Điện thoại</div>
-                <div class="text-[11px] text-stone-500">{{ sp.isOnline ? `Máy nhánh ${sp.extension}` : 'Kết nối máy nhánh để nghe gọi' }}</div>
+                <div class="text-xs text-stone-500">{{ sp.isOnline ? `Máy nhánh ${sp.extension}` : 'Chưa có máy nhánh' }}</div>
               </div>
             </div>
 
             <BaseBadge
               :tone="sp.isOnline ? 'success' : sp.regStatus === 'error' ? 'danger' : 'neutral'"
-              :icon="sp.isOnline ? 'fa-solid fa-circle-dot' : 'fa-solid fa-circle'"
             >
               {{ sp.connectionLabel }}
             </BaseBadge>
           </div>
 
           <div tabindex="0" aria-label="Cuộn điều khiển điện thoại" class="workspace-phone-body p-4 space-y-3">
-            <!-- Incoming Call Alert -->
+            <!-- Cuộc gọi đến: màn hình hẹp thì nổi ở đầu trang để luôn thấy dù đang cuộn ở đâu. -->
             <div
               v-if="sp.incomingCall"
-              class="rounded-2xl bg-accent-soft border border-accent p-4 space-y-3"
+              role="alert"
+              class="rounded-2xl bg-accent-soft border border-accent p-4 space-y-3 max-xl:fixed max-xl:z-50 max-xl:top-[4.5rem] max-xl:inset-x-3 max-xl:shadow-xl sm:max-xl:left-auto sm:max-xl:right-5 sm:max-xl:w-80"
             >
               <div class="flex items-center gap-3">
-                <span class="w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center animate-pulse">
+                <span class="w-10 h-10 rounded-full bg-accent text-white flex items-center justify-center shrink-0 animate-pulse">
                   <i class="fa-solid fa-phone-volume"></i>
                 </span>
-                <div>
-                  <div class="text-[11px] font-bold uppercase text-accent-ink">Cuộc gọi đến</div>
-                  <div class="text-sm font-extrabold text-stone-900">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold uppercase text-accent-ink">Cuộc gọi đến</div>
+                  <div class="text-sm font-extrabold text-stone-900 break-words">
                     {{ callerDisplayName(sp.incomingCall.remoteNumber) }}
                   </div>
                 </div>
@@ -365,7 +347,9 @@
 
             <!-- Connect Extension Form -->
             <form v-if="!sp.isOnline && !sp.activeCall && !sp.incomingCall" @submit.prevent="onConnectSoftphone" class="space-y-3.5">
+              <p v-if="auth.role === 'agent'" class="text-sm text-stone-600">Bấm kết nối để dùng máy nhánh đã gán cho bạn. Bấm Gọi ở hồ sơ khách cũng tự kết nối.</p>
               <BaseInput
+                v-else
                 v-model="extInput"
                 label="Số máy nhánh"
                 placeholder="101"
@@ -373,7 +357,10 @@
                 :disabled="sp.regStatus === 'connecting' || sp.regStatus === 'reconnecting'"
                 required
               />
-              <p class="text-[11px] text-stone-500 leading-relaxed">
+              <p v-if="sp.openInOtherTab" class="text-xs text-stone-600 bg-stone-50 border border-stone-200 rounded-2xl px-3.5 py-2.5">
+                Điện thoại đang mở ở một tab Kallo khác. Nếu kết nối thêm ở đây, cả hai tab cùng đổ chuông.
+              </p>
+              <p class="text-xs text-stone-500 leading-relaxed">
                 <i class="fa-solid fa-shield-halved mr-1"></i>
                 Không cần mật khẩu: hệ thống cấp khóa tạm thời cho máy nhánh khi bạn kết nối.
               </p>
@@ -403,18 +390,18 @@
               <!-- Active Call Box -->
               <div
                 v-if="sp.activeCall"
-                class="rounded-2xl bg-accent text-white p-4 space-y-3"
+                class="rounded-2xl bg-accent-soft border border-accent-line p-4 space-y-3"
               >
-                <div class="flex items-center justify-between">
-                  <div>
-                    <div class="text-xs text-white">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold text-accent-ink">
                       {{ sp.activeCall.held ? 'Đang giữ máy' : sp.activeCall.state === 'active' ? 'Đang nói chuyện' : sp.activeCall.state === 'connecting' ? 'Đang kết nối...' : 'Đang đổ chuông...' }}
                     </div>
-                    <div class="text-base font-extrabold mt-0.5">
+                    <div class="text-base font-extrabold text-stone-900 mt-0.5 break-words">
                       {{ callerDisplayName(sp.activeCall.remoteNumber) }}
                     </div>
                   </div>
-                  <span v-if="sp.activeCall.state === 'active'" class="font-mono text-xs font-bold bg-white/15 px-3 py-1 rounded-full">
+                  <span v-if="sp.activeCall.state === 'active'" class="font-mono text-xs font-bold text-stone-800 bg-white border border-stone-200 px-3 py-1 rounded-full shrink-0">
                     {{ sp.formattedTimer }}
                   </span>
                 </div>
@@ -422,9 +409,11 @@
                 <div class="grid grid-cols-3 gap-2">
                   <button
                     type="button"
+                    title="Alt + M"
+                    aria-keyshortcuts="Alt+M"
                     @click="sp.toggleMute()"
-                    class="py-2 rounded-xl text-xs font-semibold flex flex-col items-center gap-1 transition"
-                    :class="sp.activeCall.muted ? 'bg-white text-accent-ink' : 'bg-white/15 hover:bg-white/25 text-white'"
+                    class="py-2.5 rounded-2xl border text-xs font-semibold flex flex-col items-center gap-1 transition"
+                    :class="sp.activeCall.muted ? 'bg-accent border-accent text-white' : 'bg-white border-stone-200 text-stone-700 hover:border-accent hover:text-accent-ink'"
                   >
                     <i :class="sp.activeCall.muted ? 'fa-solid fa-microphone-slash' : 'fa-solid fa-microphone'"></i>
                     <span>{{ sp.activeCall.muted ? 'Bật mic' : 'Tắt mic' }}</span>
@@ -432,9 +421,11 @@
 
                   <button
                     type="button"
+                    title="Alt + H"
+                    aria-keyshortcuts="Alt+H"
                     @click="sp.toggleHold()"
-                    class="py-2 rounded-xl text-xs font-semibold flex flex-col items-center gap-1 transition"
-                    :class="sp.activeCall.held ? 'bg-white text-accent-ink' : 'bg-white/15 hover:bg-white/25 text-white'"
+                    class="py-2.5 rounded-2xl border text-xs font-semibold flex flex-col items-center gap-1 transition"
+                    :class="sp.activeCall.held ? 'bg-accent border-accent text-white' : 'bg-white border-stone-200 text-stone-700 hover:border-accent hover:text-accent-ink'"
                   >
                     <i :class="sp.activeCall.held ? 'fa-solid fa-play' : 'fa-solid fa-pause'"></i>
                     <span>{{ sp.activeCall.held ? 'Tiếp tục' : 'Giữ máy' }}</span>
@@ -443,8 +434,8 @@
                   <button
                     type="button"
                     @click="showTransfer = !showTransfer"
-                    class="py-2 rounded-xl text-xs font-semibold flex flex-col items-center gap-1 transition"
-                    :class="showTransfer ? 'bg-white text-accent-ink' : 'bg-white/15 hover:bg-white/25 text-white'"
+                    class="py-2.5 rounded-2xl border text-xs font-semibold flex flex-col items-center gap-1 transition"
+                    :class="showTransfer ? 'bg-accent border-accent text-white' : 'bg-white border-stone-200 text-stone-700 hover:border-accent hover:text-accent-ink'"
                   >
                     <i class="fa-solid fa-share"></i>
                     <span>Chuyển</span>
@@ -455,23 +446,18 @@
                   <input
                     v-model="transferTo"
                     type="text"
-                    placeholder="Số máy nhận chuyển (102)"
-                    class="flex-1 rounded-full px-3.5 py-1.5 text-xs text-stone-900 bg-white focus:outline-none"
+                    placeholder="Chuyển tới số máy"
+                    aria-label="Số máy nhận cuộc gọi chuyển"
+                    class="flex-1 min-w-0 rounded-full border border-stone-200 px-3.5 py-2 text-xs text-stone-900 bg-white focus:outline-none focus:border-accent"
                     @keyup.enter="onTransfer"
                   />
-                  <button
-                    type="button"
-                    @click="onTransfer"
-                    class="px-3.5 py-1.5 rounded-full bg-white text-accent-ink text-xs font-bold hover:bg-accent-soft"
-                  >
-                    Gửi
-                  </button>
+                  <BaseButton size="sm" :disabled="!transferTo.trim()" @click="onTransfer">Chuyển</BaseButton>
                 </div>
 
                 <button
                   type="button"
                   @click="sp.hangup()"
-                  class="w-full py-2.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition"
+                  class="w-full py-3 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition"
                 >
                   <i class="fa-solid fa-phone-slash"></i>
                   <span>Kết thúc cuộc gọi</span>
@@ -497,17 +483,20 @@
               </BaseButton>
               <BaseButton v-if="!sp.activeCall && !sp.incomingCall" variant="ghost" size="sm" icon="fa-solid fa-right-from-bracket" title="Ngắt kết nối máy nhánh" aria-label="Ngắt kết nối máy nhánh" @click="sp.disconnect()" />
               </div>
+            </template>
 
+              <!-- Chưa kết nối vẫn nhập số được: bấm Gọi sẽ tự kết nối rồi gọi. -->
               <div v-if="showKeypad" id="workspace-dialpad" class="space-y-3">
               <!-- Chỉ nhập số đích khi chưa gọi; trong cuộc gọi dùng phím DTMF. -->
               <div v-if="!sp.activeCall" class="relative">
                 <input
+                  ref="dialInput"
                   v-model="dialNumber"
                   type="text"
                   aria-label="Số điện thoại hoặc máy nhánh cần gọi"
                   placeholder="Nhập số cần gọi..."
                   @keyup.enter="callNumber(dialNumber)"
-                  class="w-full bg-stone-50 border border-stone-200 rounded-2xl py-2.5 pl-4 pr-10 text-center font-mono text-lg font-bold text-stone-900 tracking-wider focus:outline-none focus:bg-white focus:border-accent"
+                  class="w-full bg-stone-50 border border-stone-200 rounded-2xl py-2.5 pl-4 pr-10 text-center font-mono text-lg font-bold text-stone-900 tracking-wider placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal focus:outline-none focus:bg-white focus:border-accent"
                 />
                 <button
                   v-if="dialNumber"
@@ -530,21 +519,21 @@
                   class="min-h-11 py-1.5 rounded-2xl bg-stone-50 border border-stone-100 hover:bg-stone-100 hover:border-stone-200 hover:text-accent-ink transition flex flex-col items-center justify-center active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <span class="text-base font-bold leading-none">{{ k.d }}</span>
-                  <span v-if="k.s" class="text-[9px] text-stone-400 font-semibold mt-0.5">{{ k.s }}</span>
+                  <span v-if="k.s" class="text-xs text-stone-400 font-semibold mt-0.5">{{ k.s }}</span>
                 </button>
               </div>
 
               <!-- Dial & Disconnect Row -->
               <div v-if="!sp.activeCall" class="workspace-dial-action flex gap-2">
-                <BaseButton icon="fa-solid fa-phone" class="flex-1" :disabled="!dialNumber.trim() || !!sp.incomingCall" @click="callNumber(dialNumber)">
-                  Gọi ngay
+                <BaseButton icon="fa-solid fa-phone" class="flex-1" :disabled="!dialNumber.trim() || !!sp.incomingCall || !!sp.pendingTarget" @click="callNumber(dialNumber)">
+                  {{ sp.pendingTarget ? 'Đang kết nối...' : 'Gọi ngay' }}
                 </BaseButton>
               </div>
+              <p v-if="!sp.activeCall && sp.dialIssue && sp.dialIssue.target === dialNumber.trim()" role="alert" class="text-xs text-red-700"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ sp.dialIssue.message }}</p>
               </div>
-            </template>
 
             <details v-if="!sp.isOnline && !['connecting', 'reconnecting'].includes(sp.regStatus)" class="text-xs rounded-2xl border border-stone-200 p-3">
-              <summary class="cursor-pointer">Kiểm tra đường mạng</summary>
+              <summary class="cursor-pointer list-none flex items-center justify-between font-medium text-stone-700">Kiểm tra đường mạng<i class="fa-solid fa-chevron-down text-[10px] text-stone-400"></i></summary>
               <label class="flex gap-2 items-center mt-3"><input v-model="sp.forceRelay" type="checkbox" />Bắt buộc dùng TURN relay</label>
               <BaseSelect v-if="sp.forceRelay" v-model="sp.turnTransport" label="Kết nối tới TURN" class="mt-3">
                 <option value="auto">Tự chọn đường TURN</option>
@@ -567,7 +556,7 @@
               @check="sp.checkMicrophone()"
             />
             <p v-if="sp.transferStatus" role="status" aria-live="polite" class="text-xs rounded-2xl border border-stone-200 p-3">{{ sp.transferStatus.message }}</p>
-            <BaseButton variant="ghost" size="sm" icon="fa-solid fa-file-arrow-down" @click="sp.downloadDiagnostics()">Tải chẩn đoán cuộc gọi</BaseButton>
+            <BaseButton variant="ghost" size="sm" icon="fa-solid fa-file-arrow-down" class="w-full" @click="sp.downloadDiagnostics()">Tải chẩn đoán cuộc gọi</BaseButton>
             <div
               v-if="sp.errorMsg"
               class="text-xs text-red-700 bg-red-50 border border-red-200 rounded-2xl px-3.5 py-2.5 flex items-center gap-2"
@@ -583,32 +572,31 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { RouterLink } from 'vue-router';
-import { apiFetch } from '../api/client';
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { useConfirm } from '../composables/useConfirm';
+import { storeToRefs } from 'pinia';
+import { RouterLink, useRoute, useRouter } from 'vue-router';
+import { apiFetch, errorText } from '../api/client';
+import { agentName } from '../composables/useAgentNames';
+import { useAuthStore } from '../stores/auth';
+import { useNoteDrafts } from '../stores/noteDrafts';
 import { useSoftphoneStore } from '../stores/softphone';
+import { useCustomersStore, type Customer, type NoteItem } from '../stores/customers';
+import { clock, dateTime } from '../components/ai/labels';
+import { matches, phoneForms } from '../components/search';
+import { dispositionLook, hasNumber, partyLabel } from '../components/ui/disposition';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
 import BaseBadge from '../components/ui/BaseBadge.vue';
 import BaseInput from '../components/ui/BaseInput.vue';
 import BaseSelect from '../components/ui/BaseSelect.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
+import LoadState from '../components/ui/LoadState.vue';
+import { useLoad } from '../composables/useLoad';
+import { useToast } from '../composables/useToast';
 import AudioStatusPanel from '../components/AudioStatusPanel.vue';
-
-interface NoteItem {
-  text: string;
-  at: string;
-}
-
-interface Customer {
-  id: string;
-  name: string;
-  phone: string;
-  company: string;
-  email: string;
-  tier: string;
-  notes: NoteItem[];
-}
+import CallbackQueue from '../components/CallbackQueue.vue';
+import { groupMissed, type CallbackItem } from '../components/callbacks';
 
 interface CallLog {
   id: string;
@@ -618,45 +606,6 @@ interface CallLog {
   duration: number;
   ended_at: string;
 }
-
-interface CallbackItem {
-  call_id: string;
-  caller: string;
-  callee: string;
-  disposition: string;
-  missed_at: string;
-  status: string;
-}
-
-const DEFAULT_CUSTOMERS: Customer[] = [
-  {
-    id: 'KH01',
-    name: 'Nguyễn Minh Quân',
-    phone: '101',
-    company: 'Công ty Cổ phần TechViet',
-    email: 'quan.nguyen@techviet.vn',
-    tier: 'VIP',
-    notes: [{ text: 'Quan tâm gói tổng đài 20 máy nhánh kèm AI tóm tắt cuộc gọi.', at: 'Hôm nay' }],
-  },
-  {
-    id: 'KH02',
-    name: 'Trần Thu Hà',
-    phone: '102',
-    company: 'Hệ thống Nha khoa An Tâm',
-    email: 'ha.tran@antam.vn',
-    tier: 'Thân thiết',
-    notes: [{ text: 'Đang dùng gói cơ bản, cần tư vấn nâng cấp phân phối hàng đợi.', at: 'Hôm nay' }],
-  },
-  {
-    id: 'KH03',
-    name: 'Phạm Quốc Bảo',
-    phone: '104',
-    company: 'Logistics Minh Phát',
-    email: 'bao.pham@minhphat.vn',
-    tier: 'Mới',
-    notes: [{ text: 'Yêu cầu tích hợp đầu số 1900 và kết nối CRM nội bộ.', at: 'Hôm qua' }],
-  },
-];
 
 const keypad = [
   { d: '1', s: '' },
@@ -674,53 +623,128 @@ const keypad = [
 ];
 
 const sp = useSoftphoneStore();
-const savedCust = localStorage.getItem('kallo_crm_customers');
-const customers = ref<Customer[]>(savedCust ? JSON.parse(savedCust) : DEFAULT_CUSTOMERS);
-const selectedId = ref<string>(customers.value[0]?.id || '');
+const auth = useAuthStore();
+const book = useCustomersStore();
+const { items: customers } = storeToRefs(book);
+const { findByPhone } = book;
+const customersLoading = ref(true);
+const customersFailed = ref(false);
+const customerError = ref('');
+const savingCustomer = ref(false);
+const savingNote = ref(false);
+const { confirm } = useConfirm();
+const selectedId = ref('');
 const search = ref('');
 const tierFilter = ref('Tất cả');
 const showAddForm = ref(false);
 const newCust = reactive({ name: '', phone: '', company: '', tier: 'Mới' });
-const noteDraft = ref('');
-const recentCalls = ref<CallLog[]>([]);
+const drafts = useNoteDrafts();
+const customerCalls = ref<CallLog[]>([]);
+const callsLoaded = ref(false);
+const callsError = ref('');
 const pendingCallbacks = ref<CallbackItem[]>([]);
 
-const extInput = ref(sp.extension || '101');
+const extInput = ref(sp.extension);
+const callBusy = computed(() => !!sp.activeCall || !!sp.incomingCall || !!sp.pendingTarget);
 const dialNumber = ref('');
 const showTransfer = ref(false);
 const transferTo = ref('');
 const showKeypad = ref(false);
-const activePanel = ref<'notes' | 'history' | 'callbacks'>('notes');
+const dialInput = ref<HTMLInputElement>();
+const phonePane = ref<HTMLElement>();
+const activePanel = ref<'notes' | 'history'>('notes');
+const route = useRoute();
+const router = useRouter();
+const directory = ref<'customers' | 'callbacks'>(route.query.view === 'callbacks' ? 'callbacks' : 'customers');
+const directoryTabs = [
+  { id: 'customers', label: 'Khách hàng' },
+  { id: 'callbacks', label: 'Cần gọi lại' },
+] as const;
+const missedCount = computed(() => groupMissed(pendingCallbacks.value).length);
 const activityTabs = [
   { id: 'notes', label: 'Ghi chú', icon: 'fa-regular fa-note-sticky' },
   { id: 'history', label: 'Lịch sử gọi', icon: 'fa-solid fa-clock-rotate-left' },
-  { id: 'callbacks', label: 'Cần gọi lại', icon: 'fa-solid fa-phone-volume' },
 ] as const;
 
-function callStatusLabel(status: string) {
-  return ({ ANSWERED: 'Đã nghe', NO_ANSWER: 'Không trả lời', BUSY: 'Máy bận',
-    FAILED: 'Thất bại', CANCELLED: 'Đã hủy', CANCELED: 'Đã hủy' } as Record<string, string>)[status] || status;
-}
 
-watch([() => sp.isOnline, () => sp.activeCall?.id], () => {
-  showKeypad.value = false;
+watch([() => sp.isOnline, () => sp.activeCall?.id], ([online, call], [, before]) => {
+  // Vừa kết nối xong thì giữ bàn phím đang mở và số đang gõ.
+  if (!online || call !== before) showKeypad.value = false;
   showTransfer.value = false;
 });
 
-function persistCustomers() {
-  localStorage.setItem('kallo_crm_customers', JSON.stringify(customers.value));
+// Mở thẳng hồ sơ một khách từ ô tìm nhanh.
+watch(() => route.query.customer, (id) => {
+  if (typeof id !== 'string' || !id || route.name !== 'workspace') return;
+  selectedId.value = id;
+  directory.value = 'customers';
+  void router.replace({ query: { ...route.query, customer: undefined } });
+}, { immediate: true, flush: 'post' });
+
+// Nút "Gọi nhanh" trên thanh đầu: mở bàn phím, đặt con trỏ vào ô số rồi bỏ tham số để bấm lần sau vẫn chạy.
+watch(() => route.query.dial, async (dial) => {
+  if (!dial || route.name !== 'workspace') return;
+  showKeypad.value = true;
+  await router.replace({ query: { ...route.query, dial: undefined } });
+  await nextTick();
+  dialInput.value?.focus({ preventScroll: true });
+  if (window.innerWidth < 1280) phonePane.value?.scrollIntoView({ behavior: 'smooth' });
+}, { immediate: true, flush: 'post' });
+
+// Ghi chú lưu mã tài khoản user-x của nhân viên agent-x. Nhân viên thường không xem được danh sách tên.
+function noteAuthor(userId: string) {
+  if (userId === auth.userId) return 'Bạn';
+  if (userId === 'user-admin') return 'Quản trị viên';
+  const name = agentName(userId.replace(/^user-/, 'agent-'));
+  return name.startsWith('agent-') ? 'Đồng nghiệp' : name;
+}
+
+async function loadCustomers() {
+  customerError.value = '';
+  customersLoading.value = true;
+  customersFailed.value = false;
+  try {
+    await importBrowserCustomers();
+    await book.load();
+    // Đang có cuộc gọi (vừa mở từ thanh cuộc gọi) thì vào thẳng hồ sơ người đó.
+    selectedId.value = findByPhone(activeRemoteNumber.value)?.id || selectedId.value || customers.value[0]?.id || '';
+  } catch (e) {
+    customersFailed.value = true;
+    customerError.value = errorText(e);
+  } finally {
+    customersLoading.value = false;
+  }
+}
+
+// Bản cũ lưu khách trong trình duyệt: chuyển một lần lên danh bạ chung, bỏ 3 khách mẫu KH01 đến KH03.
+// Dữ liệu cũ được đổi tên khóa chứ không xóa.
+async function importBrowserCustomers() {
+  const KEY = 'kallo_crm_customers';
+  const raw = localStorage.getItem(KEY);
+  if (!raw) return;
+  type Old = Partial<Omit<Customer, 'notes'>> & { notes?: { text: string; at: string }[] };
+  let old: Old[] = [];
+  try { old = JSON.parse(raw); } catch { /* dữ liệu hỏng: bỏ qua */ }
+  for (const c of Array.isArray(old) ? [...old].reverse() : []) {
+    if (/^KH0[123]$/.test(c.id || '')) continue;
+    try {
+      const { id } = await apiFetch<Customer>('/customers', { method: 'POST', body: JSON.stringify({ name: c.name, phone: c.phone, company: c.company, email: c.email, tier: c.tier }) });
+      for (const n of [...(c.notes || [])].reverse()) {
+        await apiFetch(`/customers/${id}/notes`, { method: 'POST', body: JSON.stringify({ text: `${n.text} (${n.at})` }) });
+      }
+    } catch (e) {
+      // Trùng số hoặc số sai thì bỏ qua khách đó; lỗi khác thì giữ nguyên để lần sau thử lại.
+      if (!/^HTTP 4(00|09)/.test((e as Error).message)) throw e;
+    }
+  }
+  localStorage.setItem(`${KEY}_old`, raw);
+  localStorage.removeItem(KEY);
 }
 
 const filteredCustomers = computed(() => {
-  const q = search.value.trim().toLowerCase();
   return customers.value.filter((c) => {
     const matchTier = tierFilter.value === 'Tất cả' || c.tier === tierFilter.value;
-    const matchQ =
-      !q ||
-      c.name.toLowerCase().includes(q) ||
-      c.phone.toLowerCase().includes(q) ||
-      c.company.toLowerCase().includes(q);
-    return matchTier && matchQ;
+    return matchTier && matches(search.value, [c.name, c.company, c.email], [c.phone]);
   });
 });
 
@@ -728,11 +752,6 @@ const selectedCustomer = computed(
   () => customers.value.find((c) => c.id === selectedId.value) || customers.value[0] || null
 );
 
-const customerCalls = computed(() => {
-  const p = selectedCustomer.value?.phone;
-  if (!p) return [];
-  return recentCalls.value.filter((c) => c.caller === p || c.callee === p).slice(0, 6);
-});
 
 const activeRemoteNumber = computed(
   () => sp.incomingCall?.remoteNumber || sp.activeCall?.remoteNumber || ''
@@ -741,17 +760,22 @@ const activeRemoteNumber = computed(
 const unknownCallerNumber = computed(() => {
   const num = activeRemoteNumber.value;
   if (!num) return '';
-  return customers.value.some((c) => c.phone === num) ? '' : num;
+  return !hasNumber(num) || customersLoading.value || findByPhone(num) ? '' : num;
 });
 
 watch(activeRemoteNumber, (num) => {
   if (!num) return;
-  const found = customers.value.find((c) => c.phone === num);
+  const found = findByPhone(num);
   if (found) selectedId.value = found.id;
 });
 
+const noteDraft = computed({
+  get: () => drafts.byCustomer[selectedCustomer.value?.id || ''] || '',
+  set: (text: string) => { if (selectedCustomer.value) drafts.byCustomer[selectedCustomer.value.id] = text; },
+});
+
 function callerDisplayName(num: string) {
-  const found = customers.value.find((c) => c.phone === num);
+  const found = findByPhone(num);
   return found ? `${found.name} (${num})` : num;
 }
 
@@ -763,24 +787,33 @@ function initials(name: string) {
     .join('');
 }
 
-function addCustomer() {
-  const item: Customer = {
-    id: 'KH' + String(Date.now()).slice(-4),
-    name: newCust.name.trim(),
-    phone: newCust.phone.trim(),
-    company: newCust.company.trim(),
-    email: '',
-    tier: newCust.tier,
-    notes: [],
-  };
-  customers.value.unshift(item);
-  selectedId.value = item.id;
-  persistCustomers();
-  newCust.name = '';
-  newCust.phone = '';
-  newCust.company = '';
-  newCust.tier = 'Mới';
-  showAddForm.value = false;
+async function addCustomer() {
+  savingCustomer.value = true;
+  customerError.value = '';
+  try {
+    const item = await apiFetch<Customer>('/customers', { method: 'POST', body: JSON.stringify(newCust) });
+    customers.value.unshift(item);
+    selectedId.value = item.id;
+    Object.assign(newCust, { name: '', phone: '', company: '', tier: 'Mới' });
+    showAddForm.value = false;
+  } catch (e) {
+    customerError.value = errorText(e);
+  } finally {
+    savingCustomer.value = false;
+  }
+}
+
+async function removeCustomer({ id, name, phone }: Customer) {
+  if (!(await confirm({ title: `Xóa khách ${name}?`, message: `Hồ sơ số ${phone} và mọi ghi chú bị xóa hẳn, không khôi phục được. Lịch sử cuộc gọi vẫn còn.`, action: 'Xóa khách', danger: true }))) return;
+  customerError.value = '';
+  try {
+    await apiFetch(`/customers/${id}`, { method: 'DELETE' });
+    customers.value = customers.value.filter((c) => c.id !== id);
+    delete drafts.byCustomer[id];
+    selectedId.value = customers.value[0]?.id || '';
+  } catch (e) {
+    customerError.value = errorText(e);
+  }
 }
 
 function prefillNewCustomer(phone: string) {
@@ -788,15 +821,22 @@ function prefillNewCustomer(phone: string) {
   showAddForm.value = true;
 }
 
-function addNote() {
+async function addNote() {
   const text = noteDraft.value.trim();
-  if (!text || !selectedCustomer.value) return;
-  selectedCustomer.value.notes.unshift({
-    text,
-    at: new Date().toLocaleString('vi-VN'),
-  });
-  persistCustomers();
-  noteDraft.value = '';
+  const customer = selectedCustomer.value;
+  if (!text || !customer) return;
+  savingNote.value = true;
+  customerError.value = '';
+  try {
+    const note = await apiFetch<NoteItem>(`/customers/${customer.id}/notes`, { method: 'POST', body: JSON.stringify({ text }) });
+    customer.notes.unshift(note);
+    // Trong lúc chờ lưu có thể đã chuyển khách hoặc gõ tiếp: chỉ xóa đúng nội dung vừa lưu.
+    if (drafts.byCustomer[customer.id]?.trim() === text) delete drafts.byCustomer[customer.id];
+  } catch (e) {
+    customerError.value = errorText(e);
+  } finally {
+    savingNote.value = false;
+  }
 }
 
 async function onConnectSoftphone() {
@@ -807,11 +847,11 @@ async function callNumber(num: string) {
   const target = num.trim();
   if (!target) return;
   dialNumber.value = target;
-  if (!sp.isOnline) {
-    sp.errorMsg = 'Hãy kết nối máy nhánh ở khung Softphone bên phải trước khi gọi.';
-    return;
-  }
-  await sp.call(target).catch(() => undefined);
+  // Màn hình hẹp xếp dọc: đưa khung điện thoại vào tầm nhìn để thấy cuộc gọi hoặc thông báo lỗi.
+  if (window.innerWidth < 1280) phonePane.value?.scrollIntoView({ behavior: 'smooth' });
+  // Đã gõ số máy nhánh nhưng chưa bấm Kết nối thì dùng luôn số đó.
+  if (!sp.isOnline && !sp.pendingTarget && extInput.value.trim()) sp.extension = extInput.value.trim();
+  await sp.dial(target);
 }
 
 async function onTransfer() {
@@ -829,26 +869,64 @@ function pressKey(d: string) {
   }
 }
 
-function formatDate(s: string) {
-  return s ? new Date(s).toLocaleString('vi-VN') : '-';
+
+// Cuộc gọi đến và gọi đi của khách đang chọn; tải lại khi đổi khách hoặc khi một cuộc vừa kết thúc.
+async function loadCustomerCalls() {
+  const phone = selectedCustomer.value?.phone;
+  const get = (side: string, num: string) => apiFetch<{ items: CallLog[] }>(`/calls?page_size=10&${side}=${encodeURIComponent(num)}`)
+    .then((r) => r.items || []);
+  let rows: CallLog[] = [];
+  let failed = '';
+  try {
+    if (phone) rows = (await Promise.all(phoneForms(phone).flatMap((n) => [get('caller', n), get('callee', n)]))).flat();
+  } catch (e) {
+    failed = errorText(e);
+  }
+  if (phone !== selectedCustomer.value?.phone) return;
+  callsError.value = failed;
+  if (failed) return;
+  callsLoaded.value = true;
+  customerCalls.value = [...new Map(rows.map((c) => [c.id, c])).values()]
+    .sort((a, b) => b.ended_at.localeCompare(a.ended_at)).slice(0, 10);
 }
 
-async function loadRecentCalls() {
-  const res = await apiFetch<{ items: CallLog[] }>('/calls?page=1&page_size=30').catch(() => ({ items: [] }));
-  recentCalls.value = res.items || [];
+const { loading: callbacksLoading, loaded: callbacksLoaded, error: callbacksError, load: loadCallbacks } = useLoad(async () => {
+  pendingCallbacks.value = (await apiFetch<CallbackItem[]>('/callbacks?status=pending')) || [];
+});
+
+const completing = ref('');
+async function completeCallbacks(key: string, ids: string[]) {
+  completing.value = key;
+  try {
+    await Promise.all(ids.map((id) => apiFetch(`/callbacks/${encodeURIComponent(id)}/complete`, { method: 'POST' })));
+  } catch (e) {
+    useToast().error(`Chưa đánh dấu được. ${errorText(e)}`);
+  } finally {
+    await loadCallbacks();
+    completing.value = '';
+  }
+}
+// Gọi lại thì mở luôn hồ sơ người đó để ghi chú.
+function callBack(num: string) {
+  const known = findByPhone(num);
+  if (known) selectedId.value = known.id;
+  void callNumber(num);
 }
 
-async function loadCallbacks() {
-  pendingCallbacks.value = (await apiFetch<CallbackItem[]>('/callbacks?status=pending').catch(() => [])) || [];
-}
-
-async function completeCallback(callId: string) {
-  await apiFetch(`/callbacks/${encodeURIComponent(callId)}/complete`, { method: 'POST' }).catch(() => undefined);
-  await loadCallbacks();
-}
+watch(() => selectedCustomer.value?.id, () => {
+  // Đổi khách: bỏ ngay danh sách của khách trước để không đọc nhầm.
+  customerCalls.value = [];
+  callsLoaded.value = false;
+  callsError.value = '';
+  void loadCustomerCalls();
+});
+// Tổng đài ghi nhật ký sau khi cuộc gọi kết thúc nên chờ một chút.
+watch(() => sp.activeCall?.id, (now, before) => {
+  if (before && !now) setTimeout(() => { void loadCustomerCalls(); void loadCallbacks(); }, 2000);
+});
 
 onMounted(() => {
-  void loadRecentCalls();
+  void loadCustomers();
   void loadCallbacks();
 });
 </script>
@@ -891,6 +969,7 @@ onMounted(() => {
   }
   .workspace-details {
     min-height: 0;
+    padding-right: 0.375rem;
     overflow-y: auto;
   }
   /* Mỗi cột chỉ có một vùng cuộn; không cuộn lồng danh sách trong hồ sơ. */
@@ -912,7 +991,6 @@ onMounted(() => {
   .workspace-details,
   .workspace-phone-body {
     overscroll-behavior: contain;
-    scrollbar-gutter: stable;
     scrollbar-width: thin;
   }
   .workspace-dial-action {

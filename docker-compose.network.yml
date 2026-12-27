@@ -10,6 +10,16 @@ services:
       - ${TURN_TLS_DIR:?thư mục chứng chỉ TURN}:/etc/coturn/tls:ro
     ports:
       - "5349:5349/tcp"
+  # Gọi video (thêm --profile video): mạng chặn cổng hình tiếng thì đi vòng qua Coturn bằng TLS.
+  livekit:
+    entrypoint: ["/bin/sh", "/usr/local/bin/kallo-livekit.sh"]
+    command: []
+    environment:
+      LIVEKIT_TURN_HOST: ${LIVEKIT_TURN_HOST:-${KALLO_DOMAIN:-localhost}}
+      TURN_USER: ${TURN_USER:?thiếu TURN_USER trong .env}
+      TURN_PASSWORD: ${TURN_PASSWORD:?thiếu TURN_PASSWORD trong .env}
+    volumes:
+      - ./infra/livekit/start-turn.sh:/usr/local/bin/kallo-livekit.sh:ro
   web:
     build:
       args:

@@ -1,8 +1,9 @@
 <template>
-  <div class="space-y-1.5">
-    <label v-if="label" class="block text-xs font-medium text-stone-700 pl-0.5">
+  <!-- Bọc bằng label để bấm vào nhãn hay viền ô đều vào được ô nhập. -->
+  <label class="block space-y-1.5">
+    <span v-if="label" class="block text-xs font-medium text-stone-700 pl-0.5">
       {{ label }}
-    </label>
+    </span>
     <div
       class="group flex items-center gap-2.5 rounded-xl bg-white border border-stone-200 px-3.5 py-2 hover:border-stone-300 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/15 transition"
     >
@@ -20,10 +21,10 @@
         :disabled="disabled"
         :autocomplete="autocomplete"
         @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
-        class="w-full py-0.5 bg-transparent text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
+        class="w-full min-w-0 py-0.5 bg-transparent text-sm text-stone-900 placeholder:text-stone-400 focus:outline-none disabled:opacity-50 disabled:cursor-not-allowed"
       />
     </div>
-  </div>
+  </label>
 </template>
 
 <script setup lang="ts">

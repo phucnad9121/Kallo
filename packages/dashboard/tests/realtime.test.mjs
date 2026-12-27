@@ -43,3 +43,12 @@ test('thiếu pong đóng socket và dọn dữ liệu thay vì treo gateway Onl
   [...h.timers.values()].find((t)=>t.ms===10000).fn();
   assert.equal(h.store.connected.value,false);assert.equal(h.sockets[0].readyState,3);h.store.disconnect();
 });
+test('sự kiện thiết bị không xóa trạng thái nghỉ; người dùng bấm nhận cuộc thì mới hết nghỉ',()=>{
+  const h=harness();h.store.connect();const ws=h.sockets[0];ws.open();
+  const send=(payload)=>{ws.message({type:'agent.status',payload:{extension:'101',...payload}});return h.store.agents.value['101'].status;};
+  assert.equal(send({agent_id:'user-1',status:'break',paused:true}),'break');
+  assert.equal(send({agent_id:'101',status:'busy'}),'busy');
+  assert.equal(send({agent_id:'101',status:'available'}),'break');
+  assert.equal(send({agent_id:'user-1',status:'available'}),'available');
+  h.store.disconnect();
+});

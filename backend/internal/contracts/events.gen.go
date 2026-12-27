@@ -17,7 +17,9 @@ type AgentPresence struct {
 
 type CallAIDone struct {
 	AgentScore float64 `json:"agent_score,omitempty"`
+	AnalysisId string `json:"analysis_id,omitempty"`
 	CallId string `json:"call_id"`
+	ExternalRef string `json:"external_ref,omitempty"`
 	Sentiment string `json:"sentiment,omitempty"`
 	Status string `json:"status"`
 }
@@ -50,4 +52,12 @@ type CallRinging struct {
 	Direction string `json:"direction"`
 	LinkedId string `json:"linked_id"`
 	Queue string `json:"queue,omitempty"`
+}
+
+type VideoUpdated struct {
+	AgentPresent bool `json:"agent_present"`
+	CallId string `json:"call_id"`
+	GuestPresent bool `json:"guest_present"`
+	OwnerUserId string `json:"owner_user_id"`
+	Status string `json:"status"`
 }

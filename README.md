@@ -13,7 +13,7 @@ Kallo là tổng đài ảo tự vận hành: Asterisk xử lý cuộc gọi, ba
 | **Tổng đài lõi** | Máy nhánh PJSIP/WebRTC, IVR, hàng đợi, ring group (đổ cùng lúc/lần lượt), ghi âm MixMonitor tách hai chiều, giờ làm việc + hộp thư thoại, chặn số, gọi lại cuộc nhỡ, ChanSpy nghe lén/nhắc bài, định tuyến SIP trunk/DID, tách dialplan theo doanh nghiệp |
 | **WebRTC & SDK** | `voice-sdk.iife.js` (SIP.js) + component `<voice-widget>` (Shadow DOM), voice-token ngắn hạn, giữ máy/tắt tiếng/DTMF/chuyển máy, tự nối lại, kiểm tra micro trước khi gọi, chẩn đoán ICE/TURN |
 | **Dashboard quản trị** | Vue 3 + Pinia + Tailwind: máy nhánh, hàng đợi, agent, IVR, lịch sử cuộc gọi kèm trình phát ghi âm, giám sát thời gian thực, thống kê và SLA hàng đợi |
-| **AI sau cuộc gọi** | Groq Whisper STT (`whisper-large-v3-turbo`), tách người nói theo hai kênh, LLM tóm tắt/cảm xúc/chấm điểm, API phân tích lại |
+| **Kallo AI** | Chép lời theo từng người nói, tóm tắt, việc cần làm, số tiền/số điện thoại/ngày hẹn, chấm theo tiêu chí tự đặt, cảnh báo; mọi kết luận kèm mốc giây để nghe lại, chỗ chưa chắc thì chờ người xác nhận. Có báo cáo, hạn mức chi phí, che số cá nhân, API nhận file từ web khác và widget `<kallo-insight>` |
 | **Tích hợp** | API key theo doanh nghiệp, webhook ký HMAC có hàng đợi thử lại bền vững, link ghi âm ký tạm thời, đối soát CDR |
 
 ## Kiến trúc
@@ -27,8 +27,8 @@ flowchart LR
   subgraph Backend["Go Backend"]
     API["REST API + WebSocket hub"]
     AMI["AMI client + call tracker"]
-    AIW["AI worker (in-process queue)"]
   end
+  AIW["ai-worker (tiến trình riêng)"]
   SDK -- "SIP over WSS + SRTP" --> AST["Asterisk 22 (PJSIP)"]
   SDK -. "STUN/TURN" .-> TURN["Coturn"]
   SDK -- "voice-token" --> API
@@ -36,7 +36,7 @@ flowchart LR
   AMI <-- "AMI :5038" --> AST
   API --> PG[("PostgreSQL")]
   API --> RD[("Redis: presence")]
-  AMI --> AIW
+  AIW -- "bảng ai_jobs" --> PG
   AIW --> STT["Groq Whisper STT"]
   AIW --> LLM["LLM (OpenAI-compatible)"]
 ```
@@ -56,9 +56,10 @@ flowchart LR
 ## Cấu trúc thư mục
 
 ```text
-backend/            Go API (cmd/api, internal/{ami,httpapi,realtime,ai,webhook,tenancy,...}, migrations)
+backend/            Go API và ai-worker (cmd/{api,ai-worker,ai-eval}, internal/{ami,httpapi,realtime,ai,webhook,tenancy,...}, migrations)
 packages/dashboard  Dashboard quản trị Vue 3 (chạy ở :5173)
 packages/sdk        VoiceSDK + <voice-widget>, build ra dist/voice-sdk.iife.js
+packages/ai-widget  <kallo-insight>: nhúng kết quả phân tích AI vào web ngoài
 contracts/          openapi.yaml, events.schema.json, sdk.d.ts (hợp đồng gốc; `make gen`)
 infra/              cấu hình asterisk/, coturn/, caddy/, fail2ban/, backup/
 scripts/            sinh secrets/máy nhánh và các script kiểm tra verify-*
@@ -90,7 +91,7 @@ curl http://127.0.0.1:8081/ready
 | `VOICE_WS_URL`, `VOICE_TOKEN_TTL` | WebSocket SIP và thời hạn voice-token trả cho SDK | `ws://localhost:8088/ws`, `1h` |
 | `TURN_EXTERNAL_IP`, `TURN_URLS`, `ASTERISK_PUBLIC_IP` | Cấu hình NAT/TURN cho thiết bị ở xa | để trống khi dev |
 | `PUBLIC_BASE_URL`, `RECORDING_URL_TTL` | Địa chỉ gốc và thời hạn link ghi âm ký tạm thời | `http://localhost:8081`, `1h` |
-| `GROQ_API_KEY`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Cấu hình pipeline AI | `llama-3.3-70b-versatile` |
+| `GROQ_API_KEY`, `STT_*`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Cấu hình Kallo AI, chi tiết trong `.env.example` | `openai/gpt-oss-120b` |
 | `KALLO_DOMAIN`, `ACME_EMAIL` | TLS qua Caddy cho `--profile prod` | `localhost` |
 | `ALERT_WEBHOOK_URL`, `ALERT_TELEGRAM_BOT_TOKEN`, `ALERT_TELEGRAM_CHAT_ID`, `ALERT_ENV` | Cảnh báo khi Asterisk/AMI/Postgres/Redis mất kết nối (chu kỳ `HEALTH_INTERVAL`); triển khai lại bằng `make deploy` | trống = chỉ ghi log |
 | `BACKUP_HOUR`, `BACKUP_KEEP`, `RECORDING_RETENTION_DAYS` | Lịch sao lưu và thời gian giữ ghi âm | `2`, `7`, `0` (giữ mãi) |
@@ -124,8 +125,9 @@ Build: `cd packages/sdk && npm install && npm run build`. Đầy đủ phương 
 |---|---|
 | Xác thực & sức khỏe | `POST /auth/login`, `GET /health`, `GET /ready` |
 | Tài nguyên tổng đài | `/extensions`, `/queues`, `/agents`, `/blacklist`, `/pbx/{trunks,dids,routes,ring-groups,greeting,business-hours,privacy}`, `/tenants` |
-| Cuộc gọi & thống kê | `/calls`, `/calls/{id}/recording`, `/calls/{id}/insight`, `/calls/chanspy`, `/callbacks`, `/stats/{daily,agents,sla}` |
+| Cuộc gọi & thống kê | `/calls`, `/calls/{id}/recording`, `/calls/{id}/insight`, `/calls/chanspy`, `/callbacks`, `/customers`, `/stats/{daily,agents,sla}` |
 | Voice | `POST /voice-token` |
+| Kallo AI | `/ai/{analyses,reports,profiles,settings}`, nhúng web: [packages/ai-widget/README.md](packages/ai-widget/README.md) |
 | Tích hợp (API key) | `/integration/{verify,api-keys,webhooks,extensions}`, `/calls/lookup`, `/recordings/{id}` có chữ ký |
 
 - WebSocket `GET /ws` (JWT, phòng theo doanh nghiệp) đẩy các sự kiện `call.ringing`, `call.answered`, `call.ended`, `call.ai_done`, `agent.status`.

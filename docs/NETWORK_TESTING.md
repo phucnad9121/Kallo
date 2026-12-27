@@ -42,6 +42,10 @@ TURN_TLS_DIR=/đường/dẫn/chứng-chỉ-turn
 | 5349 | TCP | TURN qua TLS |
 | 10000–10100 | UDP | RTP Asterisk |
 | 49160–49200 | UDP | Relay Coturn |
+| 7882, 7881 | UDP, TCP | Hình và tiếng của gọi video, chỉ khi bật LiveKit |
+
+Coturn chạy bằng user 65534: `privkey.pem` quyền `0600` của root thì nó tắt TLS mà vẫn báo healthy. Cấp quyền đọc cho user đó và
+kiểm tra `docker logs kallo-coturn` không có dòng `cannot find private key file`.
 
 AMI/DB/Redis/Asterisk HTTP giữ loopback; SIP/UDP 5060 chỉ mở theo IP nhà mạng nếu dùng trunk.
 Xem trước `bash scripts/firewall-setup.sh --dry-run`; chỉ áp dụng trên máy chủ Linux đúng mục tiêu.

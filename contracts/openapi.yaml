@@ -470,6 +470,145 @@ paths:
         "410":
           description: URL đã hết hạn
 
+  /video/calls:
+    get:
+      operationId: listVideoCalls
+      summary: Lịch sử gọi video, mới nhất trước (agent chỉ thấy cuộc mình tạo)
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: status, in: query, schema: { $ref: "#/components/schemas/VideoCallStatus" } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoCallListResponse"
+    post:
+      operationId: createVideoCall
+      summary: Tạo cuộc gọi video và link mời khách (admin, supervisor, agent)
+      description: Phản hồi có Cache-Control no-store. Link mời chỉ trả đúng một lần vì DB chỉ lưu mã băm.
+      responses:
+        "201":
+          description: Đã tạo, trạng thái waiting
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateVideoCallResponse"
+        "503":
+          description: Chưa cấu hình hoặc không kết nối được LiveKit
+
+  /video/calls/{id}:
+    get:
+      operationId: getVideoCall
+      summary: Chi tiết một cuộc gọi video
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoCall"
+        "404":
+          description: Không tìm thấy, thuộc tenant khác, hoặc là cuộc của người khác khi vai trò là agent
+
+  /video/calls/{id}/join:
+    post:
+      operationId: joinVideoCall
+      summary: Người tạo vào phòng (vào lại được tới khi cuộc gọi kết thúc)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Thông tin vào phòng, Cache-Control no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoJoin"
+        "403":
+          description: Không phải người tạo cuộc gọi
+        "404":
+          description: Không tìm thấy, thuộc tenant khác, hoặc là cuộc của người khác khi vai trò là agent
+        "410":
+          description: Cuộc gọi đã kết thúc hoặc hết hạn
+        "409":
+          description: Người tạo đang ở trong một phòng video khác
+        "429":
+          description: Đã đủ số phòng đồng thời (VIDEO_MAX_ACTIVE)
+        "503":
+          description: Chưa cấu hình hoặc không kết nối được LiveKit
+
+  /video/calls/{id}/end:
+    post:
+      operationId: endVideoCall
+      summary: Kết thúc cuộc gọi, ngắt cả hai bên (người tạo, admin, supervisor)
+      description: Gọi lại trên cuộc đã kết thúc vẫn trả 200 và không đổi dữ liệu.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Đã kết thúc
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoCall"
+        "404":
+          description: Không tìm thấy, thuộc tenant khác, hoặc là cuộc của người khác khi vai trò là agent
+        "503":
+          description: Chưa cấu hình hoặc không kết nối được LiveKit
+
+  /video/guest/join:
+    post:
+      operationId: joinVideoCallAsGuest
+      security: []
+      summary: Khách vào phòng bằng mã mời, không cần đăng nhập
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuestJoinRequest"
+      responses:
+        "200":
+          description: Thông tin vào phòng, Cache-Control no-store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VideoJoin"
+        "400":
+          description: Thiếu hoặc sai định dạng mã mời, tên
+        "404":
+          description: Mã mời không tồn tại
+        "410":
+          description: Cuộc gọi đã kết thúc hoặc link hết hạn
+        "429":
+          description: Thử quá nhiều lần hoặc đã đủ số phòng đồng thời
+        "503":
+          description: Chưa cấu hình hoặc không kết nối được LiveKit
+
+  /video/webhook:
+    post:
+      operationId: receiveLiveKitWebhook
+      security: []
+      summary: LiveKit báo người vào, ra và phòng đóng (chỉ LiveKit gọi)
+      description: >
+        Xác thực bằng JWT trong header Authorization, ký bằng LIVEKIT_API_SECRET, có claim sha256
+        của body. Sự kiện lạ hoặc của phòng không tồn tại vẫn trả 204 để LiveKit không gửi lại.
+      requestBody:
+        required: true
+        content:
+          application/webhook+json:
+            schema:
+              type: object
+      responses:
+        "204":
+          description: Đã nhận
+        "401":
+          description: Chữ ký hoặc checksum sai
+
   /integration/verify:
     get:
       operationId: verifyApiKey
@@ -674,6 +813,282 @@ paths:
       responses:
         "200":
           description: OK
+  /calls/{id}/insight:
+    get:
+      operationId: getCallInsight
+      summary: Kết quả AI của một cuộc gọi trong tổng đài
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: reveal, in: query, description: Hiện đầy đủ số cá nhân (admin, supervisor, khóa API), schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisResult"
+        "404":
+          description: Chưa có phân tích
+
+  /calls/{id}/reanalyze:
+    post:
+      operationId: reanalyzeCall
+      summary: Chạy AI lại từ đầu cho một cuộc gọi
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: profile, in: query, schema: { type: string } }
+      responses:
+        "202":
+          description: Đã đưa vào hàng đợi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisQueued"
+        "409":
+          description: Đang chạy
+
+  /ai/analyses:
+    get:
+      operationId: listAnalyses
+      summary: Danh sách phân tích, dùng chung bộ lọc với báo cáo
+      parameters:
+        - { name: page, in: query, schema: { type: integer, default: 1 } }
+        - { name: page_size, in: query, schema: { type: integer, default: 20, maximum: 100 } }
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        - { name: until, in: query, schema: { type: string, format: date-time } }
+        - { name: agent_id, in: query, schema: { type: string } }
+        - { name: source, in: query, schema: { type: string, enum: [call, upload, transcript] } }
+        - { name: status, in: query, schema: { type: string, enum: [pending, processing, done, failed] } }
+        - { name: topic, in: query, schema: { type: string } }
+        - { name: sentiment, in: query, schema: { type: string, enum: [positive, neutral, negative] } }
+        - { name: alert, in: query, description: "Mã cảnh báo; * là có ít nhất một cảnh báo", schema: { type: string } }
+        - { name: criterion, in: query, description: Mã tiêu chí, kèm result, schema: { type: string } }
+        - { name: result, in: query, schema: { type: string, enum: [pass, fail, insufficient_data] } }
+        - { name: needs_review, in: query, schema: { type: boolean } }
+        - { name: external_ref, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Các dòng không kèm bản chữ
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisListResponse"
+    post:
+      operationId: submitAnalysis
+      summary: Gửi ghi âm hoặc bản chữ có sẵn để phân tích
+      description: >-
+        Trả về ngay, kết quả nhận qua webhook call.ai_done hoặc đọc lại bằng analysis_id. Nên gửi audio_caller và
+        audio_callee (WAV PCM 16 bit) để biết chắc ai đang nói.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/SubmitAudioRequest"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitTranscriptRequest"
+      responses:
+        "202":
+          description: Đã đưa vào hàng đợi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisQueued"
+        "400":
+          description: Dữ liệu sai
+        "403":
+          description: Doanh nghiệp đã tắt AI
+
+  /ai/reports:
+    get:
+      operationId: getAiReport
+      summary: Số liệu tổng hợp; nhận cùng bộ lọc với listAnalyses nên mỗi con số khớp với danh sách
+      parameters:
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        - { name: until, in: query, schema: { type: string, format: date-time } }
+        - { name: agent_id, in: query, schema: { type: string } }
+        - { name: tz, in: query, description: Số phút lệch UTC để chia ngày, schema: { type: integer, default: 420 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiReport"
+
+  /ai/analyses/{id}:
+    get:
+      operationId: getAnalysis
+      summary: Đọc trạng thái và kết quả
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+        - { name: reveal, in: query, description: Hiện đầy đủ số cá nhân (admin, supervisor, khóa API), schema: { type: boolean } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisResult"
+        "404":
+          description: Không tìm thấy
+    delete:
+      operationId: deleteAnalysis
+      summary: Xóa ghi âm, bản chữ và kết quả
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Đã xóa
+
+  /ai/analyses/{id}/audio:
+    get:
+      operationId: getAnalysisAudio
+      summary: Nghe ghi âm của phân tích (hỗ trợ HTTP Range)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: File âm thanh
+        "206":
+          description: Partial Content
+
+  /ai/analyses/{id}/retry:
+    post:
+      operationId: retryAnalysis
+      summary: Chạy lại từ một bước, có thể với hồ sơ khác
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RetryAnalysisRequest"
+      responses:
+        "202":
+          description: Đã đưa vào hàng đợi
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisQueued"
+        "409":
+          description: Đang chạy
+
+  /ai/analyses/{id}/review:
+    patch:
+      operationId: reviewAnalysis
+      summary: Lưu phần người dùng sửa hoặc xác nhận, tách khỏi bản gốc của AI
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewAnalysisRequest"
+      responses:
+        "200":
+          description: Kết quả sau khi sửa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisResult"
+        "400":
+          description: Dữ liệu sai
+
+  /ai/analyses/{id}/widget-token:
+    post:
+      operationId: createInsightToken
+      summary: Cấp token ngắn hạn cho widget kallo-insight, chỉ mở đúng một phân tích
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InsightTokenRequest"
+      responses:
+        "201":
+          description: Đã cấp
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InsightToken"
+
+  /ai/profiles:
+    get:
+      operationId: listAnalysisProfiles
+      summary: Các hồ sơ phân tích
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisProfileListResponse"
+
+  /ai/profiles/{id}:
+    put:
+      operationId: saveAnalysisProfile
+      summary: Tạo hoặc sửa hồ sơ, mỗi lần lưu là một phiên bản mới
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalysisProfile"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalysisProfile"
+        "400":
+          description: Dữ liệu sai
+    delete:
+      operationId: deleteAnalysisProfile
+      summary: Xóa hồ sơ
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "204":
+          description: Đã xóa
+        "409":
+          description: Đang là hồ sơ mặc định
+
+  /ai/settings:
+    get:
+      operationId: getAiSettings
+      summary: Hạn mức, thời hạn lưu và lượng đã dùng trong tháng
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiSettings"
+    put:
+      operationId: updateAiSettings
+      summary: Đổi hạn mức và thời hạn lưu
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AiSettings"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AiSettings"
 
 components:
   securitySchemes:
@@ -683,6 +1098,211 @@ components:
       bearerFormat: JWT
 
   schemas:
+    AnalysisQueued:
+      type: object
+      properties:
+        analysis_id: { type: string }
+        call_id: { type: string }
+        external_ref: { type: string }
+        status: { type: string }
+    SubmitAudioRequest:
+      type: object
+      description: Gửi audio, hoặc audio_caller cùng audio_callee.
+      properties:
+        audio: { type: string, format: binary, description: "wav, mp3, m4a, ogg, webm, flac; WAV hai kênh: kênh trái là người gọi" }
+        audio_caller: { type: string, format: binary, description: Tiếng người gọi (WAV PCM 16 bit) }
+        audio_callee: { type: string, format: binary, description: Tiếng người nghe (WAV PCM 16 bit) }
+        external_ref: { type: string, description: "Mã của web gửi, trả lại nguyên vẹn trong kết quả và webhook" }
+        profile: { type: string, description: Mã hồ sơ phân tích; trống = hồ sơ mặc định }
+        direction: { type: string, enum: [inbound, outbound, internal], description: Thiếu thì không biết ai là nhân viên nên không chấm điểm }
+        language: { type: string, default: vi }
+        agent_id: { type: string }
+        occurred_at: { type: string, format: date-time }
+        known_phones: { type: string, description: "Số đã biết để đối chiếu, cách nhau dấu phẩy" }
+        known_names: { type: string, description: "Tên đã biết để đối chiếu, cách nhau dấu phẩy" }
+    SubmitTranscriptRequest:
+      type: object
+      required: [transcript]
+      properties:
+        external_ref: { type: string }
+        profile: { type: string }
+        direction: { type: string, enum: [inbound, outbound, internal] }
+        language: { type: string, default: vi }
+        agent_id: { type: string }
+        occurred_at: { type: string, format: date-time }
+        known_phones: { type: array, items: { type: string } }
+        known_names: { type: array, items: { type: string } }
+        transcript:
+          type: array
+          items:
+            type: object
+            required: [text]
+            properties:
+              speaker: { type: string, enum: [agent, customer] }
+              start: { type: number }
+              end: { type: number }
+              text: { type: string }
+    AnalysisSegment:
+      type: object
+      properties:
+        id: { type: string }
+        start: { type: number }
+        end: { type: number }
+        speaker: { type: string, enum: [agent, customer, unknown] }
+        channel: { type: string, enum: [caller, callee, mixed] }
+        text: { type: string, description: "Số cá nhân hiện dạng [PHONE_1] khi chưa được mở" }
+        low_confidence: { type: boolean }
+        original_text: { type: string, description: Lời gốc khi người dùng đã sửa câu }
+    AnalysisEntity:
+      type: object
+      properties:
+        id: { type: string }
+        type: { type: string, enum: [phone, money, datetime, name, email, id_number, card, number] }
+        value: { type: string, description: "Tiền là chữ số VND; ngày là YYYY-MM-DD hoặc YYYY-MM-DDTHH:MM" }
+        unit: { type: string }
+        status: { type: string, enum: [verified, needs_review, confirmed_by_user] }
+        reason_code: { type: string }
+        reason: { type: string }
+        evidence: { type: array, items: { type: string } }
+        sensitive: { type: boolean }
+        original_value: { type: string }
+    AnalysisResult:
+      type: object
+      required: [schema_version, analysis_id, status, segments, summary, entities, scorecard, alerts]
+      properties:
+        schema_version: { type: integer }
+        analysis_id: { type: string }
+        external_ref: { type: string }
+        call_id: { type: string }
+        source: { type: string, enum: [call, upload, transcript] }
+        direction: { type: string }
+        agent_id: { type: string }
+        status: { type: string, enum: [pending, processing, done, failed] }
+        step: { type: string }
+        error_code: { type: string, enum: [ai_disabled, budget_exceeded, audio_missing, unsupported_audio, provider_error, worker_crashed] }
+        error: { type: string }
+        profile: { type: object, properties: { id: { type: string }, version: { type: integer } } }
+        duration_sec: { type: number }
+        has_audio: { type: boolean }
+        segments: { type: array, items: { $ref: "#/components/schemas/AnalysisSegment" } }
+        summary:
+          type: array
+          items: { type: object, properties: { text: { type: string }, evidence: { type: array, items: { type: string } }, needs_review: { type: boolean } } }
+        customer_intent: { type: string }
+        sentiment: { type: string, enum: [positive, neutral, negative] }
+        topics: { type: array, items: { type: string } }
+        action_items:
+          type: array
+          items: { type: object, properties: { text: { type: string }, owner: { type: string, enum: [agent, customer] }, due: { type: string, format: date }, evidence: { type: array, items: { type: string } } } }
+        entities: { type: array, items: { $ref: "#/components/schemas/AnalysisEntity" } }
+        fields:
+          type: object
+          additionalProperties: { type: object, properties: { label: { type: string }, value: { type: string }, evidence: { type: array, items: { type: string } }, edited: { type: boolean } } }
+        scorecard:
+          type: array
+          items: { type: object, properties: { key: { type: string }, label: { type: string }, result: { type: string, enum: [pass, fail, insufficient_data] }, reason: { type: string }, evidence: { type: array, items: { type: string } } } }
+        score: { type: number, nullable: true, description: "Tỷ lệ tiêu chí đạt trên thang 10, chỉ để tham khảo; null khi không đủ dữ liệu" }
+        alerts:
+          type: array
+          items: { type: object, properties: { type: { type: string }, label: { type: string }, speaker: { type: string }, at: { type: number }, reason: { type: string }, evidence: { type: array, items: { type: string } } } }
+        review: { type: object, properties: { updated_at: { type: string, format: date-time }, updated_by: { type: string } } }
+        occurred_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        completed_at: { type: string, format: date-time }
+    AnalysisListResponse:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AnalysisResult" } }
+        total: { type: integer }
+        page: { type: integer }
+        page_size: { type: integer }
+    AiReport:
+      type: object
+      properties:
+        total: { type: integer }
+        done: { type: integer }
+        failed: { type: integer }
+        running: { type: integer }
+        needs_review: { type: integer }
+        with_alerts: { type: integer }
+        score: { type: number, nullable: true }
+        scored: { type: integer }
+        sentiment: { type: object, additionalProperties: { type: integer } }
+        topics: { type: array, items: { $ref: "#/components/schemas/AiReportCount" } }
+        alerts: { type: array, items: { $ref: "#/components/schemas/AiReportCount" } }
+        criteria: { type: array, items: { type: object, properties: { key: { type: string }, label: { type: string }, pass: { type: integer }, fail: { type: integer }, insufficient_data: { type: integer } } } }
+        agents: { type: array, items: { type: object, properties: { agent_id: { type: string }, total: { type: integer }, negative: { type: integer }, alerts: { type: integer }, score: { type: number, nullable: true } } } }
+        days: { type: array, items: { type: object, properties: { date: { type: string, format: date }, total: { type: integer }, negative: { type: integer }, alerts: { type: integer } } } }
+        truncated: { type: boolean, description: Có nhiều cuộc hơn max_considered nên chỉ tính phần mới nhất }
+        max_considered: { type: integer }
+    AiReportCount:
+      type: object
+      properties:
+        key: { type: string }
+        label: { type: string }
+        count: { type: integer, description: Số cuộc gọi }
+    RetryAnalysisRequest:
+      type: object
+      properties:
+        from_step: { type: string, enum: [transcribe, analyze] }
+        profile: { type: string }
+    ReviewAnalysisRequest:
+      type: object
+      description: Phần không gửi thì giữ nguyên.
+      properties:
+        reset: { type: boolean, description: Bỏ mọi phần đã sửa trước đó }
+        summary: { type: array, items: { type: string } }
+        action_items: { type: array, items: { type: object, properties: { text: { type: string }, owner: { type: string }, due: { type: string, format: date } } } }
+        entities: { type: array, items: { type: object, required: [id], properties: { id: { type: string }, value: { type: string, description: Bỏ trống = xác nhận giá trị hiện có } } } }
+        fields: { type: object, additionalProperties: { type: string } }
+        segments: { type: array, items: { type: object, required: [id, text], properties: { id: { type: string }, text: { type: string } } } }
+    InsightTokenRequest:
+      type: object
+      properties:
+        can_edit: { type: boolean, default: false }
+        user: { type: string, description: Người đang xem, ghi vào phần đã sửa }
+        ttl_sec: { type: integer, default: 3600, maximum: 28800 }
+    InsightToken:
+      type: object
+      properties:
+        token: { type: string }
+        analysis_id: { type: string }
+        can_edit: { type: boolean }
+        expires_at: { type: string, format: date-time }
+    AnalysisProfileItem:
+      type: object
+      required: [key, label]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        description: { type: string }
+        speaker: { type: string, enum: [agent, customer] }
+    AnalysisProfile:
+      type: object
+      required: [name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        version: { type: integer }
+        is_default: { type: boolean }
+        vocabulary: { type: array, items: { type: string } }
+        fields: { type: array, items: { $ref: "#/components/schemas/AnalysisProfileItem" } }
+        criteria: { type: array, items: { $ref: "#/components/schemas/AnalysisProfileItem" } }
+        alerts: { type: array, items: { $ref: "#/components/schemas/AnalysisProfileItem" } }
+        prices: { type: array, items: { type: object, properties: { name: { type: string }, amount: { type: integer } } } }
+        updated_at: { type: string, format: date-time }
+    AnalysisProfileListResponse:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/AnalysisProfile" } }
+    AiSettings:
+      type: object
+      properties:
+        monthly_budget_usd: { type: number, description: 0 = không giới hạn }
+        retention_days: { type: integer, description: 0 = giữ mãi }
+        min_duration_sec: { type: integer }
+        usage: { type: object, properties: { audio_seconds: { type: number }, tokens_in: { type: integer }, tokens_out: { type: integer }, cost_usd: { type: number } } }
+        usage_since: { type: string, format: date-time }
     HealthResponse:
       type: object
       required: [status]
@@ -802,6 +1422,61 @@ components:
         recording_url_expires_at:
           type: string
           format: date-time
+
+    VideoCallStatus:
+      type: string
+      enum: [waiting, active, ended, expired]
+
+    VideoCall:
+      type: object
+      required: [id, tenant_id, created_by, status, agent_present, guest_present, invite_expires_at, created_at, duration]
+      properties:
+        id: { type: string }
+        tenant_id: { type: string }
+        created_by: { type: string, description: ID người dùng tạo cuộc gọi }
+        guest_name: { type: string, description: Tên khách tự nhập; không có khi khách chưa vào }
+        status: { $ref: "#/components/schemas/VideoCallStatus" }
+        end_reason:
+          type: string
+          enum: [hangup, cancelled, empty, max_duration, server_lost]
+          description: Chỉ có khi status là ended
+        agent_present: { type: boolean }
+        guest_present: { type: boolean }
+        invite_expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        started_at: { type: string, format: date-time, description: Lần đầu có đủ hai bên }
+        ended_at: { type: string, format: date-time }
+        duration: { type: integer, minimum: 0, description: Số giây từ started_at tới ended_at; 0 khi chưa kết thúc hoặc chưa đủ hai bên }
+
+    VideoCallListResponse:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/VideoCall" } }
+        total: { type: integer }
+        page: { type: integer }
+        page_size: { type: integer }
+
+    CreateVideoCallResponse:
+      type: object
+      required: [call, invite_url]
+      properties:
+        call: { $ref: "#/components/schemas/VideoCall" }
+        invite_url: { type: string, description: "https://<tên miền>/v#<mã mời>" }
+
+    GuestJoinRequest:
+      type: object
+      required: [invite, name]
+      properties:
+        invite: { type: string, pattern: "^[0-9a-f]{64}$", description: Mã mời sau dấu thăng trong link }
+        name: { type: string, minLength: 1, maxLength: 80 }
+
+    VideoJoin:
+      type: object
+      required: [url, token]
+      properties:
+        url: { type: string, description: Địa chỉ WebSocket LiveKit (ws:// hoặc wss://) }
+        token: { type: string, description: "Token LiveKit sống 10 phút, chỉ vào đúng một phòng" }
 
     ApiKeyVerify:
       type: object

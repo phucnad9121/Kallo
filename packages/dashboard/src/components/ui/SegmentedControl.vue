@@ -1,6 +1,6 @@
 <template>
   <div
-    class="inline-flex items-center bg-stone-100/90 border border-stone-200/80 rounded-xl p-1 gap-0.5"
+    class="inline-flex max-w-full overflow-x-auto [scrollbar-width:none] items-center bg-stone-100/90 border border-stone-200/80 rounded-xl p-1 gap-0.5"
     role="tablist"
   >
     <button

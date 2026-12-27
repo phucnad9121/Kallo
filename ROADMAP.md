@@ -121,13 +121,42 @@ Danh sách các hạng mục cần hoàn thành theo từng khối chức năng 
 - [x] **RT-4:** Agent đổi trạng thái (sẵn sàng, nghỉ) và đồng bộ tạm dừng queue → trạng thái đổi ở cả hai nơi.
 
 ## AI — Pipeline AI
-- [x] **AI-1:** Hàng đợi `asynq`: đưa việc khi có `CallEnded` đủ dài, trạng thái `pending/processing/done/failed`, có retry → worker nhận được việc (chưa gọi AI).
+- [x] **AI-1:** Hàng đợi việc (bản đầu nằm trong bộ nhớ, thay bằng bảng `ai_jobs` ở `AI-12`): đưa việc khi có `CallEnded` đủ dài, trạng thái `pending/processing/done/failed`, có retry → worker nhận được việc (chưa gọi AI).
 - [x] **AI-2:** `[thử]` STT với Groq Whisper trên 3–5 file thật (tiếng Việt, 8 kHz) → ghi lại chất lượng, giới hạn dung lượng, định dạng cần.
 - [x] **AI-3:** STT thật: đổi định dạng nếu cần, lưu transcript có mốc thời gian → một cuộc gọi thật ra transcript đọc được.
 - [x] **AI-4:** `[thử]` Soạn prompt và schema JSON cho phân tích, chạy trên 5 transcript → chọn được prompt ổn định.
 - [x] **AI-5:** LLM thật: kiểm tra JSON, thử lại một lần, lưu `call_ai_insights` → mỗi cuộc gọi có hàng kết quả đúng schema.
 - [x] **AI-6:** Sự kiện `call.ai_done` và API "phân tích lại" → bấm lại thì chạy lại.
 - [x] **AI-7:** *(nên có)* Ghép transcript hai chiều theo mốc thời gian, gắn nhãn Agent/Khách → đọc đúng người nói.
+
+### Kallo AI — Giai đoạn 0: Sửa nền
+Lõi AI không gắn ngành nào; khác biệt giữa các web nằm trong *hồ sơ phân tích*. Không qua cổng thì không sang giai đoạn sau.
+- [x] **AI-8:** Lưu cài đặt quyền riêng tư vào Postgres; đọc lỗi thì không gửi dữ liệu ra ngoài → tắt AI, khởi động lại, vẫn tắt.
+- [x] **AI-9:** Sửa bộ che dữ liệu → giữ nguyên `6.500.000 đồng` và `09-01-2027`, vẫn che số điện thoại, CCCD, số thẻ.
+- [x] **AI-10:** Gắn nhãn người nói theo chiều gọi, thêm `channel` (`caller`/`callee`) → đúng ở gọi vào, gọi ra, nội bộ và chiến dịch; cuộc gọi nội bộ không chấm điểm.
+- [x] **AI-11:** Lưu đủ kết quả vào Postgres → tải lại trang vẫn bấm câu để tua được.
+- [x] **AI-12:** Bảng `ai_jobs`, tiến trình `ai-worker`, thử lại có khoảng chờ, cắt đoạn ghi âm dài, bỏ im lặng nhưng giữ mốc giây gốc → tắt worker giữa chừng, bật lại, việc chạy tiếp và phần đã lưu không phải chép lời lại.
+
+### Kallo AI — Giai đoạn 1: Đo chất lượng
+- [ ] **AI-13:** Bộ 20 cuộc gọi mẫu giọng người trong `samples/private/` và script chấm (`make ai-eval` đã có, mới chạy trên 4 mẫu giọng máy và 20 cuộc ghép từ giọng người đọc tin bằng `scripts/make-ai-voice-samples.py`; còn thiếu cuộc gọi thật kèm số liệu đúng) → một lệnh ra tỷ lệ sai từ và số giá trị sai.
+- [x] **AI-14:** So ít nhất 3 lựa chọn speech-to-text, có và không có từ vựng → bảng kết quả kèm chi phí. Sai từ có/không từ vựng trên 4 mẫu giọng máy, rồi trên 20 cuộc giọng người (không từ vựng): `turbo` 4,2%/5,0%, chưa đo giọng người, 0,034 USD/giờ; `large-v3` 4,5%/5,2%, 8,4%, 0,094–0,11 USD/giờ; PhoWhisper-medium tự chạy (`scripts/local-stt-server.py`) 6,6%/7,1%, 9,1%, không tốn phí API nhưng mất 43 giây CPU cho mỗi cuộc 87 giây. Giữ `turbo` làm mặc định.
+- [x] **AI-15:** So LLM trên cùng bản chữ → chọn model theo số liệu (`gpt-oss-120b`: đủ cảnh báo, không chấm sai; `gpt-oss-20b` bỏ sót và lẫn tiếng Anh).
+
+### Kallo AI — Giai đoạn 2: Phân tích có bằng chứng
+- [x] **AI-16:** Hồ sơ phân tích và hồ sơ chung mặc định → đổi hồ sơ là đổi kết quả, không sửa code.
+- [x] **AI-17:** Dữ liệu quan trọng và quy tắc cảnh báo; số cá nhân mặc định trả bản che → không có số sai nào thiếu cảnh báo trong bộ mẫu (đo trên 4 mẫu giọng máy, đo lại khi có `AI-13`).
+- [x] **AI-18:** Tóm tắt, việc cần làm, chấm điểm, cảnh báo cảm xúc kèm bằng chứng → câu trích không tồn tại thì bị loại.
+- [x] **AI-19:** Màn hình xem, sửa và xác nhận trên Dashboard → chạy lại không mất bản sửa.
+
+### Kallo AI — Giai đoạn 3: Mở cho mọi web
+- [x] **AI-20:** API gửi file và API key đọc kết quả → một script ngoài Kallo gửi file và nhận kết quả.
+- [x] **AI-21:** Widget `<kallo-insight>` → chạy trong trang HTML trống và trong trang CRM demo.
+- [x] **AI-22:** Webhook có `schema_version`, tài liệu trong `openapi.yaml` → `make gen` không có thay đổi lạ.
+
+### Kallo AI — Giai đoạn 4: Báo cáo và chạy thử
+- [x] **AI-23:** Báo cáo tổng hợp → số liệu khớp khi đếm lại từ danh sách cuộc gọi.
+- [x] **AI-24:** Hạn mức chi phí theo doanh nghiệp → vượt hạn mức thì dừng và báo rõ.
+- [ ] **AI-25:** Chạy thử nhóm 3–5 người trong 3–5 ngày làm việc → ghi lại tỷ lệ kết quả phải sửa.
 
 ## SDK — Webphone SDK
 - [x] **SDK-1:** Khung package và build IIFE ra một file → nhúng một thẻ `<script>` vào trang trống không lỗi.
@@ -210,6 +239,21 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 - [x] **INT-6:** Ring group 7XX (`PUT/DELETE /api/v1/pbx/ring-groups/{số}`, ringall/hunt, DID định tuyến `ringgroup`) và tải lời chào IVR theo tenant (`PUT /api/v1/pbx/greeting`) → `node scripts/verify-callctl.mjs`. *(Chưa có TTS.)*
 - [x] **INT-7:** Hàng đợi webhook bền vững: bảng `webhook_deliveries`, nạp lại lần gửi đang chờ khi khởi động (giữ nguyên delivery id).
 
+## VID — Gọi video 1-1 (nhân viên và khách)
+Phạm vi, quyết định và quy tắc: phần "Gọi video 1-1" trong [PBX_CALL_CONTROLS](docs/PBX_CALL_CONTROLS.md). Làm đúng thứ tự; mục trước chưa đạt thì chưa làm mục sau.
+- [x] **VID-1:** `[thử]` LiveKit trong Compose (`--profile video`, 7880 chỉ ở `127.0.0.1`, `NODE_IP`, `auto_create: false`), khóa sinh bằng `make secrets` → hai tab Chrome trên một máy thấy và nghe nhau ở 720p bằng token tạo tay; tắt UDP vẫn chạy qua 7881/tcp; không bật profile thì hệ thống chạy như cũ. *(Kiểm tra: `node scripts/verify-video.mjs`, thêm `--tcp` để chặn UDP; máy dev đạt 1280×720 ~30 hình/giây ở cả hai đường bằng camera giả.)*
+- [x] **VID-2:** Hợp đồng: API `/api/v1/video/*` trong `openapi.yaml`, sự kiện `video.updated` trong `events.schema.json` → `make gen` chạy lại không có thay đổi lạ.
+- [x] **VID-3:** Migration `video_calls` (có `tenant_id`), repository và logic chuyển trạng thái → test đủ mọi chuyển trạng thái, webhook trùng và sai thứ tự, tách tenant.
+- [x] **VID-4:** Gói Go `internal/video`: ký token, gọi RoomService, kiểm chữ ký webhook, không thêm thư viện → test với server giả; LiveKit thật nhận token, tạo và xóa phòng được *(rủi ro cao)*.
+- [x] **VID-5:** API tạo, danh sách, vào phòng, kết thúc, khách vào bằng mã mời, webhook; giới hạn tần suất và số phòng → test quyền từng vai trò, khác tenant bị từ chối, mã sai 404, hết hạn 410, vượt số phòng 429, thiếu cấu hình 503.
+- [x] **VID-6:** Tác vụ nền: hết hạn link, giới hạn 120 phút, đối chiếu `ListRooms`; tạm dừng và mở lại queue/chiến dịch cho nhân viên → tắt LiveKit giữa cuộc thì cuộc được đóng trong 2 phút và nhân viên nhận lại cuộc gọi; người đã tự nghỉ vẫn giữ trạng thái nghỉ. *(Kiểm tra: `node scripts/verify-video.mjs --outage`; tắt đột ngột LiveKit thì sau 62 giây cuộc được đóng và queue mở lại.)*
+- [x] **VID-7:** Dashboard: trang danh sách, nút tạo cuộc gọi và sao chép link, phòng gọi (camera, micro, đổi thiết bị, kết thúc), báo khi khách đang chờ → dùng component `ui/` có sẵn; lỗi quyền, thiếu hoặc bận camera có thông báo riêng; `typecheck` và `build` đạt; các trang khác không tải `livekit-client`.
+- [x] **VID-8:** Trang khách `/v` (không đăng nhập): nhập tên, xem trước camera, vào phòng; giao diện điện thoại → vào được chỉ với link; từ chối camera vẫn gọi được bằng tiếng; link hỏng hoặc hết hạn có thông báo rõ.
+- [x] **VID-9:** Mở rộng `scripts/verify-video.mjs` qua API thật, chạy trọn luồng tạo, hai bên vào, kết thúc, có lịch sử → đạt; `verify-e2e.mjs` vẫn đạt khi LiveKit bật và khi LiveKit tắt. *(Đạt cả UDP và `--tcp` trên máy dev, camera giả; chưa thử điện thoại thật, xem VID-10.)*
+- [ ] **VID-10:** Triển khai staging: Caddy `/rtc*`, tường lửa 7881/tcp và 7882/udp, `NODE_IP` công khai → từ ngoài không vào được 7880 và `/twirp`; nhân viên trên máy tính gọi khách trên Android Chrome và iPhone Safari, qua Wi-Fi và 4G, mỗi tổ hợp 3 cuộc 10 phút có hình và tiếng hai chiều. *(Cấu hình Caddy và tường lửa đã có, cách bật ở `docs/DEMO_RUNBOOK.md` mục 5; còn chạy trên máy chủ và điện thoại thật.)*
+- [ ] **VID-11:** Đo chất lượng và tải trên staging → mạng tải lên từ 3 Mbps nhận 1280×720 và ≥ 24 hình/giây (theo `getStats`); 10 phòng video cùng 5 cuộc thoại mà thoại không mất tiếng; ghi CPU, băng thông và ngưỡng vào `docs/ARCHITECTURE.md`, chỉnh `VIDEO_MAX_ACTIVE` theo số đo. *(Máy dev đã đo đạt 10 phòng + 5 cuộc thoại bằng `node scripts/load-test-video.mjs`; còn chạy lại trên staging và đo với mạng thật.)*
+- [x] **VID-12:** TURN/TLS qua Coturn (`rtc.turn_servers`, overlay `docker-compose.network.yml`) cho mạng chặn cả 7882/udp lẫn 7881/tcp → chặn hai cổng đó ở máy khách mà cuộc gọi vẫn có hình và tiếng. *(Kiểm tra: `node scripts/verify-video.mjs --turn`; máy dev đạt 1280×720 ~30 hình/giây qua `turns:…:5349` với chứng chỉ tự ký.)*
+
 ## Thứ tự gợi ý (nhiều làn chạy song song)
 - **Làn viễn thông:** `INF-1..3` → `TEL-1..9`. Đây là nền, vì `TEL-9` tạo dữ liệu mẫu cho khối adapter.
 - **Làn hợp đồng:** `CON-1..4`, làm song song ngay từ đầu vì không phụ thuộc Asterisk.
@@ -217,3 +261,4 @@ Sắp xếp theo thứ tự ưu tiên từ **dễ triển khai ngay trên máy c
 - **Làn SDK:** bắt đầu sau `TEL-4` (đăng ký được).
 - **Làn Dashboard:** bắt đầu sau `CON-2`, chạy với dữ liệu giả.
 - **Thử nghiệm AI độc lập:** `AI-2` và `AI-4` làm được bất kỳ lúc nào khi có vài file ghi âm thật.
+- **Làn video:** `VID-1` trước để chứng minh đường truyền, rồi `VID-2..12` theo thứ tự.

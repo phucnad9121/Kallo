@@ -21,7 +21,7 @@ flowchart LR
     API["Core HTTP API + JWT/RBAC + RateLimit"]
     ADP["AMI Adapter + Call Tracker + Provisioning"]
     RT["Realtime WS Hub + Redis Presence"]
-    AI["AI Worker (Groq Whisper STT + LLM)"]
+    AI["ai-worker (tiến trình riêng: STT + LLM)"]
   end
 
   subgraph Data["Lưu trữ dùng chung"]
@@ -42,7 +42,8 @@ flowchart LR
   RT --> RD
   AST -->|"Ghi WAV 2 chiều"| VOL
   VOL -->|"Đọc Range + STT"| API
-  AI -->|"Groq API"| PG
+  AI <-->|"ai_jobs / ai_analyses"| PG
+  VOL --> AI
 ```
 
 ## 2. Trách nhiệm từng tầng
@@ -58,8 +59,8 @@ flowchart LR
 ## 3. Luồng dữ liệu chính
 
 1. **Cuộc gọi WebRTC:** `<voice-widget>` đăng ký SIP qua `ws://localhost:8088/ws` → Asterisk định tuyến `_1XX` bằng `${PJSIP_DIAL_CONTACTS(${EXTEN})}` (đổ chuông mọi tab), `600` (echo) hoặc `1900` (IVR → Queue).
-2. **Ghi âm → CDR → Realtime:** `MixMonitor` ghi 3 file WAV vào volume `recordings` → AMI báo `Hangup` → `CallTracker` gom theo `Linkedid` phát `CallEnded` → Backend lưu CDR chống trùng vào Postgres, đẩy `call.ended` lên WebSocket `/ws` và đẩy job sang AI Worker.
-3. **Phân tích AI:** AI Worker đọc file WAV trong volume dùng chung → gọi Groq Whisper STT (`whisper-large-v3-turbo`) tạo transcript có mốc thời gian → gọi LLM tạo JSON tóm tắt/cảm xúc/điểm → lưu `call_ai_insights` → phát sự kiện `call.ai_done`.
+2. **Ghi âm → CDR → Realtime:** `MixMonitor` ghi 3 file WAV vào volume `recordings` → AMI báo `Hangup` → `CallTracker` gom theo `Linkedid` phát `CallEnded` → Backend lưu CDR chống trùng vào Postgres, đẩy `call.ended` lên WebSocket `/ws` và ghi việc vào bảng `ai_jobs`.
+3. **Phân tích AI:** `ai-worker` nhận việc từ `ai_jobs` → chép lời từng kênh → che số cá nhân → LLM rút kết luận kèm câu trích → code đối chiếu câu trích và con số với bản chữ → lưu `ai_analyses` → backend phát `call.ai_done`. Chi tiết ở mục Kallo AI.
 
 ## 4. Quy tắc an toàn & vận hành
 
@@ -75,6 +76,14 @@ flowchart LR
 - Bên nhận trả 2xx trong 10 giây; lỗi thì thử lại sau 10s, 1m, 5m, 30m, 2h. Hàng đợi nằm trong bộ nhớ, nên CRM
   đối soát định kỳ bằng `GET /calls?since=` để bù sự kiện mất khi backend khởi động lại.
 - `recording_url` hết hạn theo `RECORDING_URL_TTL`; cần URL mới thì gọi `GET /calls/lookup?linked_id=`.
+
+## Kallo AI
+- Lõi không gắn với ngành nào: khác biệt giữa các web nằm trong *hồ sơ phân tích* (từ vựng, tiêu chí, cảnh báo, trường cần lấy, bảng giá). Mã ở `backend/internal/ai/`.
+- LLM chỉ đề xuất. Kết luận không có câu trích thật thì bị loại; con số không khớp thì mang trạng thái `needs_review`. Không rõ ai là nhân viên thì không chấm.
+- Phần người dùng sửa lưu ở cột riêng, chạy lại không mất. Số cá nhân tách sang bảng `ai_personal_values` (chưa mã hóa), LLM và API chỉ thấy bản che; `?reveal=true` chỉ cho quản lý, có ghi log.
+- Worker tắt giữa chừng thì việc được nhận lại, kênh đã chép lời không gửi lại. Hết hạn mức tháng thì dừng với `budget_exceeded`.
+- Web ngoài: `POST /ai/analyses` (file hoặc bản chữ) → webhook `call.ai_done` → nhúng `<kallo-insight>` bằng token ngắn hạn mở đúng một phân tích.
+- Đo chất lượng: `make ai-eval`; thử tích hợp: `node scripts/verify-ai.mjs`.
 
 ## Tách tenant ở tầng Asterisk
 - Máy nhánh 101 của tenant `acme` là endpoint `101@acme.<SIP_DOMAIN_SUFFIX>`; PJSIP nhận diện theo `user@domain` của header From,
@@ -93,3 +102,9 @@ SIPp gọi vào endpoint tạm `loadtest` (tự tạo/xóa), số 1001 = phát �
 - Nới tạm dải RTP 10000–20000: 100/200/400/600/800 cuộc đều đạt 100%, CPU đỉnh ~1,9 lõi, RAM ~340 MB ở 800 cuộc.
 - Nút thắt là dải cổng RTP, không phải CPU. Production cần nới `rtpstart/rtpend` + cổng compose + tường lửa (mỗi cuộc 2 cổng/kênh).
 - Chưa tính: WebRTC DTLS-SRTP (tốn CPU hơn), cuộc gọi bắc cầu 2 bên, ghi CDR/AI của backend; cần đo lại trên VPS đích.
+
+### Gọi video kèm thoại (`node scripts/load-test-video.mjs`)
+Đo ngày 2026-12-26 trên cùng máy dev 4 vCPU, bộ tạo tải chạy chung máy, 60 giây; mỗi phòng thử nặng hơn cuộc 1-1 thật khoảng 1,5 lần:
+- 10 phòng video + 5 cuộc thoại: LiveKit trung bình 54%, đỉnh 100% của một lõi, RAM 441 MB, gửi ra 47 Mbps, mất gói video cao nhất 0,17%.
+- Thoại không mất gói; gói trễ trên 100 ms là 0,17%, bằng lúc không có video.
+- 20 phòng: mất gói video lên 1,4%, thoại vẫn đủ gói. Vì vậy giữ `VIDEO_MAX_ACTIVE=10`; đo lại trên VPS trước khi nâng.

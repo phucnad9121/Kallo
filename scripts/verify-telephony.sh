@@ -72,10 +72,12 @@ rc=$?; check B6 "$(grep -Eo 'Auth: +default-1[0-9]{2}/[0-9]+' <<<"$o" | tr -s ' 
 o=$(ast "dialplan show from-internal")
 r=$(ast "dialplan show sub-record")
 ivr=$(ast "dialplan show ivr-main")
+trk=$(ast "dialplan show from-trunk")
 grep -q "'_1XX'" <<<"$o" && grep -qF 'Dial(${DIAL_CONTACTS},${RING},b(sub-call-trace^s^1))' <<<"$o" && grep -q "'600'" <<<"$o" && grep -q 'Echo()' <<<"$o" \
   && grep -q "'1900'" <<<"$o" && grep -q 'MixMonitor(' <<<"$r" \
-  && grep -qF 'Background(${GREET})' <<<"$ivr" && grep -qF 'Queue(${QPREFIX}sales)' <<<"$ivr" && grep -q "'i'" <<<"$ivr"
-rc=$?; check B7 'from-internal có _1XX/600/1900; sub-record có MixMonitor; ivr-main có Background/Queue(${QPREFIX}sales)/i' $rc
+  && grep -qF 'Background(${GREET})' <<<"$ivr" && grep -Eq 'Queue\(\$\{QPREFIX\}sales[,)]' <<<"$ivr" && grep -q "'i'" <<<"$ivr" \
+  && [ "$(grep -c 'sub-record' <<<"$trk")" -ge 2 ]
+rc=$?; check B7 'from-internal có _1XX/600/1900; sub-record có MixMonitor; ivr-main có Background/Queue(${QPREFIX}sales)/i; from-trunk ghi âm cả queue lẫn máy nhánh' $rc
 
 # B8: bắt tay WebSocket như trình duyệt (curl hết giờ là bình thường vì kết nối giữ mở)
 l=$(curl -s -i --max-time 3 -H 'Connection: Upgrade' -H 'Upgrade: websocket' \

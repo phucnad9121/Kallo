@@ -12,7 +12,8 @@
         "call.answered",
         "call.ended",
         "agent.status",
-        "call.ai_done"
+        "call.ai_done",
+        "video.updated"
       ]
     },
     "tenant_id": { "type": "string" },
@@ -23,7 +24,8 @@
         { "$ref": "#/$defs/CallAnswered" },
         { "$ref": "#/$defs/CallEnded" },
         { "$ref": "#/$defs/AgentPresence" },
-        { "$ref": "#/$defs/CallAIDone" }
+        { "$ref": "#/$defs/CallAIDone" },
+        { "$ref": "#/$defs/VideoUpdated" }
       ]
     }
   },
@@ -82,9 +84,23 @@
       "required": ["call_id", "status"],
       "properties": {
         "call_id": { "type": "string" },
+        "analysis_id": { "type": "string" },
+        "external_ref": { "type": "string" },
         "status": { "type": "string", "enum": ["done", "failed"] },
         "sentiment": { "type": "string", "enum": ["positive", "neutral", "negative"] },
         "agent_score": { "type": "number", "minimum": 0, "maximum": 10 }
+      }
+    },
+    "VideoUpdated": {
+      "type": "object",
+      "description": "Trạng thái hiện tại của một cuộc gọi video, phát mỗi khi trạng thái hoặc người trong phòng thay đổi. Phát cho cả tenant nên không chứa tên khách, mã mời hay token.",
+      "required": ["call_id", "owner_user_id", "status", "agent_present", "guest_present"],
+      "properties": {
+        "call_id": { "type": "string" },
+        "owner_user_id": { "type": "string", "description": "Người tạo cuộc gọi; Dashboard dùng để chỉ báo khách đang chờ cho đúng người" },
+        "status": { "type": "string", "enum": ["waiting", "active", "ended", "expired"] },
+        "agent_present": { "type": "boolean" },
+        "guest_present": { "type": "boolean" }
       }
     }
   }

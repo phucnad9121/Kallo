@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strconv"
 
+	"github.com/phucnad9121/kallo/backend/internal/campaign"
 	"github.com/phucnad9121/kallo/backend/internal/domain"
 )
 
@@ -51,7 +52,8 @@ func (s *Server) handleDailyStats(w http.ResponseWriter, r *http.Request) {
 	}
 	byDate := map[string]*acc{}
 	for _, call := range calls {
-		day := call.EndedAt.UTC().Format("2006-01-02")
+		// Gom theo ngày Việt Nam: gom theo UTC thì cuộc từ 0h đến 7h sáng rơi vào hôm trước.
+		day := call.EndedAt.In(campaign.VN).Format("2006-01-02")
 		a := byDate[day]
 		if a == nil {
 			a = &acc{}

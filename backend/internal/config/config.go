@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -28,10 +29,18 @@ type Config struct {
 	RecordingsDir     string
 	GreetingsDir      string
 	PJSIPGeneratedOut string
-	GroqAPIKey        string
+	STTBaseURL        string // endpoint tương thích OpenAI /audio/transcriptions
+	STTAPIKey         string
+	STTModel          string
+	STTPriceHour      float64 // USD mỗi giờ âm thanh, 0 = bảng giá có sẵn
 	LLMBaseURL        string
 	LLMAPIKey         string
 	LLMModel          string
+	LLMPriceIn        float64 // USD mỗi triệu token, 0 = bảng giá có sẵn
+	LLMPriceOut       float64
+	AIConcurrency     int    // số cuộc gọi ai-worker xử lý cùng lúc
+	AIUploadsDir      string // file ghi âm web khác gửi qua API
+	AIAliveFile       string // ai-worker chạm file này đều đặn để healthcheck biết còn sống
 	VoiceWSURL        string        // địa chỉ WebSocket SIP trả cho trình duyệt kèm voice-token
 	VoiceTokenTTL     time.Duration // thời hạn mỗi voice-token
 	PublicBaseURL     string        // địa chỉ công khai của API, dùng dựng URL ghi âm ký tạm thời
@@ -47,10 +56,16 @@ type Config struct {
 	AlertTelegramBot  string        // token bot Telegram nhận cảnh báo
 	AlertTelegramChat string        // chat_id Telegram nhận cảnh báo
 	HealthInterval    time.Duration // chu kỳ giám sát sức khỏe nền
+	LiveKitURL        string        // API nội bộ của LiveKit; trống = tắt gọi video
+	LiveKitPublicURL  string        // địa chỉ WebSocket LiveKit trả cho trình duyệt
+	LiveKitKey        string
+	LiveKitSecret     string
+	VideoLinkBase     string // gốc của link mời khách
+	VideoMaxActive    int    // số phòng video đồng thời tối đa
 }
 
 func Load() Config {
-	return Config{
+	c := Config{
 		AsteriskWSAddr:    envOr("ASTERISK_WS_ADDR", "asterisk:8088"),
 		TURNHealthAddr:    envOr("TURN_HEALTH_ADDR", "coturn:3478"),
 		HTTPAddr:          envOr("HTTP_ADDR", ":8080"),
@@ -67,10 +82,18 @@ func Load() Config {
 		RecordingsDir:     envOr("RECORDINGS_DIR", "/var/spool/asterisk/recordings"),
 		GreetingsDir:      envOr("GREETINGS_DIR", ""),
 		PJSIPGeneratedOut: envOr("PJSIP_GENERATED_OUT", "/etc/asterisk/pjsip_generated/extensions.conf"),
-		GroqAPIKey:        os.Getenv("GROQ_API_KEY"),
+		STTBaseURL:        envOr("STT_BASE_URL", "https://api.groq.com/openai/v1"),
+		STTAPIKey:         envOr("STT_API_KEY", os.Getenv("GROQ_API_KEY")),
+		STTModel:          envOr("STT_MODEL", "whisper-large-v3-turbo"),
+		STTPriceHour:      floatOr("STT_PRICE_PER_HOUR"),
 		LLMBaseURL:        envOr("LLM_BASE_URL", "https://api.groq.com/openai/v1"),
 		LLMAPIKey:         envOr("LLM_API_KEY", os.Getenv("GROQ_API_KEY")),
-		LLMModel:          envOr("LLM_MODEL", "openai/gpt-oss-20b"),
+		LLMModel:          envOr("LLM_MODEL", "openai/gpt-oss-120b"),
+		LLMPriceIn:        floatOr("LLM_PRICE_IN"),
+		LLMPriceOut:       floatOr("LLM_PRICE_OUT"),
+		AIConcurrency:     max(1, int(floatOr("AI_WORKER_CONCURRENCY"))),
+		AIUploadsDir:      envOr("AI_UPLOADS_DIR", "/var/lib/kallo/ai-uploads"),
+		AIAliveFile:       envOr("AI_ALIVE_FILE", "/tmp/ai-worker.alive"),
 		VoiceWSURL:        envOr("VOICE_WS_URL", "ws://localhost:8088/ws"),
 		VoiceTokenTTL:     durationOr("VOICE_TOKEN_TTL", time.Hour),
 		PublicBaseURL:     envOr("PUBLIC_BASE_URL", "http://localhost:8081"),
@@ -86,8 +109,35 @@ func Load() Config {
 		AlertTelegramBot:  os.Getenv("ALERT_TELEGRAM_BOT_TOKEN"),
 		AlertTelegramChat: os.Getenv("ALERT_TELEGRAM_CHAT_ID"),
 		HealthInterval:    secondsOr("HEALTH_INTERVAL", 10*time.Second),
+		LiveKitURL:        os.Getenv("LIVEKIT_URL"),
+		LiveKitPublicURL:  os.Getenv("LIVEKIT_PUBLIC_URL"),
+		LiveKitKey:        envOr("LIVEKIT_API_KEY", "kallo"),
+		LiveKitSecret:     os.Getenv("LIVEKIT_API_SECRET"),
+		VideoLinkBase:     strings.TrimRight(os.Getenv("VIDEO_LINK_BASE_URL"), "/"),
+		VideoMaxActive:    10,
 	}
+	if n, err := strconv.Atoi(os.Getenv("VIDEO_MAX_ACTIVE")); err == nil && n > 0 {
+		c.VideoMaxActive = n
+	}
+	// Bỏ trống hai địa chỉ công khai thì suy từ PUBLIC_BASE_URL (Caddy phục vụ chung một tên miền).
+	host, https := strings.CutPrefix(strings.TrimRight(c.PublicBaseURL, "/"), "https://")
+	if c.LiveKitPublicURL == "" {
+		c.LiveKitPublicURL = "ws://localhost:7880"
+		if https {
+			c.LiveKitPublicURL = "wss://" + host
+		}
+	}
+	if c.VideoLinkBase == "" {
+		c.VideoLinkBase = "http://localhost:5173"
+		if https {
+			c.VideoLinkBase = "https://" + host
+		}
+	}
+	return c
 }
+
+// VideoEnabled: gọi video chỉ bật khi có cả địa chỉ và bí mật LiveKit.
+func (c Config) VideoEnabled() bool { return c.LiveKitURL != "" && c.LiveKitSecret != "" }
 
 // weakMarkers: chuỗi thường gặp trong mật khẩu mẫu/dev, gặp là coi như chưa đổi.
 var weakMarkers = []string{"doi_", "change", "dev-only", "admin123", "password", "secret", "123456"}
@@ -126,6 +176,9 @@ func (c Config) Validate() error {
 			pw, _ := u.User.Password()
 			errs = append(errs, checkSecret("POSTGRES_PASSWORD", pw, 16))
 		}
+	}
+	if c.VideoEnabled() {
+		errs = append(errs, checkSecret("LIVEKIT_API_SECRET", c.LiveKitSecret, 32))
 	}
 	errs = append(errs, c.validateVoiceNetwork())
 	return errors.Join(errs...)
@@ -182,6 +235,14 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+// floatOr đọc số không âm, thiếu hoặc sai thì trả 0.
+func floatOr(key string) float64 {
+	if v, err := strconv.ParseFloat(os.Getenv(key), 64); err == nil && v > 0 {
+		return v
+	}
+	return 0
 }
 
 func durationOr(key string, def time.Duration) time.Duration {

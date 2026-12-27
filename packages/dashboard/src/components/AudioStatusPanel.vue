@@ -14,8 +14,8 @@
     <BaseButton v-if="active && ['ended', 'missing', 'unavailable', 'denied'].includes(status.microphone)" size="sm" variant="secondary" icon="fa-solid fa-microphone" :loading="busy" class="w-full" @click="$emit('retry')">Thử lại micro</BaseButton>
     <BaseButton v-if="!inCall" variant="ghost" size="sm" icon="fa-solid fa-microphone-lines" :loading="busy" class="w-full" @click="$emit('check')">Kiểm tra micro</BaseButton>
     <details v-if="stats" aria-live="off" class="rounded-2xl border border-stone-200 px-3 py-2.5 text-stone-600">
-      <summary class="cursor-pointer font-medium text-stone-700">Chẩn đoán âm thanh</summary>
-      <dl class="grid grid-cols-2 gap-x-3 gap-y-2 mt-3">
+      <summary class="cursor-pointer list-none flex items-center justify-between font-medium text-stone-700">Chẩn đoán âm thanh<i class="fa-solid fa-chevron-down text-[10px] text-stone-400"></i></summary>
+      <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 mt-3">
         <dt>Gói gửi / nhận</dt><dd class="text-right tabular-nums">{{ number(stats.packetsSent, 0) }} / {{ number(stats.packetsReceived, 0) }}</dd>
         <dt>Mất gói nhận</dt><dd class="text-right">{{ number(stats.packetsLost, 0) }} ({{ number(stats.packetLossPercent) }}%)</dd>
         <dt>Jitter</dt><dd class="text-right">{{ number(stats.jitterMs) }} ms</dd>
@@ -27,8 +27,8 @@
         <dt>Giao thức candidate</dt><dd class="text-right">{{ stats.transportProtocol || 'Chưa có' }}</dd>
         <dt>Trình duyệt tới TURN</dt><dd class="text-right">{{ stats.relayProtocol || 'Chưa có' }}</dd>
       </dl>
-      <p class="mt-3 text-[11px] leading-relaxed">Mất gói tính tích lũy; RTT là độ trễ mạng đi/về, không phải toàn bộ độ trễ giọng nói. Dấu — là chưa có số liệu. Khoảng lặng không đồng nghĩa mất tiếng.</p>
-      <p class="mt-1 text-[11px]">Mẫu gần nhất: {{ new Date(stats.sampledAt).toLocaleTimeString('vi-VN') }}</p>
+      <p class="mt-3 text-xs leading-relaxed">Mất gói tính tích lũy; RTT là độ trễ mạng đi/về, không phải toàn bộ độ trễ giọng nói. Dấu — là chưa có số liệu. Khoảng lặng không đồng nghĩa mất tiếng.</p>
+      <p class="mt-1 text-xs">Mẫu gần nhất: {{ new Date(stats.sampledAt).toLocaleTimeString('vi-VN') }}</p>
     </details>
   </section>
 </template>

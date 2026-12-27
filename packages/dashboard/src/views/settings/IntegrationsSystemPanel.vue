@@ -4,27 +4,27 @@
 
     <!-- 1. CRM / Webhook / Webphone SDK: mô tả đúng API tích hợp đang chạy -->
     <template v-if="section === 'integrations'">
-      <div class="grid gap-6 lg:grid-cols-2">
+      <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <BaseCard title="API & Webhook cho CRM" subtitle="CRM tự đăng ký webhook qua API tích hợp" icon="fa-solid fa-plug">
           <dl class="space-y-4 text-xs">
             <div>
-              <dt class="font-semibold text-stone-500 uppercase text-[11px]">Xác thực</dt>
-              <dd class="mt-1 font-mono text-stone-800">Authorization: Bearer &lt;API key vai trò integration&gt;</dd>
+              <dt class="font-semibold text-stone-500 uppercase text-xs">Xác thực</dt>
+              <dd class="mt-1 font-mono text-stone-800 [overflow-wrap:anywhere]">Authorization: Bearer &lt;API key vai trò integration&gt;</dd>
             </div>
             <div>
-              <dt class="font-semibold text-stone-500 uppercase text-[11px]">Đăng ký webhook</dt>
-              <dd class="mt-1 font-mono text-stone-800">POST {{ apiBase }}/integration/webhooks</dd>
+              <dt class="font-semibold text-stone-500 uppercase text-xs">Đăng ký webhook</dt>
+              <dd class="mt-1 font-mono text-stone-800 [overflow-wrap:anywhere]">POST {{ apiBase }}/integration/webhooks</dd>
             </div>
             <div>
-              <dt class="font-semibold text-stone-500 uppercase text-[11px]">Sự kiện được gửi</dt>
+              <dt class="font-semibold text-stone-500 uppercase text-xs">Sự kiện được gửi</dt>
               <dd class="mt-1 space-y-1">
                 <div class="flex items-center gap-2"><BaseBadge>call.ended</BaseBadge><span>Kết thúc cuộc gọi, kèm link ghi âm có hạn</span></div>
                 <div class="flex items-center gap-2"><BaseBadge>call.ai_done</BaseBadge><span>Có kết quả phân tích AI</span></div>
               </dd>
             </div>
             <div>
-              <dt class="font-semibold text-stone-500 uppercase text-[11px]">Chữ ký</dt>
-              <dd class="mt-1 font-mono text-stone-800">X-Kallo-Signature: t=&lt;unix&gt;,v1=HMAC-SHA256(secret, "t.body")</dd>
+              <dt class="font-semibold text-stone-500 uppercase text-xs">Chữ ký</dt>
+              <dd class="mt-1 font-mono text-stone-800 [overflow-wrap:anywhere]">X-Kallo-Signature: t=&lt;unix&gt;,v1=HMAC-SHA256(secret, "t.body")</dd>
             </div>
           </dl>
         </BaseCard>
@@ -36,9 +36,22 @@
             </BaseButton>
           </template>
           <pre class="text-xs font-mono bg-stone-100 border border-stone-200 text-stone-700 p-4 rounded-2xl overflow-auto leading-relaxed">{{ sdkSnippet }}</pre>
-          <p class="mt-3 text-[11px] text-stone-500">
+          <p class="mt-3 text-xs text-stone-500 [overflow-wrap:anywhere]">
             token-url là endpoint phía bạn trả voice-token (gọi tới <span class="font-mono">/integration/extensions/{số}/voice-token</span>);
             token là Bearer phiên đăng nhập của trang nhúng. Dùng trong CRM: cài npm <span class="font-mono">@kallo/voice-sdk</span>.
+          </p>
+        </BaseCard>
+
+        <BaseCard title="Nhúng kết quả phân tích AI" subtitle="Hiện tóm tắt, dữ liệu cần xác nhận và nút nghe lại trong web của bạn" icon="fa-solid fa-wand-magic-sparkles">
+          <template #actions>
+            <BaseButton variant="secondary" size="sm" :icon="insightCopied ? 'fa-solid fa-check' : 'fa-regular fa-copy'" @click="copyInsight">
+              {{ insightCopied ? 'Đã chép' : 'Sao chép' }}
+            </BaseButton>
+          </template>
+          <pre class="text-xs font-mono bg-stone-100 border border-stone-200 text-stone-700 p-4 rounded-2xl overflow-auto leading-relaxed">{{ insightSnippet }}</pre>
+          <p class="mt-3 text-xs text-stone-500 [overflow-wrap:anywhere]">
+            token-url là endpoint phía bạn: kiểm tra quyền của người đang đăng nhập, dùng API key gọi
+            <span class="font-mono">/ai/analyses/{id}/widget-token</span> rồi trả nguyên kết quả. API key không được đưa xuống trình duyệt.
           </p>
         </BaseCard>
       </div>
@@ -75,20 +88,20 @@ type Item = { icon: string; title: string; detail: string };
 const InfoList = defineComponent({
   props: { items: { type: Array as () => Item[], required: true } },
   setup: (p) => () =>
-    h('ul', { class: 'grid gap-3 sm:grid-cols-2 text-xs' }, p.items.map((it) =>
+    h('ul', { class: 'grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs' }, p.items.map((it) =>
       h('li', { class: 'p-4 rounded-2xl bg-[#FAFAF9] border border-stone-200/80 flex gap-3' }, [
         h('i', { class: `${it.icon} mt-0.5 text-stone-500` }),
         h('div', [
           h('div', { class: 'font-semibold text-stone-800' }, it.title),
-          h('div', { class: 'text-[11px] text-stone-500 mt-0.5' }, it.detail),
+          h('div', { class: 'text-xs text-stone-500 mt-0.5' }, it.detail),
         ]),
       ]))),
 });
 
 const pageTitle = computed(() => {
-  if (props.section === 'integrations') return 'Tích hợp CRM / Webhook / SDK';
+  if (props.section === 'integrations') return 'CRM / Webhook / SDK';
   if (props.section === 'recording') return 'Ghi âm & Lưu trữ';
-  return 'Bảo mật hệ thống';
+  return 'Bảo mật';
 });
 
 const pageSubtitle = computed(() => {
@@ -126,6 +139,23 @@ const sdkSnippet = `<meta charset="utf-8">
   token="JWT_PHIEN_DANG_NHAP">
 </voice-widget>
 <script src="${location.origin}/sdk/voice-sdk.iife.js"><\/script>`;
+
+const insightCopied = ref(false);
+const insightSnippet = `<kallo-insight
+  analysis-id="MA_PHAN_TICH"
+  token-url="/api/kallo-token">
+</kallo-insight>
+<script src="${location.origin}/sdk/kallo-insight.iife.js"><\/script>
+<script>
+  document.querySelector('kallo-insight')
+    .addEventListener('insightConfirmed', (e) => console.log(e.detail));
+<\/script>`;
+
+async function copyInsight() {
+  await navigator.clipboard?.writeText(insightSnippet).catch(() => undefined);
+  insightCopied.value = true;
+  setTimeout(() => (insightCopied.value = false), 1800);
+}
 
 async function copySnippet() {
   await navigator.clipboard?.writeText(sdkSnippet).catch(() => undefined);

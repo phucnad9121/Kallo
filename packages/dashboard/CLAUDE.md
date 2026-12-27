@@ -2,8 +2,12 @@
 
 ## Công nghệ & Cấu trúc
 - Vue 3 (`<script setup lang="ts">`), Vue Router, Pinia, Tailwind CSS, `@fortawesome/fontawesome-free`.
-- `src/components/ui/`: các component tái sử dụng (`BaseCard`, `BaseButton`, `BaseBadge`, `BaseInput`, `BaseSelect`, `PageHeader`, `StatCard`, `BrandLogo`).
-- `src/views/`: `HomeView`, `MonitorView`, `ExtensionsView`, `QueuesView`, `CallsView`, `CallDetailView`, `StatsView`, `IvrView`, `LoginView`, `AgentsView` (tab Nhân viên trong Cài đặt: tài khoản + gán máy nhánh).
+- `src/components/ui/`: các component tái sử dụng (`BaseCard`, `BaseButton`, `BaseBadge`, `BaseInput`, `BaseSelect`, `PageHeader`, `MetricTile`, `EmptyState`, `BrandLogo`), cộng `LoadState` (đang tải, lỗi kèm Thử lại), `SidePanel` (form tạo ở bên phải), `ReadOnlyNote`.
+- `src/composables/`: `useLoad` (tải dữ liệu), `useToast` (thông báo theo loại), `useConfirm` (hỏi trước khi xóa, không dùng `window.confirm`).
+- `src/router/access.ts`: vai trò nào mở được trang nào; `src/components/search.ts`: so khớp không dấu và số điện thoại.
+- `src/views/`: `HomeView`, `WorkspaceView` (Bàn làm việc), `CallsView`, `CampaignsView`, `VideoCallsView`, `InsightsView` (báo cáo AI), `InsightDetailView` (chi tiết cuộc gọi/phân tích), `AnalyticsView` (tab `RealtimeView`, `StatsView`), `SettingsView` (tab `ExtensionsView`, `AgentsView`, `QueuesView`, `BlacklistView` và các panel trong `settings/`), `LandingView`, `LoginView`.
+- `src/components/ai/` + `src/api/ai.ts`: toàn bộ phần Kallo AI; nhãn và màu trạng thái chỉ khai báo ở `labels.ts`, bộ lọc ở `filter.ts`.
+- `src/views/video/`: phòng gọi video dùng chung cho nhân viên (`VideoRoomView`) và khách (`VideoGuestView`, không đăng nhập); chỉ thư mục này được import `livekit-client`, các trang khác không tải nó.
 - `packages/shared/contracts/`: client API và kiểu sự kiện tự sinh từ `mingw32-make gen` (không sửa tay).
 
 ## Quy tắc giao diện (đồng bộ với `CLAUDE.md` gốc & Landing Page)

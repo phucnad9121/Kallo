@@ -2,8 +2,8 @@
   <div class="space-y-6">
     <!-- Page Header -->
     <PageHeader
-      title="Báo cáo & Thống kê"
-      subtitle="Theo dõi hiệu suất tổng đài, chỉ số SLA hàng đợi, phân bổ giờ cao điểm và ước tính cước viễn thông"
+      title="Thống kê & SLA"
+      subtitle="Theo dõi hiệu suất tổng đài, chỉ số SLA, phân bổ giờ cao điểm và ước tính cước viễn thông"
     >
       <template #actions>
         <BaseButton variant="secondary" size="sm" icon="fa-solid fa-rotate" :loading="loading" @click="load">
@@ -12,13 +12,17 @@
       </template>
     </PageHeader>
 
+    <BaseCard v-if="!loaded">
+      <LoadState :error="error" :loading="loading" @retry="load" />
+    </BaseCard>
+    <template v-else>
     <!-- Row 1: 4 Equal-Height KPI Tiles -->
-    <div class="grid gap-5 sm:grid-cols-2 xl:grid-cols-4 items-stretch">
+    <div class="tile-grid xl:grid-cols-4">
       <MetricTile
         hero
         label="Tổng cuộc gọi"
         :value="totalCalls"
-        hint="Tổng hợp từ dữ liệu CDR"
+        hint="Toàn bộ cuộc gọi đã ghi nhận"
         icon="fa-solid fa-phone-volume"
       />
       <MetricTile
@@ -29,12 +33,12 @@
       />
       <MetricTile
         label="Thời lượng trung bình"
-        :value="`${overallAvgDuration}s`"
-        hint="Tính trên toàn bộ cuộc gọi"
+        :value="clock(overallAvgDuration)"
+        hint="Phút:giây mỗi cuộc"
         icon="fa-solid fa-stopwatch"
       />
       <MetricTile
-        label="Agent có dữ liệu"
+        label="Nhân viên có cuộc gọi"
         :value="agents.length"
         hint="Máy nhánh đã xử lý cuộc gọi"
         icon="fa-solid fa-headset"
@@ -43,7 +47,7 @@
 
     <!-- Row 2: Section A — Queue SLA Dashboard -->
     <BaseCard
-      title="Chỉ số SLA hàng đợi"
+      title="Chỉ số SLA tổng đài"
       :subtitle="`Tỉ lệ cuộc gọi được bắt máy trong ngưỡng mục tiêu ≤ ${slaThreshold} giây`"
       icon="fa-solid fa-gauge-high"
     >
@@ -55,9 +59,9 @@
         />
       </template>
 
-      <div class="grid gap-6 lg:grid-cols-12 items-center">
+      <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 items-center">
         <!-- Prominent SLA Attainment -->
-        <div class="lg:col-span-5 space-y-3.5 pr-0 lg:pr-4">
+        <div class="xl:col-span-5 space-y-3.5 pr-0 xl:pr-4">
           <div class="flex items-baseline justify-between gap-3">
             <div>
               <div class="text-sm font-semibold text-stone-700">Mức đạt chuẩn SLA</div>
@@ -77,23 +81,21 @@
                 :style="{ width: `${Math.min(100, Math.round(sla.sla_percent))}%` }"
               ></div>
             </div>
-            <div class="flex justify-between text-xs font-mono text-stone-400">
-              <span>0%</span>
-              <span>50%</span>
-              <span class="text-stone-800 font-semibold">80% mục tiêu</span>
-              <span>100%</span>
+            <div class="relative h-4 text-xs font-mono text-stone-500">
+              <span class="absolute left-0">0%</span>
+              <span class="absolute left-[80%] -translate-x-1/2 text-stone-800 font-semibold whitespace-nowrap">Mục tiêu 80%</span>
             </div>
           </div>
         </div>
 
         <!-- 3 Balanced SLA Sub-KPIs -->
-        <div class="lg:col-span-7 grid gap-4 sm:grid-cols-3">
+        <div class="xl:col-span-7 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div class="p-4 rounded-xl bg-stone-50/80 border border-stone-200/75 space-y-1">
             <div class="text-[13px] font-medium text-stone-500">Thời gian chờ TB</div>
             <div class="text-[22px] font-bold font-mono text-stone-900 leading-tight">
               {{ sla.avg_wait_seconds.toFixed(1) }}<span class="text-sm font-medium text-stone-500 ml-0.5">giây</span>
             </div>
-            <div class="text-xs text-stone-500">Trước khi agent nhấc máy</div>
+            <div class="text-xs text-stone-500">Trước khi nhân viên nhấc máy</div>
           </div>
 
           <div class="p-4 rounded-xl bg-stone-50/80 border border-stone-200/75 space-y-1">
@@ -119,20 +121,23 @@
     </BaseCard>
 
     <!-- Row 3: Section B (Daily Traffic Chart) + Section C (Agent Leaderboard) — Equal Height -->
-    <div class="grid gap-6 lg:grid-cols-12 items-stretch">
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 items-stretch">
       <ChartContainer
-        class="lg:col-span-7"
+        class="xl:col-span-7"
         title="Lưu lượng cuộc gọi theo ngày"
         subtitle="So sánh tổng cuộc gọi tiếp nhận và số cuộc đã nghe máy"
         icon="fa-solid fa-calendar-days"
         :empty="!daily.length"
         empty-icon="fa-solid fa-chart-column"
         empty-title="Chưa có dữ liệu thống kê theo ngày"
-        empty-description="Biểu đồ lưu lượng và tỉ lệ nghe máy sẽ hiển thị ngay khi hệ thống ghi nhận bản ghi CDR."
+        empty-description="Biểu đồ lưu lượng và tỉ lệ nghe máy sẽ hiển thị ngay khi có cuộc gọi."
       >
+        <template #actions>
+          <SegmentedControl v-model="span" :options="spanOptions" />
+        </template>
         <template #legend>
           <span class="inline-flex items-center gap-2">
-            <span class="w-3 h-3 rounded-sm bg-green-500"></span>
+            <span class="w-3 h-3 rounded-sm bg-accent"></span>
             <span>Đã nghe máy</span>
           </span>
           <span class="inline-flex items-center gap-2">
@@ -141,80 +146,45 @@
           </span>
         </template>
 
-        <!-- Vertical Bar Chart with Y-axis Gridlines & Hover Tooltip -->
-        <div class="relative pt-8 pb-2">
-          <!-- Y-axis Reference Gridlines -->
-          <div class="relative h-[240px] flex flex-col justify-between pointer-events-none select-none">
-            <div
-              v-for="tick in dailyTicks"
-              :key="tick"
-              class="flex items-center gap-3 w-full"
-            >
-              <span class="w-8 text-right text-xs font-mono text-stone-400 shrink-0">{{ tick }}</span>
-              <div class="flex-1 border-t border-dashed border-stone-200/80"></div>
-            </div>
+        <!-- Cột tổng, phần xanh là số đã nghe -->
+        <div class="relative h-[240px] mt-2 pl-9">
+          <div v-for="t in dailyAxis.ticks" :key="t" class="absolute inset-x-0 flex items-center gap-2 -translate-y-1/2" :style="{ top: `${100 - (t / dailyAxis.top) * 100}%` }">
+            <span class="w-7 text-right text-xs font-mono text-stone-500">{{ t }}</span>
+            <span class="flex-1 border-t border-stone-200/80"></span>
           </div>
-
-          <!-- Bars Overlay -->
-          <div class="absolute inset-x-0 top-8 bottom-2 pl-11 flex items-end gap-3 sm:gap-4">
+          <div class="relative h-full flex items-end">
             <div
-              v-for="d in daily"
+              v-for="(d, i) in chartDays"
               :key="d.date"
-              class="group relative flex-1 h-full flex flex-col justify-end items-center min-w-[36px]"
+              class="relative flex-1 min-w-0 h-full flex flex-col justify-end items-center hover:bg-stone-100/70"
+              :class="chartDays.length > 45 ? 'px-px' : 'px-0.5'"
               @mouseenter="hoveredDay = d.date"
               @mouseleave="hoveredDay = null"
             >
-              <!-- Hover Tooltip -->
-              <div
-                v-if="hoveredDay === d.date"
-                class="absolute -top-2 -translate-y-full z-20 w-48 rounded-xl bg-stone-700 text-white px-3.5 py-2.5 text-xs shadow-lg pointer-events-none"
-              >
-                <div class="font-mono font-semibold text-stone-200 mb-1">{{ d.date }}</div>
-                <div class="flex justify-between">
-                  <span class="text-stone-300">Tổng cuộc gọi:</span>
-                  <span class="font-mono font-bold">{{ d.total_calls }}</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-stone-400">Đã nghe máy:</span>
-                  <span class="font-mono font-bold text-green-400">{{ d.answered }} ({{ Math.round(d.answer_rate * 100) }}%)</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-stone-400">Thời lượng TB:</span>
-                  <span class="font-mono">{{ Math.round(d.avg_duration) }}s</span>
-                </div>
+              <div class="w-full max-w-[32px] rounded-t bg-stone-200 flex flex-col justify-end overflow-hidden" :style="{ height: `${(d.total_calls / dailyAxis.top) * 100}%` }">
+                <div class="bg-accent" :style="{ height: d.total_calls ? `${(d.answered / d.total_calls) * 100}%` : '0%' }"></div>
               </div>
-
-              <!-- Total + Answered Layered Bar -->
-              <div
-                class="w-full max-w-[48px] rounded-t-xl bg-stone-200 border border-stone-300 relative overflow-hidden transition-all duration-300 group-hover:brightness-95"
-                :style="{ height: pctHeight(d.total_calls, maxDaily) }"
-              >
-                <div
-                  class="absolute inset-x-0 bottom-0 bg-green-500 rounded-t-lg transition-all duration-300"
-                  :style="{ height: d.total_calls ? `${Math.round((d.answered / d.total_calls) * 100)}%` : '0%' }"
-                ></div>
+              <div v-if="hoveredDay === d.date" class="absolute z-20 top-0 w-48 rounded-xl bg-white border border-stone-200 shadow-lg px-3 py-2 text-xs text-stone-700 pointer-events-none" :class="i < chartDays.length / 2 ? 'left-full' : 'right-full'">
+                <b class="block text-stone-900 mb-1">{{ dateText(d.date) }}</b>
+                <span class="flex justify-between">Tổng cuộc gọi<b>{{ d.total_calls }}</b></span>
+                <span class="flex justify-between">Đã nghe<b>{{ d.answered }} ({{ Math.round(d.answer_rate * 100) }}%)</b></span>
+                <span class="flex justify-between">Thời lượng TB<b>{{ clock(d.avg_duration) }}</b></span>
               </div>
             </div>
           </div>
         </div>
-
-        <!-- X-axis Labels -->
-        <div class="pl-11 flex items-center gap-3 sm:gap-4 mt-2.5">
-          <div
-            v-for="d in daily"
-            :key="'x-' + d.date"
-            class="flex-1 text-center text-xs font-mono text-stone-600 truncate"
-          >
-            {{ shortDate(d.date) }}
-          </div>
+        <div class="pl-9 mt-2 flex">
+          <span v-for="(d, i) in chartDays" :key="'x-' + d.date" class="flex-1 min-w-0 relative h-4 text-xs font-mono text-stone-500">
+            <span v-if="i % Math.ceil(chartDays.length / 6) === 0" class="absolute left-1/2 -translate-x-1/2">{{ shortDate(d.date) }}</span>
+          </span>
         </div>
       </ChartContainer>
 
       <!-- Section C: Agent Performance Leaderboard -->
       <BaseCard
-        class="lg:col-span-5"
-        title="Bảng xếp hạng hiệu suất Agent"
-        subtitle="Sắp xếp theo số cuộc gọi đã tiếp nhận thành công"
+        class="xl:col-span-5"
+        title="Xếp hạng nhân viên"
+        subtitle="Theo số cuộc đã nghe máy"
         icon="fa-solid fa-trophy"
       >
         <div v-if="sortedAgents.length" class="space-y-3.5 flex-1">
@@ -239,16 +209,16 @@
                   #{{ idx + 1 }}
                 </span>
                 <div class="min-w-0">
-                  <div class="text-sm font-semibold text-stone-900 font-mono truncate">
-                    Agent {{ a.agent_id }}
+                  <div class="text-sm font-semibold text-stone-900 break-words">
+                    {{ agentName(a.agent_id) }}
                   </div>
                   <div class="text-xs text-stone-500">
-                    Thời lượng TB {{ Math.round(a.avg_duration) }}s / cuộc
+                    Trung bình {{ clock(a.avg_duration) }} / cuộc
                   </div>
                 </div>
               </div>
               <BaseBadge :tone="idx === 0 ? 'info' : 'neutral'">
-                {{ a.answered }}/{{ a.total_calls }} nghe máy
+                {{ a.answered }}/{{ a.total_calls }} đã nghe
               </BaseBadge>
             </div>
 
@@ -265,23 +235,23 @@
           v-else
           class="flex-1"
           icon="fa-solid fa-users-slash"
-          title="Chưa có dữ liệu hiệu suất Agent"
-          description="Bảng xếp hạng sẽ tự động cập nhật khi có cuộc gọi gắn với máy nhánh Agent."
+          title="Chưa có dữ liệu hiệu suất nhân viên"
+          description="Bảng xếp hạng sẽ tự động cập nhật khi có cuộc gọi gắn với máy nhánh nhân viên."
         />
       </BaseCard>
     </div>
 
     <!-- Row 4: Section D (Peak Hours Real Chart) + Section E (Billing Breakdown) — Equal Height -->
-    <div class="grid gap-6 lg:grid-cols-12 items-stretch">
+    <div class="grid grid-cols-1 gap-6 xl:grid-cols-12 items-stretch">
       <ChartContainer
-        class="lg:col-span-7"
-        title="Phân bổ cuộc gọi theo khung giờ (Peak Hours)"
-        subtitle="Tính trực tiếp từ thời điểm phát sinh các bản ghi CDR thực tế"
+        class="xl:col-span-7"
+        title="Giờ cao điểm"
+        subtitle="Tỉ trọng theo khung giờ của 200 cuộc gần nhất"
         icon="fa-solid fa-clock"
         :empty="!hasPeakData"
         empty-icon="fa-regular fa-clock"
         empty-title="Chưa có dữ liệu phân bổ khung giờ"
-        empty-description="Khi có cuộc gọi phát sinh, biểu đồ khung giờ cao điểm sẽ tự động tổng hợp từ lịch sử CDR."
+        empty-description="Khi có cuộc gọi phát sinh, biểu đồ giờ cao điểm sẽ hiện tại đây."
       >
         <template #legend>
           <span class="inline-flex items-center gap-2">
@@ -294,66 +264,27 @@
           </span>
         </template>
 
-        <div class="relative pt-8 pb-2">
-          <!-- Y-axis Reference Gridlines -->
-          <div class="relative h-[230px] flex flex-col justify-between pointer-events-none select-none">
-            <div v-for="t in [100, 75, 50, 25, 0]" :key="t" class="flex items-center gap-3 w-full">
-              <span class="w-9 text-right text-xs font-mono text-stone-400 shrink-0">{{ t }}%</span>
-              <div class="flex-1 border-t border-dashed border-stone-200/80"></div>
-            </div>
+        <div class="relative h-[230px] mt-2 pl-10">
+          <div v-for="t in [100, 75, 50, 25, 0]" :key="t" class="absolute inset-x-0 flex items-center gap-2 -translate-y-1/2" :style="{ top: `${100 - t}%` }">
+            <span class="w-8 text-right text-xs font-mono text-stone-500">{{ t }}%</span>
+            <span class="flex-1 border-t border-stone-200/80"></span>
           </div>
-
-          <!-- Peak Columns -->
-          <div class="absolute inset-x-0 top-8 bottom-2 pl-12 flex items-end gap-3 sm:gap-5">
-            <div
-              v-for="slot in peakHours"
-              :key="slot.label"
-              class="group relative flex-1 h-full flex flex-col justify-end items-center"
-              @mouseenter="hoveredPeak = slot.label"
-              @mouseleave="hoveredPeak = null"
-            >
-              <!-- Hover Tooltip -->
-              <div
-                v-if="hoveredPeak === slot.label"
-                class="absolute -top-2 -translate-y-full z-20 w-44 rounded-xl bg-stone-700 text-white px-3.5 py-2.5 text-xs shadow-lg pointer-events-none"
-              >
-                <div class="font-mono font-semibold text-stone-200 mb-1">Khung {{ slot.label }}</div>
-                <div class="flex justify-between">
-                  <span class="text-stone-400">Số cuộc gọi:</span>
-                  <span class="font-mono font-bold">{{ slot.count }}</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-stone-400">Tỉ trọng:</span>
-                  <span class="font-mono font-bold text-white">{{ slot.pct }}%</span>
-                </div>
-              </div>
-
-              <span class="text-xs font-mono font-semibold text-stone-600 mb-1.5">{{ slot.pct }}%</span>
-              <div
-                class="w-full max-w-[56px] rounded-t-xl transition-all duration-300 group-hover:brightness-95"
-                :class="slot.isPeak ? 'bg-accent' : 'bg-stone-300'"
-                :style="{ height: slot.pct > 0 ? `${Math.max(6, slot.pct)}%` : '2px' }"
-              ></div>
+          <div class="relative h-full flex items-end gap-1 sm:gap-4">
+            <div v-for="slot in peakHours" :key="slot.label" class="flex-1 min-w-0 h-full flex flex-col justify-end items-center" :title="`${slot.label}: ${slot.count} cuộc`">
+              <span class="text-xs font-mono font-semibold text-stone-600 mb-1 bg-white px-1">{{ slot.pct }}%</span>
+              <div class="w-full max-w-[48px] rounded-t shrink-0" :class="slot.isPeak ? 'bg-accent' : 'bg-stone-300'" :style="{ height: `${slot.pct * 0.9}%` }"></div>
             </div>
           </div>
         </div>
-
-        <!-- X-axis Time Buckets -->
-        <div class="pl-12 flex items-center gap-3 sm:gap-5 mt-2.5">
-          <div
-            v-for="slot in peakHours"
-            :key="'pl-' + slot.label"
-            class="flex-1 text-center text-xs font-mono text-stone-600"
-          >
-            {{ slot.label }}
-          </div>
+        <div class="pl-10 flex gap-1 sm:gap-4 mt-2">
+          <div v-for="slot in peakHours" :key="'pl-' + slot.label" class="flex-1 min-w-0 text-center text-xs font-mono text-stone-500">{{ slot.label }}</div>
         </div>
       </ChartContainer>
 
       <!-- Section E: Billing Breakdown -->
       <BaseCard
-        class="lg:col-span-5"
-        title="Ước tính cước viễn thông (Billing)"
+        class="xl:col-span-5"
+        title="Ước tính cước viễn thông"
         subtitle="Tổng hợp theo thời lượng đàm thoại và đơn giá SIP Trunk tham khảo"
         icon="fa-solid fa-receipt"
       >
@@ -399,12 +330,17 @@
         </div>
       </BaseCard>
     </div>
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import { apiFetch } from '../api/client';
+import { agentName } from '../composables/useAgentNames';
+import { clock, dateText } from '../components/ai/labels';
+import { daysAgo, localDay } from '../components/ai/filter';
+import { countAxis } from '../components/ui/axis';
 import PageHeader from '../components/ui/PageHeader.vue';
 import BaseCard from '../components/ui/BaseCard.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
@@ -413,6 +349,8 @@ import MetricTile from '../components/ui/MetricTile.vue';
 import EmptyState from '../components/ui/EmptyState.vue';
 import SegmentedControl from '../components/ui/SegmentedControl.vue';
 import ChartContainer from '../components/ui/ChartContainer.vue';
+import LoadState from '../components/ui/LoadState.vue';
+import { useLoad } from '../composables/useLoad';
 
 interface DailyStat {
   date: string;
@@ -450,13 +388,11 @@ const slaOptions = [
   { label: '≤ 30s', value: 30 },
 ];
 
-const loading = ref(false);
 const daily = ref<DailyStat[]>([]);
 const agents = ref<AgentStat[]>([]);
 const recentCalls = ref<CallItem[]>([]);
 const slaThreshold = ref(20);
 const hoveredDay = ref<string | null>(null);
-const hoveredPeak = ref<string | null>(null);
 
 const sla = ref<SLAStat>({
   threshold_seconds: 20,
@@ -483,11 +419,24 @@ const overallAvgDuration = computed(() => {
   return totalCalls.value ? Math.round(weighted / totalCalls.value) : 0;
 });
 
-const maxDaily = computed(() => Math.max(1, ...daily.value.map((d) => d.total_calls)));
-const dailyTicks = computed(() => {
-  const m = maxDaily.value;
-  return [m, Math.round((m * 2) / 3), Math.round(m / 3), 0];
+// Ngày không có cuộc gọi vẫn chiếm một cột trống, nếu không hai ngày cách xa nhau trông như liền kề.
+const spanOptions = [{ label: '30 ngày', value: 30 }, { label: '90 ngày', value: 90 }, { label: 'Tất cả', value: 0 }];
+const span = ref<string | number>(30);
+const chartDays = computed<DailyStat[]>(() => {
+  if (!daily.value.length) return [];
+  const byDate = new Map(daily.value.map((d) => [d.date, d]));
+  const dates = [...byDate.keys()].sort();
+  const today = localDay(new Date());
+  const end = dates[dates.length - 1] > today ? dates[dates.length - 1] : today;
+  const start = span.value ? daysAgo(Number(span.value) - 1) : dates[0];
+  const out: DailyStat[] = [];
+  for (const t = new Date(`${start}T00:00:00Z`); ; t.setUTCDate(t.getUTCDate() + 1)) {
+    const date = t.toISOString().slice(0, 10);
+    if (date > end) return out;
+    out.push(byDate.get(date) ?? { date, total_calls: 0, answered: 0, answer_rate: 0, avg_duration: 0 });
+  }
 });
+const dailyAxis = computed(() => countAxis(Math.max(1, ...chartDays.value.map((d) => d.total_calls))));
 const maxAgent = computed(() => Math.max(1, ...agents.value.map((a) => a.total_calls)));
 
 const totalMinutes = computed(() => {
@@ -498,20 +447,12 @@ const estimatedCost = computed(() => (totalMinutes.value * 800).toLocaleString('
 
 // Tính Peak Hours hoàn toàn từ dữ liệu CDR thật (không dùng số giả)
 const peakHours = computed(() => {
-  const buckets = [
-    { label: '08-10h', min: 8, max: 10, count: 0 },
-    { label: '10-12h', min: 10, max: 12, count: 0 },
-    { label: '12-14h', min: 12, max: 14, count: 0 },
-    { label: '14-16h', min: 14, max: 16, count: 0 },
-    { label: '16-18h', min: 16, max: 18, count: 0 },
-    { label: 'Khác', min: -1, max: -1, count: 0 },
-  ];
+  const buckets = Array.from({ length: 8 }, (_, i) => ({
+    label: `${String(i * 3).padStart(2, '0')}-${String(i * 3 + 3).padStart(2, '0')}h`,
+    count: 0,
+  }));
   for (const c of recentCalls.value) {
-    if (!c.ended_at) continue;
-    const h = new Date(c.ended_at).getHours();
-    const match = buckets.find((b) => b.min >= 0 && h >= b.min && h < b.max);
-    if (match) match.count += 1;
-    else buckets[buckets.length - 1].count += 1;
+    if (c.ended_at) buckets[Math.floor(new Date(c.ended_at).getHours() / 3)].count += 1;
   }
   const total = buckets.reduce((s, b) => s + b.count, 0);
   const maxCnt = Math.max(0, ...buckets.map((b) => b.count));
@@ -525,13 +466,8 @@ const peakHours = computed(() => {
 
 const hasPeakData = computed(() => peakHours.value.some((b) => b.count > 0));
 
-function pctHeight(val: number, max: number) {
-  if (!val || !max) return '4%';
-  return `${Math.max(8, Math.round((val / max) * 100))}%`;
-}
-
 function pctWidth(val: number, max: number) {
-  return `${Math.max(8, Math.round((val / max) * 100))}%`;
+  return `${(val / max) * 100}%`;
 }
 
 function shortDate(iso: string) {
@@ -539,23 +475,18 @@ function shortDate(iso: string) {
   return parts.length === 3 ? `${parts[2]}/${parts[1]}` : iso;
 }
 
-async function load() {
-  loading.value = true;
-  try {
-    const [d, a, s, c] = await Promise.all([
-      apiFetch<DailyStat[]>('/stats/daily').catch(() => []),
-      apiFetch<AgentStat[]>('/stats/agents').catch(() => []),
-      apiFetch<SLAStat>(`/stats/sla?threshold=${slaThreshold.value}`).catch(() => sla.value),
-      apiFetch<{ items: CallItem[] }>('/calls?page=1&page_size=200').catch(() => ({ items: [] })),
-    ]);
-    daily.value = d || [];
-    agents.value = a || [];
-    if (s) sla.value = s;
-    recentCalls.value = c?.items || [];
-  } finally {
-    loading.value = false;
-  }
-}
+const { loading, loaded, error, load } = useLoad(async () => {
+  const [d, a, s, c] = await Promise.all([
+    apiFetch<DailyStat[]>('/stats/daily'),
+    apiFetch<AgentStat[]>('/stats/agents'),
+    apiFetch<SLAStat>(`/stats/sla?threshold=${slaThreshold.value}`),
+    apiFetch<{ items: CallItem[] }>('/calls?page=1&page_size=200'),
+  ]);
+  daily.value = d || [];
+  agents.value = a || [];
+  if (s) sla.value = s;
+  recentCalls.value = c?.items || [];
+});
 
 function onThresholdChange(val: string | number) {
   slaThreshold.value = Number(val);

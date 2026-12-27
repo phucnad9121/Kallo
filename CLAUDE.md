@@ -2,12 +2,12 @@
 
 ## Stack
 - **Viễn thông & Hạ tầng:** Asterisk 22 (PJSIP, WebRTC), Coturn (STUN/TURN), PostgreSQL 16, Redis 7, Docker Compose.
-- **Backend:** Go (Clean Architecture, `pgx`, `go-redis`, `asynq`, AMI client tự viết).
+- **Backend:** Go (Clean Architecture, `pgx`, hàng đợi AI bằng bảng Postgres, AMI client tự viết).
 - **Frontend & SDK:** Vue 3 + TypeScript + Tailwind + Pinia; `VoiceSDK` bọc SIP.js build 1 file IIFE (`<voice-widget>`).
 - **AI:** Groq Whisper (STT tiếng Việt) + LLM phân tích sau cuộc gọi.
 
 ## Cách làm việc
-- Làm việc theo từng mã hạng mục trong `ROADMAP.md` (`INF`, `TEL`, `CON`, `ADP`, `API`, `RT`, `AI`, `SDK`, `DSH`, `CRM`, `E2E`, `SEC`, `DOC`) hoặc vấn đề cụ thể do người dùng đưa ra.
+- Làm việc theo từng mã hạng mục trong `ROADMAP.md` (`INF`, `TEL`, `CON`, `ADP`, `API`, `RT`, `AI`, `SDK`, `DSH`, `CRM`, `VID`, `E2E`, `SEC`, `DOC`) hoặc vấn đề cụ thể do người dùng đưa ra.
 - Mỗi hạng mục có tiêu chí hoàn thành (`→ ...`); xong thay đổi thì chỉ rõ lệnh/thao tác tự kiểm tra và đánh dấu hoàn thành khi đạt.
 - Trên Windows dùng `mingw32-make` thay cho `make`:
   - `mingw32-make up` / `down` / `reload`

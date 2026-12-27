@@ -2,10 +2,16 @@ import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import { VoiceSDK } from '../../../sdk/src/voice-sdk';
 import type { CallInfo, VoiceToken, VoiceConnectionState, VoiceMediaStats } from '../../../sdk/src/types';
-import { apiFetch } from '../api/client';
+import { apiFetch, errorText } from '../api/client';
+import { useToast } from '../composables/useToast';
+import { useAuthStore } from './auth';
+
+const AUTO_KEY = 'kallo_sip_auto';
+const BREAK_KEY = 'kallo_sip_break';
 
 export const useSoftphoneStore = defineStore('softphone', () => {
   const sdk = new VoiceSDK();
+  const auth = useAuthStore();
 
   // Địa chỉ WebSocket SIP do backend trả kèm voice-token (biến VOICE_WS_URL).
   const server = ref('');
@@ -16,6 +22,10 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   const activeCall = ref<CallInfo | null>(null);
   const errorMsg = ref('');
   const elapsedSec = ref(0);
+  // Bấm Gọi khi chưa kết nối: số đang chờ kết nối xong để gọi, và lý do nếu không gọi được.
+  const pendingTarget = ref('');
+  const dialIssue = ref<{ target: string; message: string } | null>(null);
+  const openInOtherTab = ref(false);
   const mediaStatus = ref(sdk.getMediaStatus());
   const mediaStats = ref<VoiceMediaStats | null>(null);
   const mediaSamples = ref<VoiceMediaStats[]>([]);
@@ -54,6 +64,24 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   let connectPromise: Promise<void> | null = null;
   let connectVersion = 0;
 
+  // Lỗi từ API có dạng "HTTP 403: {...}"; lỗi của SDK đã là câu tiếng Việt.
+  const readable = (e: unknown) => {
+    const message = e instanceof Error ? e.message : String(e);
+    return /^HTTP |failed to fetch|networkerror|load failed/i.test(message) ? errorText(new Error(message)) : message;
+  };
+
+  // Nhiều tab cùng tự kết nối thì cuộc gọi đến đổ chuông ở mọi tab: chỉ tab giữ khóa này được tự kết nối.
+  let releaseTab: (() => void) | null = null;
+  function claimTab(): Promise<boolean> {
+    if (releaseTab || !navigator.locks) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      void navigator.locks.request('kallo-softphone', { ifAvailable: true }, (lock) => {
+        resolve(!!lock);
+        return lock ? new Promise<void>((free) => { releaseTab = free; }) : undefined;
+      });
+    });
+  }
+
   function startTimer() {
     stopTimer();
     elapsedSec.value = 0;
@@ -78,7 +106,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
 
   const isOnline = computed(() => regStatus.value === 'registered');
   const connectionLabel = computed(() => ({
-    idle: 'Offline', connecting: 'Đang kết nối', registered: 'Online',
+    idle: 'Chưa kết nối', connecting: 'Đang kết nối', registered: 'Đã kết nối',
     disconnected: 'Mất kết nối', reconnecting: 'Đang kết nối lại', error: 'Lỗi kết nối',
   })[regStatus.value]);
 
@@ -92,6 +120,12 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     extension.value = p.extension;
     errorMsg.value = '';
     localStorage.setItem('kallo_sip_ext', p.extension);
+    // Lần sau mở trang thì tự kết nối lại cho đúng người này, tới khi họ chủ động ngắt hoặc đăng xuất.
+    localStorage.setItem(AUTO_KEY, auth.email);
+    openInOtherTab.value = false;
+    void claimTab();
+    // Tổng đài vẫn giữ trạng thái nghỉ sau khi tải lại trang nhưng không gửi lại, nên nhớ theo máy nhánh.
+    agentStatus.value = localStorage.getItem(BREAK_KEY) === p.extension ? 'break' : 'available';
   });
 
   sdk.on('connectionLost', ({ attempt }) => {
@@ -123,7 +157,7 @@ export const useSoftphoneStore = defineStore('softphone', () => {
       return;
     }
     regStatus.value = sdk.getConnectionState();
-    errorMsg.value = err.message;
+    errorMsg.value = readable(err.message);
   });
 
   async function audioAction(action: () => Promise<void>, success = '') {
@@ -165,10 +199,11 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     return tok;
   }
 
-  function connect(ext: string): Promise<void> {
+  function connect(ext = extension.value): Promise<void> {
     if (connectPromise) return connectPromise;
-    const clean = ext.trim();
-    if (isOnline.value && extension.value === clean) return Promise.resolve();
+    // Nhân viên chỉ dùng máy nhánh được gán: gửi trống để máy chủ tự chọn, khỏi phải nhớ số.
+    const clean = auth.role === 'agent' ? '' : ext.trim();
+    if (isOnline.value && (!clean || extension.value === clean)) return Promise.resolve();
     if (activeCall.value || incomingCall.value) return Promise.reject(new Error('Hãy kết thúc cuộc gọi trước khi đổi máy nhánh'));
     const version = ++connectVersion;
     errorMsg.value = '';
@@ -178,15 +213,17 @@ export const useSoftphoneStore = defineStore('softphone', () => {
       regStatus.value = 'connecting';
       await stopped;
       if (version !== connectVersion) return;
-      extension.value = clean;
-      localStorage.setItem('kallo_sip_ext', clean);
+      if (clean) {
+        extension.value = clean;
+        localStorage.setItem('kallo_sip_ext', clean);
+      }
       sdk.init({ tokenProvider: () => fetchVoiceToken(clean, version), iceTransportPolicy: forceRelay.value ? 'relay' : 'all', turnTransport: forceRelay.value ? turnTransport.value : 'auto' });
       await sdk.register();
     })();
     const pending = task.catch((e) => {
       if (version === connectVersion) {
         regStatus.value = sdk.getConnectionState();
-        errorMsg.value = e instanceof Error ? e.message : String(e);
+        errorMsg.value = readable(e);
       }
       throw e;
     }).finally(() => {
@@ -199,6 +236,11 @@ export const useSoftphoneStore = defineStore('softphone', () => {
   async function disconnect() {
     connectVersion++;
     connectPromise = null;
+    pendingTarget.value = '';
+    dialIssue.value = null;
+    localStorage.removeItem(AUTO_KEY);
+    releaseTab?.();
+    releaseTab = null;
     errorMsg.value = '';
     const stopped = sdk.unregister();
     regStatus.value = 'idle';
@@ -208,6 +250,43 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     await stopped;
     diagnostics.value = [];
     mediaSamples.value = [];
+  }
+
+  // Mở lại trang: kết nối lại máy nhánh của lần trước nếu người này chưa chủ động ngắt.
+  async function autoConnect() {
+    if (regStatus.value !== 'idle' || !auth.email || localStorage.getItem(AUTO_KEY) !== auth.email) return;
+    if (auth.role !== 'agent' && !extension.value) return;
+    if (!(await claimTab())) {
+      openInOtherTab.value = true;
+      return;
+    }
+    if (regStatus.value === 'idle') await connect().catch(() => undefined);
+  }
+
+  // Gọi bằng một lần bấm: chưa kết nối thì kết nối trước rồi gọi. Kết nối hỏng hoặc quá lâu thì báo
+  // tại chỗ và bỏ hẳn, không tự gọi về sau khi người dùng đã chuyển sang việc khác.
+  async function dial(target: string) {
+    const clean = target.trim();
+    if (!clean || pendingTarget.value || activeCall.value || incomingCall.value) return;
+    dialIssue.value = null;
+    const fail = (message: string) => { dialIssue.value = { target: clean, message }; };
+    if (!isOnline.value) {
+      if (auth.role !== 'agent' && !extension.value) return fail('Hãy nhập số máy nhánh ở khung Điện thoại rồi bấm Kết nối máy nhánh.');
+      pendingTarget.value = clean;
+      const started = Date.now();
+      let reason = '';
+      try { await connect(); } catch (e) { reason = readable(e); }
+      if (!pendingTarget.value) return; // người dùng đã bấm Hủy
+      pendingTarget.value = '';
+      if (reason) return fail(`Chưa kết nối được máy nhánh. ${reason}`);
+      if (activeCall.value || incomingCall.value) return;
+      if (Date.now() - started > 20_000) return fail('Kết nối lâu hơn bình thường nên chưa gọi. Bấm Gọi lần nữa.');
+    }
+    try {
+      await call(clean);
+    } catch {
+      if (!activeCall.value) fail(mediaIssue.value || errorMsg.value || 'Chưa gọi được, hãy thử lại.');
+    }
   }
 
   async function call(target: string) {
@@ -276,14 +355,28 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     }
   }
 
+  function rememberStatus(status: 'available' | 'break') {
+    agentStatus.value = status;
+    if (status === 'break') localStorage.setItem(BREAK_KEY, extension.value);
+    else localStorage.removeItem(BREAK_KEY);
+  }
+
   async function setAgentStatus(status: 'available' | 'break') {
+    const before = agentStatus.value;
     agentStatus.value = status;
     const ext = extension.value.trim();
     if (!ext) return;
-    await apiFetch('/agents/status', {
-      method: 'POST',
-      body: JSON.stringify({ extension: ext, status }),
-    }).catch(() => undefined);
+    try {
+      await apiFetch('/agents/status', {
+        method: 'POST',
+        body: JSON.stringify({ extension: ext, status }),
+      });
+      rememberStatus(status);
+    } catch (e) {
+      // Máy chủ chưa nhận: trả nút về trạng thái cũ để không hiện sai so với tổng đài.
+      agentStatus.value = before;
+      useToast().error(`Chưa đổi được trạng thái. ${errorText(e)}`);
+    }
   }
 
   return {
@@ -311,6 +404,11 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     isOnline,
     connectionLabel,
     connect,
+    autoConnect,
+    dial,
+    pendingTarget,
+    dialIssue,
+    openInOtherTab,
     disconnect,
     call,
     answer,
@@ -320,5 +418,6 @@ export const useSoftphoneStore = defineStore('softphone', () => {
     transfer,
     sendDTMF,
     setAgentStatus,
+    rememberStatus,
   };
 });

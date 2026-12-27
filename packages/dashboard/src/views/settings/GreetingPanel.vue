@@ -1,9 +1,11 @@
 <template>
   <div class="space-y-6">
     <PageHeader title="Lời chào IVR" icon="fa-solid fa-sitemap" subtitle="Lời chào phát khi khách gọi vào tổng đài trong giờ làm việc (bấm phím 1 vào hàng đợi sales)." />
-    <div class="grid gap-6 lg:grid-cols-2 items-start">
+    <ReadOnlyNote />
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-2 items-start">
       <BaseCard title="Lời chào hiện tại" icon="fa-solid fa-volume-high">
-        <div class="space-y-4">
+        <LoadState v-if="!loaded" :error="error" :loading="loading" @retry="load" />
+        <div v-else class="space-y-4">
           <div class="flex items-center gap-3">
             <BaseBadge :tone="status.custom ? 'success' : 'neutral'">{{ status.custom ? 'Lời chào riêng' : 'Lời chào mặc định' }}</BaseBadge>
             <span v-if="status.custom" class="text-sm text-stone-500">{{ sizeKB }} KB · cập nhật {{ updated }}</span>
@@ -11,11 +13,11 @@
           <audio v-if="audioUrl" :src="audioUrl" controls class="w-full"></audio>
           <div class="flex gap-2">
             <BaseButton v-if="status.custom && !audioUrl" variant="secondary" icon="fa-solid fa-play" @click="preview">Nghe thử</BaseButton>
-            <BaseButton v-if="status.custom" variant="danger" icon="fa-solid fa-rotate-left" @click="removeGreeting">Dùng lời chào mặc định</BaseButton>
+            <BaseButton v-if="status.custom && auth.isAdmin" variant="danger" icon="fa-solid fa-rotate-left" @click="removeGreeting">Dùng lời chào mặc định</BaseButton>
           </div>
         </div>
       </BaseCard>
-      <BaseCard title="Tải lời chào mới" icon="fa-solid fa-upload">
+      <BaseCard v-if="auth.isAdmin" title="Tải lời chào mới" icon="fa-solid fa-upload">
         <div class="space-y-4">
           <label class="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border border-dashed border-stone-300 bg-[#FAFAF9] cursor-pointer hover:border-stone-400">
             <i class="fa-solid fa-file-audio text-2xl text-stone-400"></i>
@@ -35,14 +37,20 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
-import { apiFetch, getStoredToken, API_BASE } from '../../api/client';
+import { useConfirm } from '../../composables/useConfirm';
+import { apiFetch, errorText, getStoredToken, API_BASE } from '../../api/client';
 import { useToast } from '../../composables/useToast';
+import { useAuthStore } from '../../stores/auth';
+import ReadOnlyNote from '../../components/ui/ReadOnlyNote.vue';
 import PageHeader from '../../components/ui/PageHeader.vue';
 import BaseCard from '../../components/ui/BaseCard.vue';
 import BaseButton from '../../components/ui/BaseButton.vue';
 import BaseBadge from '../../components/ui/BaseBadge.vue';
+import LoadState from '../../components/ui/LoadState.vue';
+import { useLoad } from '../../composables/useLoad';
 
-const { show } = useToast();
+const toast = useToast();
+const auth = useAuthStore();
 const status = reactive<{ custom: boolean; size?: number; updated_at?: string }>({ custom: false });
 const file = ref<File | null>(null);
 const busy = ref(false);
@@ -57,34 +65,45 @@ const ERROR_VI: Record<string, string> = {
 };
 
 function pick(e: Event) { file.value = (e.target as HTMLInputElement).files?.[0] || null; }
-async function load() {
-  Object.assign(status, { custom: false, size: 0, updated_at: '' }, await apiFetch<typeof status>('/pbx/greeting').catch(() => ({})));
+const { loading, loaded, error, load } = useLoad(async () => {
+  Object.assign(status, { custom: false, size: 0, updated_at: '' }, await apiFetch<typeof status>('/pbx/greeting'));
   if (audioUrl.value) URL.revokeObjectURL(audioUrl.value);
   audioUrl.value = '';
-}
+});
 async function preview() {
-  const res = await fetch(`${API_BASE}/pbx/greeting?download=1`, { headers: { Authorization: `Bearer ${getStoredToken()}` } });
-  if (res.ok) audioUrl.value = URL.createObjectURL(await res.blob());
+  try {
+    const res = await fetch(`${API_BASE}/pbx/greeting?download=1`, { headers: { Authorization: `Bearer ${getStoredToken()}` } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+    audioUrl.value = URL.createObjectURL(await res.blob());
+  } catch (e) {
+    toast.error(`Chưa nghe thử được. ${errorText(e)}`);
+  }
 }
 async function upload() {
   if (!file.value) return;
   busy.value = true;
   try {
     await apiFetch('/pbx/greeting', { method: 'PUT', body: file.value, headers: { 'Content-Type': 'audio/wav' } });
-    show('Đã cập nhật lời chào', 'fa-solid fa-circle-check');
+    toast.success('Đã cập nhật lời chào');
     file.value = null;
     await load();
   } catch (e) {
     const raw = e instanceof Error ? e.message : String(e);
     const key = raw.match(/"error"\s*:\s*"([^"]+)"/)?.[1] || raw;
-    show(ERROR_VI[key] || key, 'fa-solid fa-triangle-exclamation');
+    toast.error(ERROR_VI[key] || key);
   } finally {
     busy.value = false;
   }
 }
+const { confirm } = useConfirm();
 async function removeGreeting() {
-  await apiFetch('/pbx/greeting', { method: 'DELETE' }).catch(() => undefined);
-  show('Đã quay về lời chào mặc định', 'fa-solid fa-circle-check');
+  if (!(await confirm({ title: 'Dùng lời chào mặc định?', message: 'File lời chào đang dùng bị xóa. Muốn dùng lại phải tải lên lần nữa.', action: 'Xóa file và dùng mặc định', danger: true }))) return;
+  try {
+    await apiFetch('/pbx/greeting', { method: 'DELETE' });
+    toast.success('Đã quay về lời chào mặc định');
+  } catch (e) {
+    toast.error(`Chưa đổi được lời chào. ${errorText(e)}`);
+  }
   await load();
 }
 onMounted(load);
