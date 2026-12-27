@@ -87,7 +87,7 @@ const OPTIONS: { key: keyof Privacy; label: string; help: string }[] = [
   { key: 'recording_notice', label: 'Phát thông báo ghi âm', help: 'Khách nghe câu thông báo cuộc gọi được ghi âm trước khi gặp nhân viên.' },
 ];
 
-const { show } = useToast();
+const toast = useToast();
 const auth = useAuthStore();
 const admin = computed(() => auth.role === 'admin');
 const settings = ref<AISettings | null>(null);
@@ -133,9 +133,9 @@ async function run(work: () => Promise<unknown>, done: string) {
   saving.value = true;
   try {
     await work();
-    show(done, 'fa-solid fa-circle-check');
+    toast.success(done);
   } catch (e) {
-    show(aiErrorMessage(e), 'fa-solid fa-circle-exclamation');
+    toast.error(aiErrorMessage(e));
   } finally {
     saving.value = false;
   }

@@ -64,7 +64,7 @@ import { WEEKDAYS, errMsg, type Campaign, type CampaignContact } from './campaig
 
 const auth = useAuthStore();
 const softphone = useSoftphoneStore();
-const { show } = useToast();
+const toast = useToast();
 const canManage = computed(() => auth.role === 'admin' || auth.role === 'supervisor');
 const campaigns = ref<Campaign[]>([]);
 const mine = ref<CampaignContact[]>([]);
@@ -117,7 +117,7 @@ async function load() {
   }
 }
 async function act(fn: () => Promise<unknown>) {
-  try { await fn(); } catch (e) { show(errMsg(e), 'fa-solid fa-triangle-exclamation'); }
+  try { await fn(); } catch (e) { toast.error(errMsg(e)); }
   await load();
 }
 const setStatus = (c: Campaign, status: string) => act(() => apiFetch(`/campaigns/${c.id}/status`, { method: 'POST', body: JSON.stringify({ status }) }));

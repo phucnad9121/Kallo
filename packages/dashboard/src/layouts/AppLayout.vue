@@ -276,14 +276,18 @@
     </div>
 
     <!-- Thông báo ngắn (toast) -->
-    <div class="fixed top-20 right-3 left-3 sm:left-auto sm:right-5 sm:max-w-sm z-50 space-y-2" role="status">
+    <div class="fixed top-20 right-3 left-3 sm:left-auto sm:right-5 sm:w-96 z-50 space-y-2 pointer-events-none">
       <div
         v-for="t in toasts"
         :key="t.id"
-        class="flex items-center gap-2.5 max-w-[calc(100vw-2.5rem)] px-4 py-3 rounded-2xl bg-white border border-stone-200 text-stone-800 text-sm shadow-xl"
+        :role="t.type === 'error' ? 'alert' : 'status'"
+        class="pointer-events-auto flex items-start gap-2.5 pl-4 pr-2 py-2.5 rounded-2xl bg-white border text-stone-800 text-sm shadow-xl"
+        :class="t.type === 'error' ? 'border-red-200' : 'border-stone-200'"
       >
-        <i :class="t.icon" class="text-xs text-accent-ink"></i>
-        <span>{{ t.message }}</span>
+        <i :class="[t.icon, TOAST_COLOR[t.type]]" class="mt-1 text-sm" aria-hidden="true"></i>
+        <span class="min-w-0 flex-1 py-0.5 break-words">{{ t.message }}</span>
+        <button v-if="t.action" type="button" class="shrink-0 rounded-full px-2 py-0.5 font-semibold text-accent-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click="runToast(t)">{{ t.action.label }}</button>
+        <button type="button" aria-label="Đóng thông báo" class="w-6 h-6 shrink-0 rounded-full text-stone-400 hover:bg-stone-100 hover:text-stone-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" @click="dismiss(t.id)"><i class="fa-solid fa-xmark text-xs"></i></button>
       </div>
     </div>
 
@@ -346,7 +350,7 @@ import { useAuthStore } from '../stores/auth';
 import { useCustomersStore } from '../stores/customers';
 import { useSoftphoneStore } from '../stores/softphone';
 import { useRealtimeStore } from '../stores/realtime';
-import { useToast } from '../composables/useToast';
+import { useToast, type Toast, type ToastType } from '../composables/useToast';
 import { apiFetch } from '../api/client';
 import { canOpen } from '../router/access';
 import type { VideoCall } from '../views/video/video';
@@ -362,7 +366,12 @@ const route = useRoute();
 const subCollapsed = ref(window.innerWidth < 1280);
 const mobileOpen = ref(false);
 const globalSearch = ref('');
-const { toasts, comingSoon } = useToast();
+const { toasts, dismiss, comingSoon } = useToast();
+const TOAST_COLOR: Record<ToastType, string> = { info: 'text-stone-500', success: 'text-green-600', warning: 'text-amber-600', error: 'text-red-600' };
+function runToast(t: Toast) {
+  dismiss(t.id);
+  void t.action?.run();
+}
 
 const activeCallCount = computed(() => Object.keys(rt.activeCalls).length);
 const liveCallsTitle = computed(() => !rt.connected ? 'Mất kết nối dữ liệu trực tiếp'

@@ -80,7 +80,7 @@ import LoadState from '../../components/ui/LoadState.vue';
 import { useLoad } from '../../composables/useLoad';
 
 interface RingGroup { number: string; name: string; strategy: 'ringall' | 'hunt'; ring_timeout: number; members: string[] }
-const { show } = useToast();
+const toast = useToast();
 const auth = useAuthStore();
 const ERROR_VI: Record<string, string> = {
   'number must be 700-799': 'Số nhóm phải từ 700 đến 799',
@@ -120,11 +120,11 @@ async function save() {
       method: 'PUT',
       body: JSON.stringify({ name: form.name, strategy: form.strategy, ring_timeout: Number(form.ring_timeout) || 25, members: form.members }),
     });
-    show('Đã lưu ring group', 'fa-solid fa-circle-check');
+    toast.success('Đã lưu ring group');
     reset();
     await load();
   } catch (e) {
-    show(errMsg(e), 'fa-solid fa-triangle-exclamation');
+    toast.error(errMsg(e));
   }
 }
 async function remove(num: string) {
@@ -132,7 +132,7 @@ async function remove(num: string) {
     await apiFetch(`/pbx/ring-groups/${num}`, { method: 'DELETE' });
     await load();
   } catch (e) {
-    show(errMsg(e), 'fa-solid fa-triangle-exclamation');
+    toast.error(errMsg(e));
   }
 }
 onMounted(load);

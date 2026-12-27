@@ -59,7 +59,7 @@ import { useLoad } from '../../composables/useLoad';
 
 interface Tenant { id: string; name: string; created_at: string; sip_domain: string }
 interface Created { tenant: Tenant; sip_domain: string; admin_email: string; queues: string[] }
-const { show } = useToast();
+const toast = useToast();
 const tenants = ref<Tenant[]>([]);
 const created = ref<Created | null>(null);
 const busy = ref(false);
@@ -89,13 +89,13 @@ async function create() {
   busy.value = true;
   try {
     created.value = await apiFetch<Created>('/tenants', { method: 'POST', body: JSON.stringify({ ...form, id: form.id.trim().toLowerCase() }) });
-    show('Đã tạo doanh nghiệp', 'fa-solid fa-circle-check');
+    toast.success('Đã tạo doanh nghiệp');
     Object.assign(form, { id: '', name: '', admin_email: '', admin_password: '' });
     await load();
   } catch (e) {
     const raw = e instanceof Error ? e.message : String(e);
     const key = raw.match(/"error"\s*:\s*"([^"]+)"/)?.[1] || raw;
-    show(ERROR_VI[key] || key, 'fa-solid fa-triangle-exclamation');
+    toast.error(ERROR_VI[key] || key);
   } finally {
     busy.value = false;
   }

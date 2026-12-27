@@ -46,7 +46,7 @@ const router = useRouter();
 const auth = useAuthStore();
 const rt = useRealtimeStore();
 const sp = useSoftphoneStore();
-const { show } = useToast();
+const toast = useToast();
 const id = String(route.params.id);
 const link = getLink(id);
 const call = ref<VideoCall | null>(null);
@@ -76,7 +76,7 @@ function onFailed(e: unknown) { if (isFinal(e)) problem.value = videoError(e); }
 async function end() {
   ending.value = true;
   try { await apiFetch(`/video/calls/${id}/end`, { method: 'POST' }); }
-  catch (e) { show(videoError(e), 'fa-solid fa-triangle-exclamation'); }
+  catch (e) { toast.error(videoError(e)); }
   finally { ending.value = false; }
 }
 

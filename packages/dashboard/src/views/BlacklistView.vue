@@ -78,11 +78,11 @@ const items = ref<BlacklistEntry[]>([]);
 const number = ref('');
 const reason = ref('');
 const saving = ref(false);
-const { show } = useToast();
+const toast = useToast();
 
 function fail(e: unknown, action: string) {
   const invalid = String(e).includes('must have 2-15 digits');
-  show(invalid ? 'Số điện thoại không hợp lệ (2-15 chữ số)' : `Chưa ${action} được, hãy thử lại`, 'fa-solid fa-triangle-exclamation');
+  toast.error(invalid ? 'Số điện thoại không hợp lệ (2-15 chữ số)' : `Chưa ${action} được, hãy thử lại`);
 }
 
 const { loading, loaded, error, load } = useLoad(async () => {
