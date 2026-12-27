@@ -59,3 +59,26 @@ func TestLoginBcryptAndRateLimit(t *testing.T) {
 		t.Fatal("expected 429 Too Many Requests after exceeding login rate limit")
 	}
 }
+
+// Sau reverse proxy mọi kết nối đều từ một IP nội bộ: giới hạn phải tính theo từng người dùng thật.
+func TestLoginRateLimitBehindProxy(t *testing.T) {
+	srv := NewServer(nil, WithStore(repository.NewMemoryStore()))
+	login := func(forwarded string) int {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(`{"email":"a@kallo.local","password":"wrong"}`))
+		req.RemoteAddr = "172.18.0.5:1234"
+		req.Header.Set("X-Forwarded-For", forwarded)
+		rec := httptest.NewRecorder()
+		srv.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	last := 0
+	for i := 0; i < 11; i++ {
+		last = login("203.0.113.7")
+	}
+	if last != http.StatusTooManyRequests {
+		t.Fatalf("thử quá nhiều lần: mong đợi 429, nhận %d", last)
+	}
+	if code := login("203.0.113.8"); code != http.StatusUnauthorized {
+		t.Fatalf("người khác không được bị chặn theo: nhận %d", code)
+	}
+}
