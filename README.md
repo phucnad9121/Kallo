@@ -83,7 +83,7 @@ curl http://127.0.0.1:8081/ready
 
 - Dashboard: <http://localhost:5173>. Đăng nhập bằng `ADMIN_EMAIL` và `ADMIN_PASSWORD` trong `.env`.
 - Trang chủ có danh sách **Hoàn tất cài đặt** dẫn qua từng bước: máy nhánh, nhân viên, hàng đợi, trunk, đầu số, định tuyến. Kết nối máy nhánh rồi gọi số `600` để nghe lại tiếng của chính mình.
-- Bật AI: điền `GROQ_API_KEY` trong `.env` rồi chạy `docker compose up -d`. Bật gọi video: `docker compose --profile video up -d livekit`.
+- Bật AI: điền `GROQ_API_KEY` trong `.env` rồi chạy `docker compose up -d`. Bật gọi video: đặt `COMPOSE_PROFILES=video` trong `.env` rồi chạy cùng lệnh đó; `make down` cũng sẽ tắt luôn LiveKit.
 - Sau khi kéo code mới, build lại image: `docker compose up -d --build`.
 - Lệnh hữu ích: `make logs`, `make cli`, `make reload`, `make smoke`, `make verify LAYER="docs infra"`, `make backup`.
 

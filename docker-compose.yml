@@ -391,7 +391,7 @@ services:
       - kallo-net
 
   # ------------------------------------------------------- Gọi video 1-1 (LiveKit)
-  # Chỉ bật khi cần:  docker compose --profile video up -d livekit
+  # Chỉ bật khi cần: đặt COMPOSE_PROFILES=video trong .env để up/down gồm cả dịch vụ này.
   livekit:
     logging: *default-logging
     image: livekit/livekit-server:v1.14.1
