@@ -17,7 +17,7 @@
           <div class="flex items-center justify-between gap-4 p-3.5 rounded-2xl bg-[#FAFAF9] border border-stone-200/80">
             <div>
               <div class="text-xs font-semibold text-stone-800">Kích hoạt kiểm tra giờ làm việc</div>
-              <div class="text-[11px] text-stone-500">Ngoài khung giờ sẽ tự động chuyển vào hộp thư thoại</div>
+              <div class="text-xs text-stone-500">Ngoài khung giờ sẽ tự động chuyển vào hộp thư thoại</div>
             </div>
             <input v-model="form.enabled" type="checkbox" class="w-5 h-5 shrink-0 accent-accent" aria-label="Kích hoạt kiểm tra giờ làm việc" />
           </div>

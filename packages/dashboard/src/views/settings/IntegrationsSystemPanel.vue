@@ -8,22 +8,22 @@
         <BaseCard title="API & Webhook cho CRM" subtitle="CRM tự đăng ký webhook qua API tích hợp" icon="fa-solid fa-plug">
           <dl class="space-y-4 text-xs">
             <div>
-              <dt class="font-semibold text-stone-500 uppercase text-[11px]">Xác thực</dt>
+              <dt class="font-semibold text-stone-500 uppercase text-xs">Xác thực</dt>
               <dd class="mt-1 font-mono text-stone-800 [overflow-wrap:anywhere]">Authorization: Bearer &lt;API key vai trò integration&gt;</dd>
             </div>
             <div>
-              <dt class="font-semibold text-stone-500 uppercase text-[11px]">Đăng ký webhook</dt>
+              <dt class="font-semibold text-stone-500 uppercase text-xs">Đăng ký webhook</dt>
               <dd class="mt-1 font-mono text-stone-800 [overflow-wrap:anywhere]">POST {{ apiBase }}/integration/webhooks</dd>
             </div>
             <div>
-              <dt class="font-semibold text-stone-500 uppercase text-[11px]">Sự kiện được gửi</dt>
+              <dt class="font-semibold text-stone-500 uppercase text-xs">Sự kiện được gửi</dt>
               <dd class="mt-1 space-y-1">
                 <div class="flex items-center gap-2"><BaseBadge>call.ended</BaseBadge><span>Kết thúc cuộc gọi, kèm link ghi âm có hạn</span></div>
                 <div class="flex items-center gap-2"><BaseBadge>call.ai_done</BaseBadge><span>Có kết quả phân tích AI</span></div>
               </dd>
             </div>
             <div>
-              <dt class="font-semibold text-stone-500 uppercase text-[11px]">Chữ ký</dt>
+              <dt class="font-semibold text-stone-500 uppercase text-xs">Chữ ký</dt>
               <dd class="mt-1 font-mono text-stone-800 [overflow-wrap:anywhere]">X-Kallo-Signature: t=&lt;unix&gt;,v1=HMAC-SHA256(secret, "t.body")</dd>
             </div>
           </dl>
@@ -93,7 +93,7 @@ const InfoList = defineComponent({
         h('i', { class: `${it.icon} mt-0.5 text-stone-500` }),
         h('div', [
           h('div', { class: 'font-semibold text-stone-800' }, it.title),
-          h('div', { class: 'text-[11px] text-stone-500 mt-0.5' }, it.detail),
+          h('div', { class: 'text-xs text-stone-500 mt-0.5' }, it.detail),
         ]),
       ]))),
 });

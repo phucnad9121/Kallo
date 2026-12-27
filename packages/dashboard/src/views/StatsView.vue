@@ -149,7 +149,7 @@
         <!-- Cột tổng, phần xanh là số đã nghe -->
         <div class="relative h-[240px] mt-2 pl-9">
           <div v-for="t in dailyAxis.ticks" :key="t" class="absolute inset-x-0 flex items-center gap-2 -translate-y-1/2" :style="{ top: `${100 - (t / dailyAxis.top) * 100}%` }">
-            <span class="w-7 text-right text-[11px] font-mono text-stone-500">{{ t }}</span>
+            <span class="w-7 text-right text-xs font-mono text-stone-500">{{ t }}</span>
             <span class="flex-1 border-t border-stone-200/80"></span>
           </div>
           <div class="relative h-full flex items-end">
@@ -174,7 +174,7 @@
           </div>
         </div>
         <div class="pl-9 mt-2 flex">
-          <span v-for="(d, i) in chartDays" :key="'x-' + d.date" class="flex-1 min-w-0 relative h-4 text-[11px] font-mono text-stone-500">
+          <span v-for="(d, i) in chartDays" :key="'x-' + d.date" class="flex-1 min-w-0 relative h-4 text-xs font-mono text-stone-500">
             <span v-if="i % Math.ceil(chartDays.length / 6) === 0" class="absolute left-1/2 -translate-x-1/2">{{ shortDate(d.date) }}</span>
           </span>
         </div>
@@ -266,7 +266,7 @@
 
         <div class="relative h-[230px] mt-2 pl-10">
           <div v-for="t in [100, 75, 50, 25, 0]" :key="t" class="absolute inset-x-0 flex items-center gap-2 -translate-y-1/2" :style="{ top: `${100 - t}%` }">
-            <span class="w-8 text-right text-[11px] font-mono text-stone-500">{{ t }}%</span>
+            <span class="w-8 text-right text-xs font-mono text-stone-500">{{ t }}%</span>
             <span class="flex-1 border-t border-stone-200/80"></span>
           </div>
           <div class="relative h-full flex items-end gap-1 sm:gap-4">
@@ -277,7 +277,7 @@
           </div>
         </div>
         <div class="pl-10 flex gap-1 sm:gap-4 mt-2">
-          <div v-for="slot in peakHours" :key="'pl-' + slot.label" class="flex-1 min-w-0 text-center text-[11px] font-mono text-stone-500">{{ slot.label }}</div>
+          <div v-for="slot in peakHours" :key="'pl-' + slot.label" class="flex-1 min-w-0 text-center text-xs font-mono text-stone-500">{{ slot.label }}</div>
         </div>
       </ChartContainer>
 

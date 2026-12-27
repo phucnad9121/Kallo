@@ -66,7 +66,7 @@
             <div v-for="d in directions" :key="d.key" :class="d.color" :style="{ height: `${(h[d.key] / maxHour) * 100}%` }"></div>
           </div>
         </div>
-        <div class="flex justify-between text-[11px] font-mono text-stone-400 mt-1.5">
+        <div class="flex justify-between text-xs font-mono text-stone-400 mt-1.5">
           <span v-for="h in [0, 4, 8, 12, 16, 20, 24]" :key="h">{{ String(h).padStart(2, '0') }}:00</span>
         </div>
         <div class="grid grid-cols-3 divide-x divide-stone-100 mt-5 text-center">

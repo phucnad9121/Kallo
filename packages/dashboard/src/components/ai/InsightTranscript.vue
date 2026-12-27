@@ -20,7 +20,7 @@
         class="group flex flex-col gap-1"
         :class="seg.speaker === 'agent' ? 'items-end' : 'items-start'"
       >
-        <div class="flex items-center gap-2 text-[11px] px-1 text-stone-500">
+        <div class="flex items-center gap-2 text-xs px-1 text-stone-500">
           <i :class="seg.speaker === 'agent' ? 'fa-solid fa-headset' : 'fa-solid fa-user'" class="text-stone-400"></i>
           <span class="font-semibold text-stone-600">{{ speakerLabel(seg.speaker) }}</span>
           <span class="font-mono">{{ clock(seg.start) }}</span>

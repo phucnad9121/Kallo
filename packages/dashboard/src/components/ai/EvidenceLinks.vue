@@ -6,7 +6,7 @@
       type="button"
       :title="`${speakerLabel(s.speaker)}: ${s.text}`"
       :aria-label="`Nghe bằng chứng tại ${clock(s.start)}`"
-      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-100 border border-stone-200 text-[11px] font-mono text-stone-600 hover:border-accent hover:text-accent-ink transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-100 border border-stone-200 text-xs font-mono text-stone-600 hover:border-accent hover:text-accent-ink transition focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       @click="ctx.open(s.id)"
     >
       <i class="fa-solid fa-play text-[8px]"></i>{{ clock(s.start) }}

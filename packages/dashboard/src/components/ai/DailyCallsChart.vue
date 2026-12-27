@@ -2,7 +2,7 @@
   <div>
     <div class="relative h-[220px] pl-9">
       <div v-for="t in ticks" :key="t" class="absolute inset-x-0 flex items-center gap-2 -translate-y-1/2" :style="{ top: `${100 - (t / top) * 100}%` }">
-        <span class="w-7 text-right text-[11px] font-mono text-stone-500">{{ t }}</span>
+        <span class="w-7 text-right text-xs font-mono text-stone-500">{{ t }}</span>
         <span class="flex-1 border-t border-stone-200/80"></span>
       </div>
       <div class="relative h-full flex items-end">
@@ -37,7 +37,7 @@
       </div>
     </div>
     <div class="pl-9 mt-2 flex" aria-hidden="true">
-      <span v-for="(d, i) in days" :key="d.date" class="flex-1 min-w-0 relative h-4 text-[11px] font-mono text-stone-500">
+      <span v-for="(d, i) in days" :key="d.date" class="flex-1 min-w-0 relative h-4 text-xs font-mono text-stone-500">
         <span v-if="i % labelEvery === 0" class="absolute left-1/2 -translate-x-1/2">{{ d.date.slice(8) }}/{{ d.date.slice(5, 7) }}</span>
       </span>
     </div>
