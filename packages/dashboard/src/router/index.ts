@@ -18,6 +18,8 @@ const VideoGuestView = () => import('../views/VideoGuestView.vue');
 
 const router = createRouter({
   history: createWebHistory(),
+  // Sang trang khác thì về đầu trang; chỉ đổi bộ lọc hay tab thì giữ nguyên chỗ đang xem.
+  scrollBehavior: (to, from, saved) => (to.path === from.path || to.hash ? false : saved ?? { top: 0 }),
   routes: [
     { path: '/', name: 'landing', component: LandingView, meta: { public: true } },
     { path: '/login', name: 'login', component: LoginView, meta: { public: true } },

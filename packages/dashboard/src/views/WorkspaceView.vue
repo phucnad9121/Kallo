@@ -250,6 +250,9 @@
             :subtitle="`Các cuộc gọi liên quan tới số ${selectedCustomer.phone}`"
             icon="fa-solid fa-clock-rotate-left"
           >
+            <template #actions>
+              <RouterLink :to="{ path: '/app/calls', query: { q: selectedCustomer.phone } }" class="text-[13px] font-semibold text-accent-ink hover:underline">Xem tất cả</RouterLink>
+            </template>
             <div v-if="customerCalls.length" class="space-y-2">
               <div
                 v-for="call in customerCalls"
