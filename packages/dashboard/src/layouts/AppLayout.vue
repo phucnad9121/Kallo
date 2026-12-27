@@ -281,6 +281,8 @@
       <BaseButton size="sm" @click="router.push(`/app/video/${guestWaiting.call_id}`)">Vào</BaseButton>
     </div>
 
+    <CallBar v-if="route.path !== '/app/workspace'" />
+
     <!-- Global Incoming Call Toast -->
     <div
       v-if="sp.incomingCall && route.path !== '/app/workspace'"
@@ -294,8 +296,9 @@
         <div class="min-w-0">
           <div class="text-[10px] font-bold uppercase tracking-wider text-accent-ink">Cuộc gọi đến</div>
           <div class="text-sm font-bold text-stone-900 truncate">
-            {{ sp.incomingCall.remoteName || sp.incomingCall.remoteNumber }}
+            {{ book.nameOf(sp.incomingCall.remoteNumber) || sp.incomingCall.remoteName || sp.incomingCall.remoteNumber }}
           </div>
+          <div v-if="book.nameOf(sp.incomingCall.remoteNumber)" class="font-mono text-xs text-stone-600">{{ sp.incomingCall.remoteNumber }}</div>
         </div>
       </div>
       <div class="grid grid-cols-2 gap-2">
@@ -322,9 +325,11 @@
 <script setup lang="ts">
 import BrandLogo from '../components/ui/BrandLogo.vue';
 import BaseButton from '../components/ui/BaseButton.vue';
-import { computed, onMounted, ref, watch } from 'vue';
+import CallBar from '../components/CallBar.vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/auth';
+import { useCustomersStore } from '../stores/customers';
 import { useSoftphoneStore } from '../stores/softphone';
 import { useRealtimeStore } from '../stores/realtime';
 import { useToast } from '../composables/useToast';
@@ -334,6 +339,7 @@ import type { VideoCall } from '../views/video/video';
 const auth = useAuthStore();
 const sp = useSoftphoneStore();
 const rt = useRealtimeStore();
+const book = useCustomersStore();
 const router = useRouter();
 const route = useRoute();
 
@@ -559,7 +565,17 @@ watch(() => rt.connected, async (on) => {
   });
 });
 
+// Đóng hoặc tải lại trang giữa cuộc gọi sẽ làm rớt máy: hỏi lại, và chỉ hỏi khi đang có cuộc gọi.
+function warnLeave(e: BeforeUnloadEvent) { e.preventDefault(); }
+watch(() => !!sp.activeCall, (inCall) => {
+  if (inCall) window.addEventListener('beforeunload', warnLeave);
+  else window.removeEventListener('beforeunload', warnLeave);
+}, { immediate: true });
+onUnmounted(() => window.removeEventListener('beforeunload', warnLeave));
+
 onMounted(() => {
+  // Chỉ để hiện tên người gọi; chưa tải được thì hiện số như cũ.
+  if (!book.items.length) void book.load().catch(() => undefined);
   rt.connect();
   void sp.autoConnect();
 });

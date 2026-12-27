@@ -604,12 +604,14 @@
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { storeToRefs } from 'pinia';
 import { RouterLink } from 'vue-router';
 import { apiFetch, errorText } from '../api/client';
 import { agentName } from '../composables/useAgentNames';
 import { useAuthStore } from '../stores/auth';
 import { useNoteDrafts } from '../stores/noteDrafts';
 import { useSoftphoneStore } from '../stores/softphone';
+import { useCustomersStore, type Customer, type NoteItem } from '../stores/customers';
 import { clock, dateTime } from '../components/ai/labels';
 import { dispositionLook, hasNumber, partyLabel } from '../components/ui/disposition';
 import BaseCard from '../components/ui/BaseCard.vue';
@@ -622,23 +624,6 @@ import LoadState from '../components/ui/LoadState.vue';
 import { useLoad } from '../composables/useLoad';
 import { useToast } from '../composables/useToast';
 import AudioStatusPanel from '../components/AudioStatusPanel.vue';
-
-interface NoteItem {
-  id: string;
-  text: string;
-  created_by: string;
-  created_at: string;
-}
-
-interface Customer {
-  id: string;
-  name: string;
-  phone: string;
-  company: string;
-  email: string;
-  tier: string;
-  notes: NoteItem[];
-}
 
 interface CallLog {
   id: string;
@@ -675,7 +660,9 @@ const keypad = [
 
 const sp = useSoftphoneStore();
 const auth = useAuthStore();
-const customers = ref<Customer[]>([]);
+const book = useCustomersStore();
+const { items: customers } = storeToRefs(book);
+const { findByPhone } = book;
 const customersLoading = ref(true);
 const customersFailed = ref(false);
 const customerError = ref('');
@@ -713,10 +700,6 @@ watch([() => sp.isOnline, () => sp.activeCall?.id], () => {
   showTransfer.value = false;
 });
 
-// Danh bạ lưu số dạng 0xxx; tổng đài có thể báo số gọi đến dạng 84xxx hoặc +84xxx.
-const samePhone = (a: string, b: string) => a.replace(/^\+?84(?=\d{9,10}$)/, '0') === b.replace(/^\+?84(?=\d{9,10}$)/, '0');
-const findByPhone = (num: string) => customers.value.find((c) => samePhone(c.phone, num));
-
 // Ghi chú lưu mã tài khoản user-x của nhân viên agent-x. Nhân viên thường không xem được danh sách tên.
 function noteAuthor(userId: string) {
   if (userId === auth.userId) return 'Bạn';
@@ -731,8 +714,9 @@ async function loadCustomers() {
   customersFailed.value = false;
   try {
     await importBrowserCustomers();
-    customers.value = (await apiFetch<Customer[]>('/customers')) || [];
-    selectedId.value ||= customers.value[0]?.id || '';
+    await book.load();
+    // Đang có cuộc gọi (vừa mở từ thanh cuộc gọi) thì vào thẳng hồ sơ người đó.
+    selectedId.value = findByPhone(activeRemoteNumber.value)?.id || selectedId.value || customers.value[0]?.id || '';
   } catch (e) {
     customersFailed.value = true;
     customerError.value = errorText(e);

@@ -44,7 +44,8 @@
       </section>
     </div>
 
-    <footer class="shrink-0 px-5 py-4 border-t border-stone-100 space-y-2.5">
+    <!-- Đang gọi thì chừa chỗ cho thanh cuộc gọi nổi ở góc dưới. -->
+    <footer class="shrink-0 px-5 py-4 border-t border-stone-100 space-y-2.5" :class="{ 'pb-44': sp.activeCall }">
       <p v-if="sp.dialIssue?.target === other" role="alert" class="text-xs text-red-700"><i class="fa-solid fa-circle-exclamation mr-1"></i>{{ sp.dialIssue.message }}</p>
       <div class="flex flex-wrap gap-2">
         <BaseButton
@@ -104,10 +105,7 @@ async function load() {
 }
 
 async function callBack() {
-  const before = sp.activeCall?.id;
   await sp.dial(other.value);
-  // Phím trong cuộc gọi nằm ở Bàn làm việc.
-  if (sp.activeCall && sp.activeCall.id !== before) void router.push('/app/workspace');
 }
 
 watch(() => props.call.id, () => { void load(); void nextTick(() => box.value?.focus({ preventScroll: true })); });
