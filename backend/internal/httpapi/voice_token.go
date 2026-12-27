@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/phucnad9121/kallo/backend/internal/auth"
 	"github.com/phucnad9121/kallo/backend/internal/repository"
 
 	"github.com/phucnad9121/kallo/backend/internal/tenancy"
@@ -141,6 +142,24 @@ func (s *Server) registerVoiceTokenRoutes() {
 	s.mux.HandleFunc("POST /api/v1/voice-token", s.requireAuth([]string{"admin", "supervisor", "agent"}, s.handleVoiceToken))
 }
 
+// requireOwnExtension trả máy nhánh được gán cho agent (bảng agents). Agent xin máy khác hoặc chưa được gán
+// thì ghi lỗi vào phản hồi và trả false.
+func (s *Server) requireOwnExtension(w http.ResponseWriter, c auth.Claims, requested string) (string, bool) {
+	own, err := s.store.AgentExtension(c.TenantID, c.Sub)
+	if errors.Is(err, repository.ErrNotFound) {
+		writeError(w, http.StatusForbidden, "no extension assigned to this agent")
+		return "", false
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "lookup agent extension failed")
+		return "", false
+	}
+	if requested != "" && requested != own {
+		writeError(w, http.StatusForbidden, "agent may only use own extension")
+		return "", false
+	}
+	return own, true
+}
+
 func (s *Server) handleVoiceToken(w http.ResponseWriter, r *http.Request) {
 	if s.voiceTokens == nil || s.voiceTokens.syncer == nil {
 		writeError(w, http.StatusServiceUnavailable, "voice token requires asterisk connection")
@@ -159,17 +178,8 @@ func (s *Server) handleVoiceToken(w http.ResponseWriter, r *http.Request) {
 
 	ext := req.Extension
 	if c.Role == "agent" {
-		// Agent chỉ được lấy token cho máy nhánh được gán cho chính mình (bảng agents).
-		own, err := s.store.AgentExtension(c.TenantID, c.Sub)
-		if errors.Is(err, repository.ErrNotFound) {
-			writeError(w, http.StatusForbidden, "no extension assigned to this agent")
-			return
-		} else if err != nil {
-			writeError(w, http.StatusInternalServerError, "lookup agent extension failed")
-			return
-		}
-		if ext != "" && ext != own {
-			writeError(w, http.StatusForbidden, "agent may only use own extension")
+		own, ok := s.requireOwnExtension(w, c, ext)
+		if !ok {
 			return
 		}
 		ext = own
