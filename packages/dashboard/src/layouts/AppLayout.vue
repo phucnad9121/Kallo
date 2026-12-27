@@ -276,7 +276,7 @@
     </div>
 
     <!-- Thông báo ngắn (toast) -->
-    <div class="fixed top-20 right-3 left-3 sm:left-auto sm:right-5 sm:w-96 z-50 space-y-2 pointer-events-none">
+    <div class="fixed top-20 inset-x-3 sm:inset-x-0 sm:mx-auto sm:w-96 z-50 space-y-2 pointer-events-none">
       <div
         v-for="t in toasts"
         :key="t.id"
