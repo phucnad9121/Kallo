@@ -3,6 +3,8 @@ import { audioStats } from './media-stats';
 import type { VoiceMediaStats, VoiceMediaStatus } from './types';
 
 const idle = (): VoiceMediaStatus => ({ callId: null, connection: 'idle', microphone: 'idle', playback: 'idle' });
+/** Trình duyệt có thể giữ getUserMedia mãi (hộp xin quyền bị ẩn, tab nền): quá hạn thì báo lỗi thay vì treo "Đang gọi". */
+export const MIC_REQUEST_TIMEOUT_MS = 20_000;
 export class MediaCancelled extends Error {
   readonly code = 'MEDIA_CANCELLED';
   constructor() { super('Thao tác âm thanh đã được hủy'); }
@@ -51,6 +53,9 @@ export class VoiceMedia {
       microphone = 'missing'; code = 'MIC_NOT_FOUND'; message = 'Không tìm thấy micro. Kết nối micro hoặc tai nghe rồi thử lại.';
     } else if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') {
       code = 'MIC_DEVICE_UNAVAILABLE'; message = 'Micro không dùng được hoặc đang bị ứng dụng khác giữ. Kiểm tra thiết bị rồi thử lại.';
+    } else if (name === 'MicTimeoutError') {
+      code = 'MIC_TIMEOUT';
+      message = 'Trình duyệt chưa cấp micro. Bấm biểu tượng micro trên thanh địa chỉ, chọn Cho phép rồi gọi lại.';
     } else if (name === 'NotSupportedError') {
       microphone = 'unsupported'; code = 'MIC_UNSUPPORTED';
       message = 'Trình duyệt không hỗ trợ micro tại đây. Dùng HTTPS hoặc localhost trên trình duyệt hỗ trợ WebRTC.';
@@ -74,7 +79,7 @@ export class VoiceMedia {
       } catch { /* Không chặn trình duyệt chưa hỗ trợ query quyền micro. */ }
       if (!this.current(epoch)) throw new MediaCancelled();
       if (denied) throw Object.assign(new Error(), { name: 'NotAllowedError' });
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      const stream = await this.requestWithTimeout(navigator.mediaDevices.getUserMedia(constraints));
       if (!this.current(epoch)) { this.release(stream); throw new MediaCancelled(); }
       if (!stream.getAudioTracks().some((track) => track.readyState === 'live')) {
         this.release(stream);
@@ -86,6 +91,24 @@ export class VoiceMedia {
       if (!this.current(epoch) || error instanceof MediaCancelled) throw new MediaCancelled();
       throw this.microphoneError(error);
     }
+  }
+
+  /** Không thể hủy getUserMedia: stream tới sau khi quá hạn được dừng ngay để không giữ đèn micro. */
+  private requestWithTimeout(request: Promise<MediaStream>): Promise<MediaStream> {
+    return new Promise((resolve, reject) => {
+      let expired = false;
+      const timer = setTimeout(() => {
+        expired = true;
+        reject(Object.assign(new Error(), { name: 'MicTimeoutError' }));
+      }, MIC_REQUEST_TIMEOUT_MS);
+      request.then((stream) => {
+        clearTimeout(timer);
+        if (expired) this.release(stream); else resolve(stream);
+      }, (error) => {
+        clearTimeout(timer);
+        if (!expired) reject(error);
+      });
+    });
   }
 
   async checkMicrophone(constraints: MediaStreamConstraints): Promise<void> {
