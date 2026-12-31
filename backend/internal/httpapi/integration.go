@@ -62,6 +62,7 @@ func (s *Server) registerIntegrationRoutes() {
 	s.mux.HandleFunc("GET /api/v1/integration/api-keys", s.requireAuth(admin, s.handleListAPIKeys))
 	s.mux.HandleFunc("DELETE /api/v1/integration/api-keys/{id}", s.requireAuth(admin, s.handleDeleteAPIKey))
 	s.mux.HandleFunc("GET /api/v1/integration/verify", s.requireAuth([]string{roleIntegration}, s.handleVerifyAPIKey))
+	s.mux.HandleFunc("GET /api/v1/integration/numbers", s.requireAuth(adminOrKey, s.handleIntegrationNumbers))
 
 	s.mux.HandleFunc("GET /api/v1/integration/webhooks", s.requireAuth(adminOrKey, s.handleListWebhooks))
 	s.mux.HandleFunc("POST /api/v1/integration/webhooks", s.requireAuth(adminOrKey, s.handleCreateWebhook))

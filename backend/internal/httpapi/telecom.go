@@ -143,6 +143,13 @@ func (t *telecomStore) load() error {
 
 func newTelecomStore() *telecomStore { return &telecomStore{byTen: map[string]*telecomConfig{}} }
 
+// drop bỏ cấu hình của tenant khỏi bộ nhớ (bản trong Postgres đã xoá cùng tenant).
+func (t *telecomStore) drop(tenantID string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.byTen, tenantID)
+}
+
 // with khóa store và trả cấu hình của tenant (tạo mới nếu chưa có).
 func (t *telecomStore) with(tenantID string, fn func(c *telecomConfig)) {
 	t.mu.Lock()
@@ -350,12 +357,19 @@ func (s *Server) handleCreateDID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	status, msg := http.StatusCreated, ""
+	// Trunk thường thuộc nhà vận hành: tenant khách hàng dùng chung trunk của tenant mặc định.
+	sharedTrunk, first := false, false
+	if tenantID != tenancy.Default {
+		s.telecom.with(tenancy.Default, func(c *telecomConfig) { _, sharedTrunk = c.trunks[d.Trunk] })
+	}
 	if err := s.telecom.update(tenantID, func(c *telecomConfig) {
-		if _, ok := c.trunks[d.Trunk]; !ok {
+		if _, ok := c.trunks[d.Trunk]; !ok && !sharedTrunk {
 			status, msg = http.StatusBadRequest, "trunk not found"
 		} else if _, ok := c.dids[d.Number]; ok {
 			status, msg = http.StatusConflict, "did already exists"
 		} else {
+			// Số hotline đầu tiên của tenant là số gọi ra; thêm số sau không đổi số gọi ra.
+			first = earliestHotline(c, "") == ""
 			c.dids[d.Number] = d
 		}
 	}); err != nil {
@@ -372,15 +386,26 @@ func (s *Server) handleCreateDID(w http.ResponseWriter, r *http.Request) {
 		if err := s.astdb.DBPut(r.Context(), "did", d.Number, tenantID); err != nil {
 			s.logger.Warn("astdb did put failed", "did", d.Number, "error", err)
 		}
+		// hotline/<tenant>: số hiện khi tenant gọi ra; [outbound-trunk] lùi về VIETTEL_HOTLINE nếu chưa có.
+		if d.Kind == "hotline" && first {
+			if err := s.astdb.DBPut(r.Context(), "hotline", tenantID, strings.TrimPrefix(d.Number, "+")); err != nil {
+				s.logger.Warn("astdb hotline put failed", "tenant", tenantID, "error", err)
+			}
+		}
 	}
 	writeJSON(w, status, d)
 }
 
 func (s *Server) handleDeleteDID(w http.ResponseWriter, r *http.Request) {
 	num := r.PathValue("number")
-	owned := false
-	if err := s.telecom.update(claimsFrom(r).TenantID, func(c *telecomConfig) {
-		_, owned = c.dids[num]
+	tenantID := claimsFrom(r).TenantID
+	owned, wasHotline, next := false, false, ""
+	if err := s.telecom.update(tenantID, func(c *telecomConfig) {
+		var cur DID
+		cur, owned = c.dids[num]
+		wasHotline = cur.Kind == "hotline"
+		// Xóa số hotline: chuyển sang hotline gán sớm nhất còn lại của tenant (nếu có).
+		next = strings.TrimPrefix(earliestHotline(c, num), "+")
 		delete(c.dids, num)
 		delete(c.inbound, num) // bỏ luôn định tuyến vào của số này
 	}); err != nil {
@@ -391,6 +416,13 @@ func (s *Server) handleDeleteDID(w http.ResponseWriter, r *http.Request) {
 	if owned && s.astdb != nil {
 		_ = s.astdb.DBDel(r.Context(), "did", num)
 		_ = s.astdb.DBDel(r.Context(), "didroute", num)
+		if !wasHotline {
+			// số thường: hotline của tenant không đổi
+		} else if next != "" {
+			_ = s.astdb.DBPut(r.Context(), "hotline", tenantID, next)
+		} else {
+			_ = s.astdb.DBDel(r.Context(), "hotline", tenantID)
+		}
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -619,4 +651,35 @@ func (s *Server) LoadTelecom(ctx context.Context) (int, error) {
 		}
 	}
 	return n, nil
+}
+
+// earliestHotline trả số hotline gán sớm nhất của tenant, bỏ qua số skip.
+func earliestHotline(c *telecomConfig, skip string) string {
+	best := DID{}
+	for _, d := range c.dids {
+		if d.Kind == "hotline" && d.Number != skip && (best.Number == "" || d.CreatedAt.Before(best.CreatedAt)) {
+			best = d
+		}
+	}
+	return best.Number
+}
+
+// handleIntegrationNumbers: CRM đọc các số nhà vận hành đã nạp cho tenant (chỉ đọc).
+// outbound = số hiện khi gọi ra (hotline gán sớm nhất), khớp hotline/<tenant> trong AstDB.
+func (s *Server) handleIntegrationNumbers(w http.ResponseWriter, r *http.Request) {
+	type item struct {
+		Number   string    `json:"number"`
+		Kind     string    `json:"kind"`
+		Outbound bool      `json:"outbound"`
+		Since    time.Time `json:"created_at"`
+	}
+	out := []item{}
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		first := earliestHotline(c, "")
+		for _, d := range c.dids {
+			out = append(out, item{d.Number, d.Kind, d.Number == first, d.CreatedAt})
+		}
+	})
+	sort.Slice(out, func(i, j int) bool { return out[i].Since.Before(out[j].Since) })
+	writeJSON(w, http.StatusOK, map[string]any{"items": out})
 }
