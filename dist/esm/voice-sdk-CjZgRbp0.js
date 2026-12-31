@@ -9059,14 +9059,14 @@ function zt(a, e) {
     relayProtocol: g ? ((fe = a.get(g.localCandidateId)) == null ? void 0 : fe.relayProtocol) ?? null : null
   };
 }
-const Je = () => ({ callId: null, connection: "idle", microphone: "idle", playback: "idle" });
+const Je = () => ({ callId: null, connection: "idle", microphone: "idle", playback: "idle" }), Xt = 2e4;
 class B extends Error {
   constructor() {
     super("Thao tác âm thanh đã được hủy");
     b(this, "code", "MEDIA_CANCELLED");
   }
 }
-class Xt {
+class Qt {
   constructor(e) {
     b(this, "status", Je());
     b(this, "epoch", 0);
@@ -9100,7 +9100,7 @@ class Xt {
   microphoneError(e) {
     const t = e == null ? void 0 : e.name;
     let s = "unavailable", i = "MIC_CAPTURE_FAILED", r = "Không thể mở micro. Kiểm tra thiết bị rồi thử lại.";
-    return t === "NotAllowedError" || t === "PermissionDeniedError" || t === "SecurityError" ? (s = "denied", i = "MIC_PERMISSION_DENIED", r = "Chưa được cấp quyền micro. Cho phép micro trong cài đặt trang rồi thử lại.") : t === "NotFoundError" || t === "DevicesNotFoundError" ? (s = "missing", i = "MIC_NOT_FOUND", r = "Không tìm thấy micro. Kết nối micro hoặc tai nghe rồi thử lại.") : t === "NotReadableError" || t === "TrackStartError" || t === "AbortError" ? (i = "MIC_DEVICE_UNAVAILABLE", r = "Micro không dùng được hoặc đang bị ứng dụng khác giữ. Kiểm tra thiết bị rồi thử lại.") : t === "NotSupportedError" && (s = "unsupported", i = "MIC_UNSUPPORTED", r = "Trình duyệt không hỗ trợ micro tại đây. Dùng HTTPS hoặc localhost trên trình duyệt hỗ trợ WebRTC."), this.update({ microphone: s }), this.events.emit("error", { code: i, message: r }), Object.assign(new Error(r), { code: i });
+    return t === "NotAllowedError" || t === "PermissionDeniedError" || t === "SecurityError" ? (s = "denied", i = "MIC_PERMISSION_DENIED", r = "Chưa được cấp quyền micro. Cho phép micro trong cài đặt trang rồi thử lại.") : t === "NotFoundError" || t === "DevicesNotFoundError" ? (s = "missing", i = "MIC_NOT_FOUND", r = "Không tìm thấy micro. Kết nối micro hoặc tai nghe rồi thử lại.") : t === "NotReadableError" || t === "TrackStartError" || t === "AbortError" ? (i = "MIC_DEVICE_UNAVAILABLE", r = "Micro không dùng được hoặc đang bị ứng dụng khác giữ. Kiểm tra thiết bị rồi thử lại.") : t === "MicTimeoutError" ? (i = "MIC_TIMEOUT", r = "Trình duyệt chưa cấp micro. Bấm biểu tượng micro trên thanh địa chỉ, chọn Cho phép rồi gọi lại.") : t === "NotSupportedError" && (s = "unsupported", i = "MIC_UNSUPPORTED", r = "Trình duyệt không hỗ trợ micro tại đây. Dùng HTTPS hoặc localhost trên trình duyệt hỗ trợ WebRTC."), this.update({ microphone: s }), this.events.emit("error", { code: i, message: r }), Object.assign(new Error(r), { code: i });
   }
   async open(e, t) {
     var s, i;
@@ -9116,7 +9116,7 @@ class Xt {
       }
       if (!this.current(t)) throw new B();
       if (r) throw Object.assign(new Error(), { name: "NotAllowedError" });
-      const n = await navigator.mediaDevices.getUserMedia(e);
+      const n = await this.requestWithTimeout(navigator.mediaDevices.getUserMedia(e));
       if (!this.current(t))
         throw this.release(n), new B();
       if (!n.getAudioTracks().some((c) => c.readyState === "live"))
@@ -9125,6 +9125,20 @@ class Xt {
     } catch (r) {
       throw !this.current(t) || r instanceof B ? new B() : this.microphoneError(r);
     }
+  }
+  /** Không thể hủy getUserMedia: stream tới sau khi quá hạn được dừng ngay để không giữ đèn micro. */
+  requestWithTimeout(e) {
+    return new Promise((t, s) => {
+      let i = !1;
+      const r = setTimeout(() => {
+        i = !0, s(Object.assign(new Error(), { name: "MicTimeoutError" }));
+      }, Xt);
+      e.then((n) => {
+        clearTimeout(r), i ? this.release(n) : t(n);
+      }, (n) => {
+        clearTimeout(r), i || s(n);
+      });
+    });
   }
   async checkMicrophone(e) {
     if (this.status.callId || this.capture) throw new Error("Hãy kết thúc cuộc gọi hoặc đợi kiểm tra micro hiện tại");
@@ -9305,8 +9319,8 @@ function Xe(a, e, t) {
     }
   t && !c && s("Chế độ ép relay cần ít nhất một máy chủ TURN có tài khoản hợp lệ.");
 }
-const Qt = 0.8, es = 3e4, ts = 6e4, Me = 6e4;
-class is {
+const es = 0.8, ts = 3e4, ss = 6e4, Me = 6e4;
+class rs {
   constructor(e) {
     b(this, "config", null);
     b(this, "sip", null);
@@ -9316,7 +9330,7 @@ class is {
     b(this, "tokenIssuedAt", 0);
     b(this, "tokenExpiresAt", 0);
     b(this, "emitter", new Jt());
-    b(this, "media", new Xt(this.emitter));
+    b(this, "media", new Qt(this.emitter));
     b(this, "ua", null);
     b(this, "registerer", null);
     b(this, "session", null);
@@ -9408,7 +9422,7 @@ class is {
     var s;
     if (!((s = this.config) != null && s.tokenProvider)) return;
     const e = Date.now(), t = this.tokenExpiresAt - e;
-    if (!(e - this.tokenIssuedAt < ts && t > Me))
+    if (!(e - this.tokenIssuedAt < ss && t > Me))
       try {
         await this.refreshToken(t > Me);
       } catch (i) {
@@ -9418,7 +9432,7 @@ class is {
   }
   scheduleTokenRefresh(e) {
     this.tokenTimer && clearTimeout(this.tokenTimer);
-    const t = e > 0 ? Math.max(1e3, e * Qt) : es;
+    const t = e > 0 ? Math.max(1e3, e * es) : ts;
     this.tokenTimer = setTimeout(async () => {
       if (this.tokenTimer = null, this.destroyed || !this.connectionWanted) return;
       const s = this.lifecycle;
@@ -9974,5 +9988,5 @@ class J extends Error {
 }
 export {
   Jt as T,
-  is as V
+  rs as V
 };

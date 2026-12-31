@@ -1,41 +1,44 @@
-import { V as g } from "./voice-sdk-Ys6-6aaj.js";
-function p(n) {
-  if (!n.sipServer || !n.sipPassword) throw new Error("softphone_credentials_incomplete");
+import { V as g } from "./voice-sdk-CjZgRbp0.js";
+function p(t) {
+  if (!t.sipServer || !t.sipPassword) throw new Error("softphone_credentials_incomplete");
   return {
-    server: n.sipServer,
-    extension: n.sipUser,
-    password: n.sipPassword,
-    expires_at: n.expiresAt ?? new Date(Date.now() + 6e4).toISOString(),
-    ...n.sipRealm ? { domain: n.sipRealm } : {},
-    ...Array.isArray(n.iceServers) && n.iceServers.length ? { ice_servers: n.iceServers } : {}
+    server: t.sipServer,
+    extension: t.sipUser,
+    password: t.sipPassword,
+    expires_at: t.expiresAt ?? new Date(Date.now() + 6e4).toISOString(),
+    ...t.sipRealm ? { domain: t.sipRealm } : {},
+    ...Array.isArray(t.iceServers) && t.iceServers.length ? { ice_servers: t.iceServers } : {}
   };
 }
-function m(n = () => new g()) {
+function m(t = () => new g()) {
   let r = null, a = null, o = null;
-  const l = (e) => ((!o || o.id !== e.id) && (o = { id: e.id, info: e }), o.info = { ...o.info, ...e }, o), f = () => {
+  const d = (e) => ((!o || o.id !== e.id) && (o = { id: e.id, info: e }), o.info = { ...o.info, ...e }, o), f = () => {
     const e = r == null ? void 0 : r.getState();
-    o && e && l(e);
+    o && e && d(e);
   }, s = () => {
     if (!r) throw new Error("softphone_not_started");
     return r;
   };
   return {
     loaded: () => !0,
-    async start(e, t) {
-      a = t;
-      let d = p(e);
-      const c = async () => {
-        if (d) {
-          const u = d;
-          return d = null, u;
+    async start(e, n) {
+      a = n;
+      let c = p(e);
+      const u = async () => {
+        if (c) {
+          const l = c;
+          return c = null, l;
         }
         const i = await e.refresh();
         if (!i.enabled) throw new Error("softphone_" + (i.reason || "unavailable"));
         return p(i);
       };
-      r = n(), r.init({ tokenProvider: c, displayName: e.sipUser }), r.on("connectionState", ({ state: i }) => t.status(i === "registered" ? "ready" : i === "connecting" || i === "reconnecting" ? "connecting" : "offline")), r.on("incomingCall", (i) => t.ringing(l(i))), r.on("callStarted", (i) => t.accepted(l(i))), r.on("callEnded", (i) => {
-        const u = l(i);
-        o = null, t.ended(u);
+      r = t(), r.init({ tokenProvider: u, displayName: e.sipUser }), r.on("connectionState", ({ state: i }) => n.status(i === "registered" ? "ready" : i === "connecting" || i === "reconnecting" ? "connecting" : "offline")), r.on("incomingCall", (i) => n.ringing(d(i))), r.on("callStarted", (i) => n.accepted(d(i))), r.on("error", ({ message: i }) => {
+        var l;
+        return (l = n.error) == null ? void 0 : l.call(n, i);
+      }), r.on("callEnded", (i) => {
+        const l = d(i);
+        o = null, n.ended(l);
       });
       try {
         return await r.register(), !0;
@@ -44,9 +47,9 @@ function m(n = () => new g()) {
       }
     },
     dial(e) {
-      const t = s(), d = t.call(e), c = t.getState();
-      c && (a == null || a.dialing(l(c))), d.catch(() => {
-        o && !t.getState() && (o = null);
+      const n = s(), c = n.call(e), u = n.getState();
+      u && (a == null || a.dialing(d(u))), c.catch(() => {
+        o && !n.getState() && (o = null);
       });
     },
     describe: (e) => ({
@@ -69,17 +72,17 @@ function m(n = () => new g()) {
     async toggleHold(e) {
       await (e.info.held ? s().unhold() : s().hold()), f();
     },
-    dtmf: (e, t) => s().sendDTMF(String(t)),
-    transfer: (e, t) => s().blindTransfer(String(t)),
+    dtmf: (e, n) => s().sendDTMF(String(n)),
+    transfer: (e, n) => s().blindTransfer(String(n)),
     completeTransfer: () => {
     },
     cancelTransfer: () => {
     }
   };
 }
-function h(n = "kallo", r = m()) {
+function h(t = "kallo", r = m()) {
   const a = window;
-  return a.CrmSoftphoneDrivers = a.CrmSoftphoneDrivers || {}, a.CrmSoftphoneDrivers[n] = r, r;
+  return a.CrmSoftphoneDrivers = a.CrmSoftphoneDrivers || {}, a.CrmSoftphoneDrivers[t] = r, r;
 }
 export {
   m as createCrmDriver,
