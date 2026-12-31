@@ -58,6 +58,9 @@ func TestPlatformActsAsTenantAndAssignsHotline(t *testing.T) {
 	if rec := call(t, srv, "GET", "/api/v1/pbx/dids", acmeAdmin, ""); !strings.Contains(rec.Body.String(), "02471001000") {
 		t.Fatalf("admin acme phải thấy số được nạp: %s", rec.Body.String())
 	}
+	if rec := callAs(t, srv, "GET", "/api/v1/integration/numbers", key, "acme", ""); !strings.Contains(rec.Body.String(), `"number":"02471001000","kind":"hotline","outbound":true`) {
+		t.Fatalf("CRM phải đọc được số của acme: %d %s", rec.Code, rec.Body.String())
+	}
 	if rec := callAs(t, srv, "GET", "/api/v1/integration/verify", key, "acme", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "acme") {
 		t.Fatalf("key nền tảng + header phải thành tenant acme: %d %s", rec.Code, rec.Body.String())
 	}

@@ -656,3 +656,23 @@ func earliestHotline(c *telecomConfig, skip string) string {
 	}
 	return best.Number
 }
+
+// handleIntegrationNumbers: CRM đọc các số nhà vận hành đã nạp cho tenant (chỉ đọc).
+// outbound = số hiện khi gọi ra (hotline gán sớm nhất), khớp hotline/<tenant> trong AstDB.
+func (s *Server) handleIntegrationNumbers(w http.ResponseWriter, r *http.Request) {
+	type item struct {
+		Number   string    `json:"number"`
+		Kind     string    `json:"kind"`
+		Outbound bool      `json:"outbound"`
+		Since    time.Time `json:"created_at"`
+	}
+	out := []item{}
+	s.telecom.with(claimsFrom(r).TenantID, func(c *telecomConfig) {
+		first := earliestHotline(c, "")
+		for _, d := range c.dids {
+			out = append(out, item{d.Number, d.Kind, d.Number == first, d.CreatedAt})
+		}
+	})
+	sort.Slice(out, func(i, j int) bool { return out[i].Since.Before(out[j].Since) })
+	writeJSON(w, http.StatusOK, map[string]any{"items": out})
+}
