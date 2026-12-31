@@ -31,10 +31,10 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-stone-100">
-            <tr v-for="t in tenants" :key="t.id">
+            <tr v-for="t in tenants" :key="t.id" class="cursor-pointer hover:bg-[#FAFAF9]" tabindex="0" @click="setup = t" @keydown.enter="setup = t">
               <td class="px-4 py-3"><div class="text-stone-800 font-semibold">{{ t.name }}</div><div class="font-mono text-xs text-stone-500">{{ t.id }}<span class="sm:hidden block">{{ t.sip_domain }}</span></div></td>
               <td class="hidden sm:table-cell px-4 py-3 font-mono text-[13px] text-stone-600">{{ t.sip_domain }}</td>
-              <td class="px-4 py-3 text-stone-500">{{ new Date(t.created_at).toLocaleDateString('vi-VN') }}</td>
+              <td class="px-4 py-3 text-stone-500">{{ new Date(t.created_at).toLocaleDateString('vi-VN') }}<i class="fa-solid fa-chevron-right ml-3 text-xs text-stone-300"></i></td>
             </tr>
           </tbody>
         </table>
@@ -42,6 +42,7 @@
         <EmptyState v-else icon="fa-solid fa-building" title="Chưa có doanh nghiệp" />
       </BaseCard>
     </div>
+    <TenantSetupDialog :tenant="setup" @closed="setup = null" />
   </div>
 </template>
 
@@ -56,6 +57,7 @@ import BaseInput from '../../components/ui/BaseInput.vue';
 import EmptyState from '../../components/ui/EmptyState.vue';
 import LoadState from '../../components/ui/LoadState.vue';
 import { useLoad } from '../../composables/useLoad';
+import TenantSetupDialog from './TenantSetupDialog.vue';
 
 interface Tenant { id: string; name: string; created_at: string; sip_domain: string }
 interface Created { tenant: Tenant; sip_domain: string; admin_email: string; queues: string[] }
@@ -63,6 +65,8 @@ const toast = useToast();
 const tenants = ref<Tenant[]>([]);
 const created = ref<Created | null>(null);
 const busy = ref(false);
+// Doanh nghiệp đang mở hộp nạp số / máy nhánh.
+const setup = ref<Tenant | null>(null);
 const form = reactive({ id: '', name: '', admin_email: '', admin_password: '' });
 const ERROR_VI: Record<string, string> = {
   'tenant already exists': 'Mã tenant đã tồn tại',

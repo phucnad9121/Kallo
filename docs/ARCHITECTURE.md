@@ -70,6 +70,8 @@ flowchart LR
 
 ## Tích hợp hệ thống ngoài (CRM)
 - Xác thực: `Authorization: Bearer kallo_sk_…` (admin tạo ở `POST /integration/api-keys`), kiểm tra bằng `GET /integration/verify`.
+- Nhiều khách hàng: CRM giữ một key của tenant `default` (nhà vận hành) và gửi `X-Kallo-Tenant: <tenant>` để thao tác
+  thay từng khách; admin `default` nạp số (`POST /pbx/dids`, loại `hotline` đầu tiên là số gọi ra) và máy nhánh theo cách đó.
 - Webhook: `POST` JSON `{id, type, tenant_id, created_at, data}`; `type` là `call.ended` (CDR + `recording_url`) hoặc `call.ai_done`.
 - Chữ ký: `X-Kallo-Signature: t=<unix>,v1=<hex>`, `v1 = HMAC-SHA256(secret, "<t>.<raw body>")`. Chấp nhận nếu một `v1` bất kỳ khớp
   (sau xoay vòng có hai `v1` trong 24 giờ). Từ chối nếu `t` lệch quá 5 phút; dùng `id` để bỏ sự kiện trùng.

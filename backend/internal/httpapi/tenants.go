@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -118,4 +119,25 @@ func (s *Server) SyncQueues(ctx context.Context) error {
 		all = append(all, s.store.ListQueues(t.ID)...)
 	}
 	return s.queueProv.Sync(ctx, all)
+}
+
+// actAsTenantHeader: nhà vận hành (tenant mặc định) thao tác thay một tenant khách hàng.
+// CRM giữ một API key của tenant mặc định rồi gửi header này cho từng workspace, nên khách
+// hàng không phải tự kết nối; dashboard của nhà vận hành cũng dùng nó để nạp số, máy nhánh.
+const actAsTenantHeader = "X-Kallo-Tenant"
+
+func (s *Server) actAsTenant(c auth.Claims, target string) (auth.Claims, error) {
+	if target == c.TenantID {
+		return c, nil
+	}
+	if c.TenantID != tenancy.Default || (c.Role != "admin" && c.Role != roleIntegration) {
+		return c, errors.New("only platform admin or platform api key may act as another tenant")
+	}
+	for _, t := range s.tenants.ListTenants() {
+		if t.ID == target {
+			c.TenantID = target
+			return c, nil
+		}
+	}
+	return c, errors.New("tenant not found")
 }
