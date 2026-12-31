@@ -12,20 +12,20 @@
         </div>
       </BaseCard>
       <div class="lg:col-span-7 space-y-6">
-      <BaseCard title="Doanh nghiệp từ CRM" icon="fa-solid fa-list" no-padding>
+      <BaseCard :title="waiting ? `Doanh nghiệp từ CRM · ${waiting} chờ cấp` : 'Doanh nghiệp từ CRM'" icon="fa-solid fa-list" no-padding>
         <table v-if="customers.length" class="w-full text-sm text-left">
           <thead class="bg-[#FAFAF9] text-xs text-stone-500 uppercase border-b border-stone-100">
             <tr>
               <th class="px-4 py-3">Doanh nghiệp</th>
-              <th class="hidden sm:table-cell px-4 py-3">Domain SIP</th>
-              <th class="px-4 py-3">Ngày tạo</th>
+              <th class="px-4 py-3">Trạng thái</th>
+              <th class="hidden sm:table-cell px-4 py-3">Ngày tạo</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-stone-100">
             <tr v-for="t in customers" :key="t.id" class="cursor-pointer hover:bg-[#FAFAF9]" tabindex="0" @click="setup = t" @keydown.enter="setup = t">
-              <td class="px-4 py-3"><div class="text-stone-800 font-semibold">{{ t.name }}</div><div class="font-mono text-xs text-stone-500">{{ t.id }}<span class="sm:hidden block">{{ t.sip_domain }}</span></div></td>
-              <td class="hidden sm:table-cell px-4 py-3 font-mono text-[13px] text-stone-600">{{ t.sip_domain }}</td>
-              <td class="px-4 py-3 text-stone-500">{{ new Date(t.created_at).toLocaleDateString('vi-VN') }}<i class="fa-solid fa-chevron-right ml-3 text-xs text-stone-300"></i></td>
+              <td class="px-4 py-3"><div class="text-stone-800 font-semibold">{{ t.name }}</div><div class="font-mono text-xs text-stone-500">{{ t.id }}</div></td>
+              <td class="px-4 py-3"><BaseBadge :tone="status(t).tone">{{ status(t).label }}</BaseBadge></td>
+              <td class="hidden sm:table-cell px-4 py-3 text-stone-500">{{ new Date(t.created_at).toLocaleDateString('vi-VN') }}<i class="fa-solid fa-chevron-right ml-3 text-xs text-stone-300"></i></td>
             </tr>
           </tbody>
         </table>
@@ -45,7 +45,7 @@
       </BaseCard>
       </div>
     </div>
-    <TenantSetupDialog :tenant="setup" @closed="setup = null" @deleted="load" />
+    <TenantSetupDialog :tenant="setup" @closed="setup = null; load()" @deleted="load" />
   </div>
 </template>
 
@@ -60,7 +60,7 @@ import LoadState from '../../components/ui/LoadState.vue';
 import { useLoad } from '../../composables/useLoad';
 import TenantSetupDialog from './TenantSetupDialog.vue';
 
-interface Tenant { id: string; name: string; source: 'crm' | 'manual'; created_at: string; sip_domain: string }
+interface Tenant { id: string; name: string; source: 'crm' | 'manual'; created_at: string; sip_domain: string; dids: number; extensions: number }
 const tenants = ref<Tenant[]>([]);
 // Doanh nghiệp đang mở hộp nạp số / máy nhánh.
 const setup = ref<Tenant | null>(null);
@@ -75,7 +75,17 @@ const claims = computed(() => {
 });
 const isPlatform = computed(() => claims.value.tenant_id === 'default' && claims.value.role === 'admin');
 // Tenant mặc định là chính nhà vận hành, không cần nạp số ở đây.
-const customers = computed(() => tenants.value.filter((t) => t.id !== 'default' && t.source === 'crm'));
+// Thiếu số hoặc máy nhánh thì khách chưa gọi được: đưa lên đầu để nhà vận hành cấp trước.
+const ready = (t: Tenant) => t.dids > 0 && t.extensions > 0;
+const customers = computed(() => tenants.value
+  .filter((t) => t.id !== 'default' && t.source === 'crm')
+  .sort((a, b) => Number(ready(a)) - Number(ready(b)) || b.created_at.localeCompare(a.created_at)));
+const waiting = computed(() => customers.value.filter((t) => !ready(t)).length);
+function status(t: Tenant): { tone: 'success' | 'warning'; label: string } {
+  if (!t.dids) return { tone: 'warning', label: 'Chờ cấp số' };
+  if (!t.extensions) return { tone: 'warning', label: 'Chờ máy nhánh' };
+  return { tone: 'success', label: 'Sẵn sàng' };
+}
 const manual = computed(() => tenants.value.filter((t) => t.id !== 'default' && t.source !== 'crm'));
 const { loading, loaded, error, load } = useLoad(async () => {
   if (isPlatform.value) tenants.value = (await apiFetch<Tenant[]>('/tenants')) || [];

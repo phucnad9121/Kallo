@@ -185,3 +185,32 @@ func TestTenantSourceMarksCRMWorkspaces(t *testing.T) {
 		t.Fatalf("CRM gọi tới phải đánh dấu crm: %v", s)
 	}
 }
+
+// Danh sách doanh nghiệp đếm số và máy nhánh, để dashboard đánh dấu doanh nghiệp còn chờ cấp.
+func TestListTenantsCountsProvisioning(t *testing.T) {
+	tm := auth.NewTokenManager("test-secret-for-tenants-0123456789abcdef")
+	srv := NewServer(nil, WithStore(repository.NewMemoryStore()), WithTokenManager(tm), WithAstDB(&fakeAstDB{kv: map[string]string{}}),
+		WithTenants(repository.NewMemoryTenantStore(), &provisioning.QueueProvisioner{OutPath: t.TempDir() + "/queues.conf"}))
+	platform, _ := tm.Sign(auth.Claims{Sub: "u1", TenantID: "default", Role: "admin"}, time.Hour)
+	key := decodeAs[struct{ Key string }](t, call(t, srv, "POST", "/api/v1/integration/api-keys", platform, `{"name":"CRM"}`)).Key
+	call(t, srv, "POST", "/api/v1/integration/tenants", key, `{"id":"ws-new","name":"Mới"}`)
+	call(t, srv, "POST", "/api/v1/integration/tenants", key, `{"id":"ws-ready","name":"Đủ"}`)
+	call(t, srv, "POST", "/api/v1/pbx/trunks", platform, `{"name":"vt","provider":"viettel","host":"1.2.3.4","port":5060,"auth_mode":"ip","codecs":"alaw"}`)
+	if rec := callAs(t, srv, "POST", "/api/v1/pbx/dids", platform, "ws-ready", `{"number":"02471001000","kind":"hotline","trunk":"vt"}`); rec.Code != http.StatusCreated {
+		t.Fatalf("thêm số: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := callAs(t, srv, "POST", "/api/v1/extensions", platform, "ws-ready", `{"number":"101","display_name":"Máy 101"}`); rec.Code != http.StatusCreated {
+		t.Fatalf("thêm máy nhánh: %d %s", rec.Code, rec.Body.String())
+	}
+	got := map[string][2]int{}
+	for _, v := range decodeAs[[]struct {
+		ID         string
+		DIDs       int `json:"dids"`
+		Extensions int `json:"extensions"`
+	}](t, call(t, srv, "GET", "/api/v1/tenants", platform, "")) {
+		got[v.ID] = [2]int{v.DIDs, v.Extensions}
+	}
+	if got["ws-new"] != [2]int{0, 0} || got["ws-ready"] != [2]int{1, 1} {
+		t.Fatalf("đếm sai: %v", got)
+	}
+}

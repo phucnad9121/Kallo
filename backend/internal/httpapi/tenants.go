@@ -38,13 +38,18 @@ func (s *Server) platformOnly(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *Server) handleListTenants(w http.ResponseWriter, r *http.Request) {
+	// DIDs/Extensions cho nhà vận hành thấy ngay doanh nghiệp CRM nào còn chờ cấp số, máy nhánh.
 	type view struct {
 		repository.Tenant
-		SIPDomain string `json:"sip_domain"`
+		SIPDomain  string `json:"sip_domain"`
+		DIDs       int    `json:"dids"`
+		Extensions int    `json:"extensions"`
 	}
 	out := []view{}
 	for _, t := range s.tenants.ListTenants() {
-		out = append(out, view{t, tenancy.Domain(t.ID)})
+		v := view{Tenant: t, SIPDomain: tenancy.Domain(t.ID), Extensions: len(s.store.ListExtensions(t.ID))}
+		s.telecom.with(t.ID, func(c *telecomConfig) { v.DIDs = len(c.dids) })
+		out = append(out, v)
 	}
 	writeJSON(w, http.StatusOK, out)
 }
