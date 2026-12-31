@@ -89,3 +89,99 @@ func TestPlatformActsAsTenantAndAssignsHotline(t *testing.T) {
 		t.Fatal("gỡ hotline cuối phải xóa hotline/acme")
 	}
 }
+
+func TestIntegrationKeyEnsuresTenant(t *testing.T) {
+	tm := auth.NewTokenManager("test-secret-for-tenants-0123456789abcdef")
+	srv := NewServer(nil, WithStore(repository.NewMemoryStore()), WithTokenManager(tm), WithAstDB(&fakeAstDB{kv: map[string]string{}}),
+		WithTenants(repository.NewMemoryTenantStore(), &provisioning.QueueProvisioner{OutPath: t.TempDir() + "/queues.conf"}))
+	platform, _ := tm.Sign(auth.Claims{Sub: "u1", TenantID: "default", Role: "admin"}, time.Hour)
+	key := decodeAs[struct{ Key string }](t, call(t, srv, "POST", "/api/v1/integration/api-keys", platform, `{"name":"CRM"}`)).Key
+
+	if rec := call(t, srv, "POST", "/api/v1/integration/tenants", key, `{"id":"spa-ha-noi","name":"Spa Hà Nội"}`); rec.Code != http.StatusCreated {
+		t.Fatalf("lần đầu phải tạo: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := call(t, srv, "POST", "/api/v1/integration/tenants", key, `{"id":"spa-ha-noi","name":"Spa Hà Nội"}`); rec.Code != http.StatusOK {
+		t.Fatalf("gọi lại phải 200: %d", rec.Code)
+	}
+	if rec := callAs(t, srv, "GET", "/api/v1/integration/verify", key, "spa-ha-noi", ""); rec.Code != http.StatusOK {
+		t.Fatalf("sau khi đăng ký, header phải dùng được: %d", rec.Code)
+	}
+	if rec := call(t, srv, "POST", "/api/v1/integration/tenants", key, `{"id":"default"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("không được đăng ký đè tenant mặc định: %d", rec.Code)
+	}
+	if rec := call(t, srv, "POST", "/api/v1/integration/tenants", platform, `{"id":"x1"}`); rec.Code != http.StatusForbidden {
+		t.Fatalf("chỉ API key nền tảng được dùng: %d", rec.Code)
+	}
+}
+
+func TestPlatformDeletesTenant(t *testing.T) {
+	tm := auth.NewTokenManager("test-secret-for-tenants-0123456789abcdef")
+	db := &fakeAstDB{kv: map[string]string{}}
+	srv := NewServer(nil, WithStore(repository.NewMemoryStore()), WithTokenManager(tm), WithAstDB(db),
+		WithTenants(repository.NewMemoryTenantStore(), &provisioning.QueueProvisioner{OutPath: t.TempDir() + "/queues.conf"}))
+	platform, _ := tm.Sign(auth.Claims{Sub: "u1", TenantID: "default", Role: "admin"}, time.Hour)
+	call(t, srv, "POST", "/api/v1/tenants", platform, `{"id":"acme","name":"ACME","admin_email":"a@acme.vn","admin_password":"AcmePass12345"}`)
+	call(t, srv, "POST", "/api/v1/pbx/trunks", platform, `{"name":"vt","provider":"viettel","host":"1.2.3.4","port":5060,"auth_mode":"ip","codecs":"alaw"}`)
+	callAs(t, srv, "POST", "/api/v1/pbx/dids", platform, "acme", `{"number":"02471001000","kind":"hotline","trunk":"vt"}`)
+	callAs(t, srv, "POST", "/api/v1/extensions", platform, "acme", `{"number":"101","display_name":"Lan"}`)
+
+	for name, c := range map[string]struct{ path, body string; want int }{
+		"thiếu xác nhận":     {"/api/v1/tenants/acme", `{}`, http.StatusBadRequest},
+		"xác nhận sai mã":    {"/api/v1/tenants/acme", `{"confirm":"acm"}`, http.StatusBadRequest},
+		"tenant mặc định":    {"/api/v1/tenants/default", `{"confirm":"default"}`, http.StatusBadRequest},
+		"tenant không tồn tại": {"/api/v1/tenants/khong-co", `{"confirm":"khong-co"}`, http.StatusNotFound},
+	} {
+		if rec := call(t, srv, "DELETE", c.path, platform, c.body); rec.Code != c.want {
+			t.Fatalf("%s: muốn %d, nhận %d", name, c.want, rec.Code)
+		}
+	}
+	if rec := call(t, srv, "DELETE", "/api/v1/tenants/acme", platform, `{"confirm":"acme"}`); rec.Code != http.StatusNoContent {
+		t.Fatalf("xoá: %d %s", rec.Code, rec.Body.String())
+	}
+	if _, ok := db.get("did/02471001000"); ok {
+		t.Fatal("số của tenant đã xoá phải rời AstDB")
+	}
+	if _, ok := db.get("hotline/acme"); ok {
+		t.Fatal("hotline/acme phải bị xoá")
+	}
+	if rec := callAs(t, srv, "GET", "/api/v1/extensions", platform, "acme", ""); rec.Code != http.StatusForbidden {
+		t.Fatalf("tenant đã xoá không còn thao tác được: %d", rec.Code)
+	}
+	// Tạo lại cùng mã không vướng số cũ.
+	if rec := call(t, srv, "POST", "/api/v1/tenants", platform, `{"id":"acme","name":"ACME","admin_email":"b@acme.vn","admin_password":"AcmePass12345"}`); rec.Code != http.StatusCreated {
+		t.Fatalf("tạo lại: %d", rec.Code)
+	}
+	if rec := callAs(t, srv, "GET", "/api/v1/pbx/dids", platform, "acme", ""); strings.Contains(rec.Body.String(), "02471001000") {
+		t.Fatal("tenant tạo lại không được thừa hưởng số cũ")
+	}
+}
+
+// Chỉ tenant CRM đã đăng ký (hoặc đã gọi tới) mới mang source "crm"; tenant gõ mã tay giữ "manual".
+func TestTenantSourceMarksCRMWorkspaces(t *testing.T) {
+	tm := auth.NewTokenManager("test-secret-for-tenants-0123456789abcdef")
+	srv := NewServer(nil, WithStore(repository.NewMemoryStore()), WithTokenManager(tm), WithAstDB(&fakeAstDB{kv: map[string]string{}}),
+		WithTenants(repository.NewMemoryTenantStore(), &provisioning.QueueProvisioner{OutPath: t.TempDir() + "/queues.conf"}))
+	platform, _ := tm.Sign(auth.Claims{Sub: "u1", TenantID: "default", Role: "admin"}, time.Hour)
+	key := decodeAs[struct{ Key string }](t, call(t, srv, "POST", "/api/v1/integration/api-keys", platform, `{"name":"CRM"}`)).Key
+	sources := func() map[string]string {
+		out := map[string]string{}
+		for _, v := range decodeAs[[]repository.Tenant](t, call(t, srv, "GET", "/api/v1/tenants", platform, "")) {
+			out[v.ID] = v.Source
+		}
+		return out
+	}
+
+	call(t, srv, "POST", "/api/v1/integration/tenants", key, `{"id":"9054270a68364bf69253f25c1ce7da84","name":"Marriott"}`)
+	call(t, srv, "POST", "/api/v1/tenants", platform, `{"id":"spa","name":"Spa","admin_email":"a@spa.vn","admin_password":"SpaPass12345"}`)
+	call(t, srv, "POST", "/api/v1/tenants", platform, `{"id":"old-ws","name":"Old","admin_email":"a@old.vn","admin_password":"OldPass12345"}`)
+	if s := sources(); s["9054270a68364bf69253f25c1ce7da84"] != "crm" || s["spa"] != "manual" || s["old-ws"] != "manual" {
+		t.Fatalf("nguồn ban đầu sai: %v", s)
+	}
+	// Nhà vận hành thao tác thay không đổi nguồn; chỉ khi CRM gọi tới mới đánh dấu.
+	callAs(t, srv, "GET", "/api/v1/extensions", platform, "spa", "")
+	callAs(t, srv, "GET", "/api/v1/integration/verify", key, "old-ws", "")
+	call(t, srv, "POST", "/api/v1/integration/tenants", key, `{"id":"spa","name":"Spa"}`)
+	if s := sources(); s["old-ws"] != "crm" || s["spa"] != "crm" {
+		t.Fatalf("CRM gọi tới phải đánh dấu crm: %v", s)
+	}
+}

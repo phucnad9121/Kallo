@@ -143,6 +143,13 @@ func (t *telecomStore) load() error {
 
 func newTelecomStore() *telecomStore { return &telecomStore{byTen: map[string]*telecomConfig{}} }
 
+// drop bỏ cấu hình của tenant khỏi bộ nhớ (bản trong Postgres đã xoá cùng tenant).
+func (t *telecomStore) drop(tenantID string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.byTen, tenantID)
+}
+
 // with khóa store và trả cấu hình của tenant (tạo mới nếu chưa có).
 func (t *telecomStore) with(tenantID string, fn func(c *telecomConfig)) {
 	t.mu.Lock()
