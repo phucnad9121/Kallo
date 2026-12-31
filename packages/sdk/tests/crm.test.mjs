@@ -120,3 +120,15 @@ test('đăng ký driver vào window.CrmSoftphoneDrivers', () => {
   assert.equal(globalThis.window.CrmSoftphoneDrivers.kallo, driver);
   delete globalThis.window;
 });
+
+test('chuyển lỗi SDK sang CRM, bỏ qua nếu CRM không nghe', async () => {
+  const sdk = fakeSdk();
+  const { log, on } = events();
+  await createCrmDriver(() => sdk).start(creds(), { ...on, error: (m) => log.push(['error', m]) });
+  sdk.emit('error', { code: 'MIC_TIMEOUT', message: 'Trình duyệt chưa cấp micro.' });
+  assert.deepEqual(log.filter(([n]) => n === 'error'), [['error', 'Trình duyệt chưa cấp micro.']]);
+
+  const quiet = fakeSdk();
+  await createCrmDriver(() => quiet).start(creds(), events().on);
+  assert.doesNotThrow(() => quiet.emit('error', { code: 'X', message: 'x' }));
+});
