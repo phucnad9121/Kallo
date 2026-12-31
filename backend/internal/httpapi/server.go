@@ -208,6 +208,12 @@ func (s *Server) requireAuth(allowedRoles []string, next http.HandlerFunc) http.
 			writeError(w, http.StatusForbidden, "forbidden")
 			return
 		}
+		if target := strings.TrimSpace(r.Header.Get(actAsTenantHeader)); target != "" {
+			if claims, err = s.actAsTenant(claims, target); err != nil {
+				writeError(w, http.StatusForbidden, err.Error())
+				return
+			}
+		}
 		ctx := context.WithValue(r.Context(), claimsKey, claims)
 		next(w, r.WithContext(ctx))
 	}
