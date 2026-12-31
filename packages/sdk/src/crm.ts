@@ -32,6 +32,8 @@ export interface CrmDriverEvents {
   accepted(handle: CrmCallHandle): void;
   ended(handle: CrmCallHandle): void;
   consult(handle: CrmCallHandle | null): void;
+  /** Lỗi cần báo cho nhân viên (micro, mạng...); tùy chọn để CRM cũ vẫn chạy. */
+  error?(message: string): void;
 }
 
 export interface CrmCallDescription {
@@ -120,6 +122,7 @@ export function createCrmDriver(factory: () => VoiceSDKApi = () => new VoiceSDK(
         on.status(state === 'registered' ? 'ready' : state === 'connecting' || state === 'reconnecting' ? 'connecting' : 'offline'));
       sdk.on('incomingCall', (info) => on.ringing(handleFor(info)));
       sdk.on('callStarted', (info) => on.accepted(handleFor(info)));
+      sdk.on('error', ({ message }) => on.error?.(message));
       sdk.on('callEnded', (info) => {
         const handle = handleFor(info);
         current = null;

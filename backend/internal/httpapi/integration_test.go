@@ -167,7 +167,12 @@ func TestCallsSinceLookupAndSignedRecording(t *testing.T) {
 	if rec := f.do(t, "GET", path, "", ""); rec.Code != http.StatusOK || rec.Body.String() != "RIFFfakewav" {
 		t.Fatalf("tải ghi âm bằng URL ký: %d", rec.Code)
 	}
-	if rec := f.do(t, "GET", path[:len(path)-2]+"00", "", ""); rec.Code != http.StatusForbidden {
+	// Đổi ký tự cuối sang giá trị khác hẳn: thay cứng "00" sẽ trùng chữ ký thật ~1/256 lần.
+	last := byte('0')
+	if path[len(path)-1] == '0' {
+		last = '1'
+	}
+	if rec := f.do(t, "GET", path[:len(path)-1]+string(last), "", ""); rec.Code != http.StatusForbidden {
 		t.Fatalf("chữ ký bị sửa phải 403, nhận %d", rec.Code)
 	}
 	expired := f.srv.signedRecordingURL("c-new", time.Now().Add(-time.Minute))

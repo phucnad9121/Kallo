@@ -85,6 +85,46 @@ test('quyền denied không mở micro; Permissions API không hỗ trợ vẫn 
   assert.equal(opened, 1);
 });
 
+test('getUserMedia không trả lời: quá hạn báo MIC_TIMEOUT, stream đến muộn bị dừng ngay', async () => {
+  const late = deferred();
+  const track = new Track();
+  const h = harness({ getUserMedia: () => late.promise });
+  const check = assert.rejects(h.sdk.checkMicrophone(), /Cho phép/);
+  await flush();
+  const [key, timer] = [...h.timers].find(([, item]) => item.ms === 20000);
+  h.timers.delete(key);
+  timer.fn();
+  await check;
+  assert.equal(h.events.filter((event) => event.name === 'error').at(-1).code, 'MIC_TIMEOUT');
+  assert.equal(h.sdk.getMediaStatus().microphone, 'unavailable');
+  late.resolve(new Stream([track]));
+  await flush();
+  assert.equal(track.stops, 1);
+  // Lần thử sau không bị khóa bởi yêu cầu cũ.
+  h.context.navigator.mediaDevices = { getUserMedia: async () => new Stream([new Track()]) };
+  await h.sdk.checkMicrophone();
+  assert.equal(h.sdk.getMediaStatus().microphone, 'ready');
+});
+
+test('cuộc gọi đi chờ micro quá hạn: trả về rảnh, không gửi INVITE', async () => {
+  const h = harness({ getUserMedia: () => new Promise(() => {}) });
+  let invited = 0;
+  h.sdk.connectionState = 'registered';
+  h.sdk.ua = { isConnected: () => true };
+  h.sdk.createInviter = () => ({ id: 'c1', request: { callId: 'c1' }, state: 'Initial', stateChange: { addListener() {} },
+    invite: async () => { invited++; }, dispose: async () => {} });
+  h.sdk.bindSession = () => {};
+  const call = assert.rejects(h.sdk.call('120'), /Cho phép/);
+  await flush();
+  const [key, timer] = [...h.timers].find(([, item]) => item.ms === 20000);
+  h.timers.delete(key);
+  timer.fn();
+  await call;
+  assert.equal(invited, 0);
+  assert.equal(h.sdk.getState(), null);
+  assert.ok(h.events.some((event) => event.name === 'callEnded'));
+});
+
 test('không có mediaDevices báo hướng dẫn HTTPS/localhost', async () => {
   const h = harness();
   h.context.navigator.mediaDevices = undefined;
