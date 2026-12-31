@@ -6,6 +6,7 @@
     <template v-if="section === 'integrations'">
       <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <BaseCard title="API & Webhook cho CRM" subtitle="CRM tự đăng ký webhook qua API tích hợp" icon="fa-solid fa-plug">
+          <template #actions><ApiKeysButton /></template>
           <dl class="space-y-4 text-xs">
             <div>
               <dt class="font-semibold text-stone-500 uppercase text-xs">Xác thực</dt>
@@ -79,6 +80,7 @@ import PageHeader from '../../components/ui/PageHeader.vue';
 import BaseCard from '../../components/ui/BaseCard.vue';
 import BaseButton from '../../components/ui/BaseButton.vue';
 import BaseBadge from '../../components/ui/BaseBadge.vue';
+import ApiKeysButton from './ApiKeysButton.vue';
 
 const props = defineProps<{ section: 'integrations' | 'recording' | 'security' }>();
 
