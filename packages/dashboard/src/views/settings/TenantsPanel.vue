@@ -5,12 +5,15 @@
       <p class="text-sm text-stone-600">Chỉ quản trị viên của tenant mặc định (nhà vận hành tổng đài) mới quản lý được danh sách doanh nghiệp.</p>
     </BaseCard>
     <div v-else class="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
-      <BaseCard class="lg:col-span-5" title="Doanh nghiệp đến từ đâu" icon="fa-solid fa-circle-info">
+      <div class="lg:col-span-5 space-y-6">
+      <BaseCard title="Doanh nghiệp đến từ đâu" icon="fa-solid fa-circle-info">
         <div class="space-y-3 text-sm text-stone-600">
           <p>Khách mở trang tổng đài trong CRM thì CRM tự đăng ký doanh nghiệp ở đây, với mã lấy từ ID workspace. Mã này không đổi khi khách đổi subdomain hay tên.</p>
           <p>Vì vậy không tạo doanh nghiệp bằng tay: số nạp vào một mã tự gõ sẽ không bao giờ hiện bên CRM.</p>
         </div>
       </BaseCard>
+      <PlatformKeysCard />
+      </div>
       <div class="lg:col-span-7 space-y-6">
       <BaseCard :title="waiting ? `Doanh nghiệp từ CRM · ${waiting} chờ cấp` : 'Doanh nghiệp từ CRM'" icon="fa-solid fa-list" no-padding>
         <table v-if="customers.length" class="w-full text-sm text-left">
@@ -59,6 +62,7 @@ import EmptyState from '../../components/ui/EmptyState.vue';
 import LoadState from '../../components/ui/LoadState.vue';
 import { useLoad } from '../../composables/useLoad';
 import TenantSetupDialog from './TenantSetupDialog.vue';
+import PlatformKeysCard from './PlatformKeysCard.vue';
 
 interface Tenant { id: string; name: string; source: 'crm' | 'manual'; created_at: string; sip_domain: string; dids: number; extensions: number }
 const tenants = ref<Tenant[]>([]);
